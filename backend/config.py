@@ -59,6 +59,8 @@ class Settings(BaseSettings):
     cors_origins: str = "http://127.0.0.1:8000,http://localhost:8000"
     cron_secret: str = ""
     super_admin_emails: str = "pranavmvelu9659@gmail.com"
+    super_admin_name: str = "Super Admin"
+    super_admin_password: str = ""
     max_upload_size_mb: int = 20
     enable_scheduler: bool = True
 

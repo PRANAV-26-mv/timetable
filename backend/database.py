@@ -99,17 +99,39 @@ def _run_column_migrations() -> None:
 
 
 def _promote_configured_super_admins() -> None:
-    from backend.models import User
+    from backend.auth import hash_password
+    from backend.models import NotificationSettings, User
+
     admin_emails = settings.super_admin_email_set
     if not admin_emails:
         return
     with SessionLocal() as db:
         users = db.query(User).all()
+        by_email = {u.email.strip().lower(): u for u in users}
         changed = False
-        for u in users:
-            if u.email.strip().lower() in admin_emails and not u.is_super_admin:
-                u.is_super_admin = True
+
+        for email in admin_emails:
+            existing = by_email.get(email)
+            if existing:
+                if not existing.is_super_admin:
+                    existing.is_super_admin = True
+                    changed = True
+            elif settings.super_admin_password and len(settings.super_admin_password) >= 6:
+                # Auto-create Super Admin from private env var ONLY (never hardcoded in Git)
+                admin_user = User(
+                    name=(settings.super_admin_name or "Super Admin").strip(),
+                    email=email,
+                    password_hash=hash_password(settings.super_admin_password),
+                    phone_number="",
+                    timezone=settings.timezone or "Asia/Kolkata",
+                    whatsapp_consent=False,
+                    is_super_admin=True,
+                )
+                db.add(admin_user)
+                db.flush()
+                db.add(NotificationSettings(user_id=admin_user.id, notification_time="07:00"))
                 changed = True
+
         if changed:
             db.commit()
 
