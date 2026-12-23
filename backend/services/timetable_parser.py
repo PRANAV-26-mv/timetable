@@ -51,12 +51,25 @@ FREE_KEYWORDS = re.compile(
 )
 SUBJECT_CODE_RE = re.compile(r"\b([A-Z]{2,6}[\s\-]?\d{2,4}[A-Z]?|\d{2}[A-Z]{2,4}\d{2,3}[A-Z]?)\b")
 ROOM_RE = re.compile(
-    r"\b((?:Room|Rm|CR|LH|LT|Hall|Block|Lab|Seminar|Aud|Auditorium|Venue|Class[ \t]*Room)[ \t]*(?:[:\-\.#][ \t]*)?[A-Za-z0-9\-/]*\d[A-Za-z0-9\-/]*)\b",
+    r"\b((?:Room|Rm|CR|LH|LT|Hall|Block|Lab|Seminar|Aud|Auditorium|Venue|Class[ \t]*Room)[ \t]*(?:[:\-\.#][ \t]*)?[A-Za-z0-9\-/]*\d[A-Za-z0-9\-/]*|"
+    r"COMPUTER[ \t]+LAB[ \t]*\d+(?:[ \t]*/[ \t]*IT[ \t]+LAB[ \t]*\d+)?|"
+    r"IT[ \t]+LAB[ \t]*\d+|"
+    r"MAIN[ \t]+AUDITORIUM|"
+    r"(?:ME|CE|EE|EC|CS|IT|BT|SF|AS|IB|WW|MB)[ \t\-]?\d{3}[A-Z]?)\b",
     re.IGNORECASE,
 )
 FACULTY_RE = re.compile(
-    r"\b((?:Dr|Prof|Mr|Mrs|Ms|Er|Shri|Smt)\.?[ \t]+[A-Z][a-zA-Z\.]+(?:[ \t]+[A-Z][a-zA-Z\.]+){0,2})\b"
+    r"\b((?:Dr|Prof|Mr|Mrs|Ms|Er|Shri|Smt)\.?[ \t]*[A-Z][a-zA-Z\.]+(?:[ \t]+[A-Z][a-zA-Z\.]+){0,3})\b",
+    re.IGNORECASE,
 )
+# Matches college staff-ID lines like:
+#   "IT11160 T.ELAVARASI - ME301"
+#   "CS11217 MARY SHALINI A - COMPUTER LAB 4 / IT LAB 3"
+#   "HU11125 - Dr GAYATHRI G M"
+STAFF_ID_LINE_RE = re.compile(
+    r"^[A-Z]{2,4}\d{4,6}[ \t]*(?:[-–][ \t]*)?([A-Za-z][A-Za-z.\s]{1,40}?)(?:[ \t]*[-–][ \t]*(.+))?$"
+)
+STAFF_ID_TOKEN_RE = re.compile(r"^[A-Z]{2,4}\d{4,6}$")
 LAB_RE = re.compile(r"\b(?:lab|laboratory|practical|workshop|studio|prac)\b", re.IGNORECASE)
 TUTORIAL_RE = re.compile(r"\b(?:tut|tutorial)\b", re.IGNORECASE)
 
@@ -139,54 +152,83 @@ def _parse_cell_details(raw_cell: str) -> dict | None:
     code_match = SUBJECT_CODE_RE.search(working)
     if code_match:
         cand = code_match.group(1).strip()
-        # Avoid matching room labels like LH-101 or CR-204 as subject code
-        if not re.match(r"^(?:LH|LT|CR|RM|ROOM|HALL|LAB|BLK)[\s\-]?\d", cand, re.I):
+        # Avoid matching room labels (LH-101, ME301) or staff IDs (IT11160) as subject code
+        if (
+            not re.match(r"^(?:LH|LT|CR|RM|ROOM|HALL|LAB|BLK)[\s\-]?\d", cand, re.I)
+            and not STAFF_ID_TOKEN_RE.fullmatch(cand)
+        ):
             subject_code = cand
 
-    classroom = ""
-    # Search line-by-line first so "Data Structures Lab\nCS202L\nLab 1" matches "Lab 1", not "Lab CS202L"
-    for ln in lines:
-        if subject_code and ln.strip().upper() == subject_code.upper():
-            continue
-        rm = ROOM_RE.search(ln)
-        if rm:
-            cand_room = re.sub(r"\s+", " ", rm.group(1)).strip(" ,;()-.")
-            if not subject_code or subject_code.upper() not in cand_room.upper():
-                classroom = cand_room
-                break
-    if not classroom:
-        room_match = ROOM_RE.search(working)
-        if room_match:
-            cand_room = re.sub(r"\s+", " ", room_match.group(1)).strip(" ,;()-.")
-            if not subject_code or subject_code.upper() not in cand_room.upper():
-                classroom = cand_room
-
-    faculty = ""
-    fac_match = FACULTY_RE.search(working)
-    if fac_match:
-        faculty = re.sub(r"\s+", " ", fac_match.group(1)).strip(" ,;()-.")
-
-    # Derive clean subject name by removing extracted metadata
+    # Multi-section & staff-ID line extraction (handles BIT-style college timetables cleanly)
+    fac_list: list[str] = []
+    room_list: list[str] = []
     subj_candidates: list[str] = []
+
+    def _add_unique(target: list[str], val: str) -> None:
+        clean = re.sub(r"\s+", " ", (val or "")).strip(" ,;()-–.")
+        if not clean or len(clean) < 2:
+            return
+        if clean.lower() not in {x.lower() for x in target}:
+            target.append(clean)
+
     for ln in lines:
-        cleaned_ln = ln
-        if classroom:
-            cleaned_ln = cleaned_ln.replace(classroom, "")
-        if faculty:
-            cleaned_ln = cleaned_ln.replace(faculty, "")
-        # Remove room/faculty regex remnants
-        cleaned_ln = ROOM_RE.sub("", cleaned_ln)
-        cleaned_ln = FACULTY_RE.sub("", cleaned_ln)
+        ln_strip = ln.strip()
+        if not ln_strip or ln_strip in {"/", "-", "|"}:
+            continue
+
+        # Pattern A: Staff-ID line ("IT11160 T.ELAVARASI - ME301" or "HU11125 - Dr GAYATHRI G M")
+        sm = STAFF_ID_LINE_RE.match(ln_strip)
+        if sm and not re.match(r"^\d{2}[A-Z]{2,4}\d{3}", ln_strip):
+            fac_part = (sm.group(1) or "").strip()
+            room_part = (sm.group(2) or "").strip()
+            # Avoid grabbing subject titles containing hyphens if first token isn't a staff ID
+            if fac_part and not re.search(r"\b(?:LAB|TECHNOLOGY|SYSTEM|MATHEMATICS|STRUCTURES|PROJECT|DESIGN|DEVELOPMENT|AUTOMATION|EXPRESSION|SCIENCE)\b", fac_part, re.I):
+                _add_unique(fac_list, fac_part)
+                if room_part:
+                    rm_m = ROOM_RE.search(room_part)
+                    _add_unique(room_list, rm_m.group(1) if rm_m else room_part)
+                continue
+
+        # Extract any room/lab codes on this line (skipping pure subject-code lines like "22IT402")
+        line_has_room = False
+        if not (subject_code and ln_strip.upper() == subject_code.upper()):
+            for rm in ROOM_RE.finditer(ln_strip):
+                cand_room = re.sub(r"\s+", " ", rm.group(1)).strip(" ,;()-.")
+                if not subject_code or subject_code.upper() not in cand_room.upper():
+                    # Ignore "ME" false match inside subject name words
+                    _add_unique(room_list, cand_room)
+                    line_has_room = True
+
+        # Extract faculty titles even without space after dot ("Dr.VINOTHINI V R ME301", "MS.PREETHA R- ME302")
+        line_has_fac = False
+        for fm in FACULTY_RE.finditer(ln_strip):
+            cand_fac = fm.group(1).strip(" ,;()-–.")
+            # Strip trailing room code captured inside faculty regex (e.g. "Dr.VINOTHINI V R ME301")
+            cand_fac = ROOM_RE.sub("", cand_fac).strip(" ,;()-–.")
+            # Remove trailing parenthetical hints like "(EIE SH)" only if needed
+            if len(cand_fac) >= 4:
+                _add_unique(fac_list, cand_fac)
+                line_has_fac = True
+
+        # Only consider this line as a subject candidate if it isn't purely a faculty/room line
+        if line_has_fac and not re.search(r"^\d{2}[A-Z]{2,4}\d{3}", ln_strip):
+            continue
+
+        cleaned_ln = ln_strip
+        if line_has_room:
+            cleaned_ln = ROOM_RE.sub("", cleaned_ln)
         if embedded_time:
-            cleaned_ln = re.sub(r"\d{1,2}[:.;]\d{2}\s*(?:AM|PM|am|pm)?\s*(?:–|—|-|to|TO)\s*\d{1,2}[:.;]\d{2}\s*(?:AM|PM|am|pm)?", "", cleaned_ln)
-        # Strip bracketed code if subject line has both name and code
+            cleaned_ln = re.sub(r"\d{1,2}[:.;]\d{2}\s*(?:[AaPp]\.?[Mm]\.?)?\s*(?:–|—|-|to|TO)\s*\d{1,2}[:.;]\d{2}\s*(?:[AaPp]\.?[Mm]\.?)?", "", cleaned_ln)
         if subject_code and cleaned_ln.strip() != subject_code:
             cleaned_ln = re.sub(r"[\(\[]?\s*" + re.escape(subject_code) + r"\s*[\)\]]?", "", cleaned_ln)
-        cleaned_ln = re.sub(r"\s*[/|,;:\-]+\s*$", "", cleaned_ln)
-        cleaned_ln = re.sub(r"^\s*[/|,;:\-]+\s*", "", cleaned_ln)
+        cleaned_ln = re.sub(r"\s*[/|,;:\-–]+\s*$", "", cleaned_ln)
+        cleaned_ln = re.sub(r"^\s*[/|,;:\-–]+\s*", "", cleaned_ln)
         cleaned_ln = re.sub(r"\s+", " ", cleaned_ln).strip()
         if cleaned_ln and cleaned_ln.lower() not in {"room", "faculty", "venue", "by"}:
             subj_candidates.append(cleaned_ln)
+
+    classroom = ", ".join(room_list)[:120]
+    faculty = ", ".join(fac_list)[:120]
 
     subject = subj_candidates[0] if subj_candidates else (subject_code or re.sub(r"\s+", " ", joined).strip())
     # If line 1 is just a short generic prefix like 'IT', 'DEPT', or 'ELECTIVE 1', combine with the descriptive line
