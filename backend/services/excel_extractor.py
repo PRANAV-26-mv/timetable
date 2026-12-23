@@ -13,9 +13,14 @@ logger = logging.getLogger(__name__)
 def _cell_str(value: object) -> str:
     if value is None:
         return ""
+    if hasattr(value, "year") and hasattr(value, "month") and hasattr(value, "day"):
+        try:
+            # Excel date / datetime cell -> unambiguous ISO YYYY-MM-DD
+            return value.strftime("%Y-%m-%d")
+        except Exception:
+            pass
     if hasattr(value, "strftime"):
         try:
-            # datetime.time / datetime.datetime objects stored natively in Excel cells
             return value.strftime("%H:%M")
         except Exception:
             pass

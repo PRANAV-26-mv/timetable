@@ -172,6 +172,7 @@ def confirm_and_save_timetable(
             TimetableClass(
                 timetable_id=new_tt.id,
                 day=cls.day,
+                class_date=(cls.class_date or "").strip(),
                 subject=cls.subject.strip(),
                 subject_code=cls.subject_code.strip(),
                 start_time=cls.start_time,

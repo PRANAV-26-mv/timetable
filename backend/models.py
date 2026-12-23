@@ -80,6 +80,7 @@ class TimetableClass(Base):
         Integer, ForeignKey("timetables.id", ondelete="CASCADE"), index=True, nullable=False
     )
     day: Mapped[str] = mapped_column(String(16), index=True, nullable=False)
+    class_date: Mapped[str] = mapped_column(String(10), default="", index=True, nullable=False)  # Optional YYYY-MM-DD for calendar/day-order timetables
     subject: Mapped[str] = mapped_column(String(200), nullable=False)
     subject_code: Mapped[str] = mapped_column(String(40), default="", nullable=False)
     start_time: Mapped[str] = mapped_column(String(8), nullable=False)  # 24h HH:MM

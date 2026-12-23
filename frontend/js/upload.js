@@ -32,6 +32,7 @@ const UploadView = (() => {
             <select data-field="day">
               ${DAYS.map((d) => `<option ${d === c.day ? "selected" : ""}>${d}</option>`).join("")}
             </select>
+            ${c.class_date ? `<div class="muted-text tabular-nums" style="font-size:0.72rem;margin-top:3px;">${escHtml(c.class_date)}</div>` : ""}
           </td>
           <td><input type="text" data-field="subject" value="${escHtml(c.subject)}" placeholder="Subject name" style="min-width:155px;"></td>
           <td><input type="text" data-field="subject_code" value="${escHtml(c.subject_code || "")}" placeholder="CS101" style="min-width:74px;"></td>
@@ -173,6 +174,7 @@ const UploadView = (() => {
         notes: document.getElementById("verify-notes").value.trim(),
         classes: draftClasses.map((c) => ({
           day: c.day,
+          class_date: c.class_date || "",
           subject: c.subject.trim(),
           subject_code: (c.subject_code || "").trim(),
           start_time: c.start_time,

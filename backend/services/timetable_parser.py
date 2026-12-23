@@ -14,6 +14,7 @@ from backend.utils.time_utils import (
     extract_time_range,
     hhmm_to_minutes,
     normalize_time_token,
+    parse_date_token,
 )
 
 logger = logging.getLogger(__name__)
@@ -188,9 +189,16 @@ def _parse_cell_details(raw_cell: str) -> dict | None:
             subj_candidates.append(cleaned_ln)
 
     subject = subj_candidates[0] if subj_candidates else (subject_code or re.sub(r"\s+", " ", joined).strip())
-    # If line 1 is just a short label and line 2 is descriptive, keep clean subject
+    # If line 1 is just a short generic prefix like 'IT', 'DEPT', or 'ELECTIVE 1', combine with the descriptive line
     if subject_code and subject == subject_code and len(subj_candidates) > 1:
         subject = subj_candidates[1]
+    elif re.fullmatch(r"(?:IT|CS|CSE|ECE|EEE|ME|CE|BT|AI|AIDS|DEPT|ELECTIVE\s*\d*)", subject.strip(), re.IGNORECASE):
+        meaningful = [
+            c for c in subj_candidates[1:]
+            if not re.fullmatch(r"[\d\s/\-:]+", c) and len(c) >= 3
+        ]
+        if meaningful:
+            subject = f"{subject.strip()} — {meaningful[0]}"
 
     # Guard against accidental header text leaking in
     if len(subject) < 2:
@@ -215,22 +223,23 @@ def _parse_cell_details(raw_cell: str) -> dict | None:
 
 
 def _dedupe_and_merge_consecutive(classes: list[dict]) -> list[dict]:
-    """Merge identical back-to-back periods on the same day (e.g., 2-hour labs in merged/split cells)."""
+    """Merge identical back-to-back periods on the same (day, class_date) (e.g., 2-hour labs/merged cells)."""
     if not classes:
         return []
 
-    seen_exact: set[tuple[str, str, str, str]] = set()
+    seen_exact: set[tuple[str, str, str, str, str]] = set()
     unique: list[dict] = []
     for c in classes:
-        key = (c["day"], c["subject"].strip().lower(), c.get("start_time", ""), c.get("end_time", ""))
+        cdate = c.get("class_date", "")
+        key = (cdate, c["day"], c["subject"].strip().lower(), c.get("start_time", ""), c.get("end_time", ""))
         if key in seen_exact:
             continue
         seen_exact.add(key)
         unique.append(c)
 
-    # Sort by day order then start time
+    # Sort by date (if dated), then day order, then start time
     day_order = {d: i for i, d in enumerate(COLLEGE_DAYS + ["Sunday"])}
-    unique.sort(key=lambda x: (day_order.get(x["day"], 99), hhmm_to_minutes(x.get("start_time", ""))))
+    unique.sort(key=lambda x: (x.get("class_date", ""), day_order.get(x["day"], 99), hhmm_to_minutes(x.get("start_time", ""))))
 
     merged: list[dict] = []
     for curr in unique:
@@ -238,6 +247,7 @@ def _dedupe_and_merge_consecutive(classes: list[dict]) -> list[dict]:
             merged.append(curr)
             continue
         prev = merged[-1]
+        same_date = (prev.get("class_date", "") == curr.get("class_date", ""))
         same_day = prev["day"] == curr["day"]
         same_subj = prev["subject"].strip().lower() == curr["subject"].strip().lower()
         same_code = (prev.get("subject_code") or "").lower() == (curr.get("subject_code") or "").lower()
@@ -245,7 +255,7 @@ def _dedupe_and_merge_consecutive(classes: list[dict]) -> list[dict]:
         prev_end = hhmm_to_minutes(prev.get("end_time", ""))
         curr_start = hhmm_to_minutes(curr.get("start_time", ""))
         contiguous = prev_end >= 0 and curr_start >= 0 and 0 <= (curr_start - prev_end) <= 5
-        if same_day and same_subj and same_code and same_room and contiguous and not prev.get("is_free"):
+        if same_date and same_day and same_subj and same_code and same_room and contiguous and not prev.get("is_free"):
             prev["end_time"] = curr["end_time"]
             if not prev.get("faculty") and curr.get("faculty"):
                 prev["faculty"] = curr["faculty"]
@@ -266,10 +276,14 @@ def _find_header_times(row: list[str]) -> dict[int, tuple[str, str]]:
 
 
 def _parse_grid_days_as_rows(table: list[list[str]]) -> list[dict]:
-    """Layout 1: First row(s) contain time ranges; first column(s) contain day names."""
+    """
+    Layout 1: Header row (scanned in first 15 rows!) contains time ranges;
+    Day names (and optional Date column) appear in columns before the first time slot.
+    Handles college institutional banners AND rotating Day-Order calendar sheets!
+    """
     header_idx = -1
     slot_map: dict[int, tuple[str, str]] = {}
-    for r_idx, row in enumerate(table[:4]):
+    for r_idx, row in enumerate(table[:15]):
         found = _find_header_times(row)
         if len(found) > len(slot_map):
             slot_map = found
@@ -280,29 +294,58 @@ def _parse_grid_days_as_rows(table: list[list[str]]) -> list[dict]:
 
     parsed: list[dict] = []
     current_day: str | None = None
+    current_date: str = ""
     col_indices = sorted(slot_map.keys())
+    first_slot_col = col_indices[0]
     max_col = max(len(r) for r in table)
 
+    # Identify optional Date & Day columns to the left of the first time column
+    header_row = table[header_idx]
+    day_cols: list[int] = []
+    date_cols: list[int] = []
+    for c_idx in range(first_slot_col):
+        low = header_row[c_idx].strip().lower() if c_idx < len(header_row) else ""
+        if "date" in low:
+            date_cols.append(c_idx)
+        elif "day" in low or "weekday" in low:
+            day_cols.append(c_idx)
+    if not day_cols:
+        day_cols = list(range(min(first_slot_col, 4)))
+    if not date_cols:
+        date_cols = [c for c in range(min(first_slot_col, 4)) if c not in day_cols]
+
     for row in table[header_idx + 1 :]:
-        # Detect day from column 0 or 1
+        # Detect date cell (for rotating Day-Order / calendar timetables)
+        row_date = ""
+        for dt_col in date_cols:
+            if dt_col < len(row):
+                d_iso = parse_date_token(row[dt_col])
+                if d_iso:
+                    row_date = d_iso
+                    break
+
+        # Detect weekday name — check right-most labeled day column first (handles "DAY 1 | Date | Monday")
         row_day = None
-        for d_col in range(min(2, len(row))):
-            if d_col not in slot_map:
+        for d_col in reversed(day_cols):
+            if d_col < len(row):
                 matched = _match_day(row[d_col])
                 if matched:
                     row_day = matched
                     break
+        if not row_day and row_date:
+            from datetime import datetime as _dt
+            row_day = _dt.strptime(row_date, "%Y-%m-%d").strftime("%A")
+
         if row_day:
             current_day = row_day
+            current_date = row_date
         if not current_day:
             continue
 
-        # Check if row itself is a break header across columns
         row_joined = " ".join(row).lower()
-        if "holiday" in row_joined and len([c for c in row if c.strip()]) <= 2:
+        if "holiday" in row_joined and len([c for c in row if c.strip()]) <= 3:
             continue
 
-        # Walk time columns, handling horizontally merged cells where continuation cells are empty
         i = 0
         while i < len(col_indices):
             c_idx = col_indices[i]
@@ -312,7 +355,6 @@ def _parse_grid_days_as_rows(table: list[list[str]]) -> list[dict]:
             raw_cell = row[c_idx].strip()
             start_t, end_t = slot_map[c_idx]
 
-            # Skip column that itself is labeled BREAK/LUNCH across rows
             if not raw_cell:
                 i += 1
                 continue
@@ -322,7 +364,6 @@ def _parse_grid_days_as_rows(table: list[list[str]]) -> list[dict]:
                 i += 1
                 continue
 
-            # If a cell looks like a Lab spanning merged empty cells, only extend when explicitly blank & pdfplumber merged
             span_end = end_t
             if (
                 details["class_type"] == "lab"
@@ -331,21 +372,19 @@ def _parse_grid_days_as_rows(table: list[list[str]]) -> list[dict]:
             ):
                 next_idx = col_indices[i + 1]
                 next_val = row[next_idx].strip() if next_idx < len(row) else ""
-                # Only extend into next cell if pdfplumber yielded empty merged continuation directly next door
-                # and header gap is small (not across a lunch break)
                 gap_min = hhmm_to_minutes(slot_map[next_idx][0]) - hhmm_to_minutes(end_t)
                 if next_val == "" and 0 <= gap_min <= 10 and (c_idx + 1 == next_idx):
-                    # Check that the next column isn't consistently empty for other rows?
-                    # Conservative check: record merged lab end only when next column header is contiguous
                     span_end = slot_map[next_idx][1]
                     i += 1
 
             embedded = details.pop("embedded_time", None)
-            if embedded:
+            # Only override column timing with embedded text time if cell is NOT a lab/multi-slot
+            if embedded and raw_cell.lower().count("ps test") == 0:
                 start_t, span_end = embedded
 
             parsed.append({
                 "day": current_day,
+                "class_date": current_date,
                 "subject": details["subject"],
                 "subject_code": details["subject_code"],
                 "start_time": start_t,
@@ -643,19 +682,22 @@ def _validate_and_flag(classes: list[dict]) -> tuple[list[dict], list[str]]:
         elif e_min <= s_min:
             c["needs_review"] = True
             c["review_reason"] = "End time must be after start time."
-        by_day.setdefault(c["day"], []).append(c)
+        # Group by (day, class_date) so calendar Day-Order timetables don't flag false cross-date overlaps
+        group_key = (c["day"], c.get("class_date", ""))
+        by_day.setdefault(group_key, []).append(c)
 
-    for day, items in by_day.items():
+    for (day, cdate), items in by_day.items():
         real = [x for x in items if not x.get("is_free") and hhmm_to_minutes(x.get("start_time", "")) >= 0]
         real.sort(key=lambda x: hhmm_to_minutes(x["start_time"]))
         for prev, curr in zip(real, real[1:]):
             if hhmm_to_minutes(curr["start_time"]) < hhmm_to_minutes(prev["end_time"]):
                 curr["needs_review"] = True
                 prev["needs_review"] = True
-                reason = f"Overlaps with another class on {day}."
+                label = f"{day} ({cdate})" if cdate else day
+                reason = f"Overlaps with another class on {label}."
                 curr["review_reason"] = curr.get("review_reason") or reason
                 warnings.append(
-                    f"Schedule conflict detected on {day}: '{prev['subject']}' ({prev['start_time']}–{prev['end_time']}) "
+                    f"Schedule conflict detected on {label}: '{prev['subject']}' ({prev['start_time']}–{prev['end_time']}) "
                     f"overlaps with '{curr['subject']}' ({curr['start_time']}–{curr['end_time']})."
                 )
 

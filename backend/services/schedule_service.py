@@ -36,6 +36,7 @@ def _serialize_class(c: TimetableClass, status: str = "scheduled", note: str = "
         "id": c.id,
         "timetable_id": c.timetable_id,
         "day": c.day,
+        "class_date": c.class_date or "",
         "subject": c.subject,
         "subject_code": c.subject_code,
         "start_time": c.start_time,
@@ -100,12 +101,31 @@ def resolve_schedule_for_date(db: Session, user: User, target_date: str) -> dict
     if not active_tt:
         return result
 
-    base_rows = db.execute(
-        select(TimetableClass).where(
-            TimetableClass.timetable_id == active_tt.id,
-            TimetableClass.day == effective_day,
-        )
-    ).scalars().all()
+    # Prefer exact calendar date rows when the active timetable is a dated Day-Order sheet
+    has_dated = (
+        db.execute(
+            select(TimetableClass.id).where(
+                TimetableClass.timetable_id == active_tt.id,
+                TimetableClass.class_date != "",
+            ).limit(1)
+        ).first()
+        is not None
+    )
+
+    if has_dated:
+        base_rows = db.execute(
+            select(TimetableClass).where(
+                TimetableClass.timetable_id == active_tt.id,
+                TimetableClass.class_date == target_date,
+            )
+        ).scalars().all()
+    else:
+        base_rows = db.execute(
+            select(TimetableClass).where(
+                TimetableClass.timetable_id == active_tt.id,
+                TimetableClass.day == effective_day,
+            )
+        ).scalars().all()
 
     overrides = db.execute(
         select(ClassOverride).where(
@@ -269,9 +289,29 @@ def build_dashboard_payload(db: Session, user: User) -> dict:
     weekly: dict[str, list[dict]] = {d: [] for d in COLLEGE_DAYS}
     weekly_total = 0
     if active_tt:
-        rows = db.execute(
-            select(TimetableClass).where(TimetableClass.timetable_id == active_tt.id)
-        ).scalars().all()
+        has_dated = (
+            db.execute(
+                select(TimetableClass.id).where(
+                    TimetableClass.timetable_id == active_tt.id,
+                    TimetableClass.class_date != "",
+                ).limit(1)
+            ).first()
+            is not None
+        )
+        if has_dated:
+            # Show the current Monday–Saturday calendar week cleanly for Day-Order timetables
+            week_start = now - timedelta(days=now.weekday())
+            week_dates = [(week_start + timedelta(days=i)).strftime("%Y-%m-%d") for i in range(6)]
+            rows = db.execute(
+                select(TimetableClass).where(
+                    TimetableClass.timetable_id == active_tt.id,
+                    TimetableClass.class_date.in_(week_dates),
+                )
+            ).scalars().all()
+        else:
+            rows = db.execute(
+                select(TimetableClass).where(TimetableClass.timetable_id == active_tt.id)
+            ).scalars().all()
         for r in rows:
             weekly.setdefault(r.day, []).append(_serialize_class(r))
             if not r.is_free and r.class_type != "break":

@@ -60,11 +60,15 @@ def format_time_12h(value: str) -> str:
 
 
 def normalize_time_token(token: str, default_pm_before: int = 8) -> str | None:
-    """Normalize diverse time strings like '8.45', '8:45 AM', '13:40', '1:40pm', '0845' to 'HH:MM'."""
+    """Normalize diverse time strings like '8.45', '8:45 A.M.', '11:40A.M.', '13:40', '1:40pm', '0845' to 'HH:MM'."""
     if not token:
         return None
-    s = token.strip().upper().replace(".", ":").replace(";", ":")
-    s = re.sub(r"\s+", " ", s)
+    s = token.strip().upper()
+    # Normalize dotted meridiem forms even with no space after digits ('11:40A.M.' -> '11:40AM')
+    s = re.sub(r"(?<=[\d\s])A\.?\s*M\.?(?=$|\s)", " AM", s)
+    s = re.sub(r"(?<=[\d\s])P\.?\s*M\.?(?=$|\s)", " PM", s)
+    s = s.replace(".", ":").replace(";", ":")
+    s = re.sub(r"\s+", " ", s).strip()
 
     # Compact 3 or 4 digit forms like '900' or '1345'
     compact = re.match(r"^(\d{3,4})\s*(AM|PM|HRS?)?$", s)
@@ -106,10 +110,44 @@ def normalize_time_token(token: str, default_pm_before: int = 8) -> str | None:
 
 
 TIME_RANGE_PATTERN = re.compile(
-    r"(\d{1,2}[:.;]\d{2}\s*(?:AM|PM|am|pm)?|\d{1,2}\s*(?:AM|PM|am|pm))\s*"
+    r"(\d{1,2}[:.;]\d{2}\s*(?:[AaPp]\.?[Mm]\.?)?|\d{1,2}\s*(?:[AaPp]\.?[Mm]\.?))\s*"
     r"(?:–|—|-|to|TO)\s*"
-    r"(\d{1,2}[:.;]\d{2}\s*(?:AM|PM|am|pm)?|\d{1,2}\s*(?:AM|PM|am|pm))"
+    r"(\d{1,2}[:.;]\d{2}\s*(?:[AaPp]\.?[Mm]\.?)?|\d{1,2}\s*(?:[AaPp]\.?[Mm]\.?))"
 )
+
+
+def parse_date_token(text: str) -> str | None:
+    """Parse common timetable date cells ('2026-12-14', '12/14/2026', '14/12/2026', '14.12.2026') to YYYY-MM-DD."""
+    if not text:
+        return None
+    s = text.strip()
+    # ISO YYYY-MM-DD (optionally with trailing time)
+    m_iso = re.match(r"^(\d{4})-(\d{1,2})-(\d{1,2})(?:\s|$|T)", s)
+    if m_iso:
+        y, mo, d = int(m_iso.group(1)), int(m_iso.group(2)), int(m_iso.group(3))
+        try:
+            return datetime(y, mo, d).strftime("%Y-%m-%d")
+        except ValueError:
+            return None
+    # Slash / dot / dash formats: MM/DD/YYYY or DD/MM/YYYY
+    m_num = re.match(r"^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})$", s)
+    if m_num:
+        a, b, y = int(m_num.group(1)), int(m_num.group(2)), int(m_num.group(3))
+        # Disambiguate unambiguously when > 12; prefer M/D/Y for slash (Excel default) and D/M/Y for dot/dash
+        sep = "/" if "/" in s else "."
+        if a > 12 and b <= 12:
+            d, mo = a, b
+        elif b > 12 and a <= 12:
+            mo, d = a, b
+        elif sep == "/":
+            mo, d = a, b
+        else:
+            d, mo = a, b
+        try:
+            return datetime(y, mo, d).strftime("%Y-%m-%d")
+        except ValueError:
+            return None
+    return None
 
 
 def extract_time_range(text: str) -> tuple[str, str] | None:

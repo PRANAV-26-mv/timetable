@@ -64,6 +64,9 @@ def _run_column_migrations() -> None:
         "notification_history": [
             ("channel", "VARCHAR(24) NOT NULL DEFAULT 'whatsapp'"),
         ],
+        "classes": [
+            ("class_date", "VARCHAR(10) NOT NULL DEFAULT ''"),
+        ],
     }
 
     if DATABASE_URL.startswith("sqlite"):
@@ -88,6 +91,7 @@ def _run_column_migrations() -> None:
             "ALTER TABLE notification_settings ADD COLUMN IF NOT EXISTS android_notifications_enabled BOOLEAN NOT NULL DEFAULT TRUE",
             "ALTER TABLE notification_settings ADD COLUMN IF NOT EXISTS delivery_mode VARCHAR(24) NOT NULL DEFAULT 'whatsapp_only'",
             "ALTER TABLE notification_history ADD COLUMN IF NOT EXISTS channel VARCHAR(24) NOT NULL DEFAULT 'whatsapp'",
+            "ALTER TABLE classes ADD COLUMN IF NOT EXISTS class_date VARCHAR(10) NOT NULL DEFAULT ''",
         ]
         with engine.begin() as conn:
             for sql in pg_migrations:

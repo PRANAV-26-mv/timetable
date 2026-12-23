@@ -54,6 +54,7 @@ class AuthResponse(BaseModel):
 # --- Timetable Classes ---
 class ClassBase(BaseModel):
     day: DayName
+    class_date: str = Field(default="", max_length=10)
     subject: str = Field(min_length=1, max_length=200)
     subject_code: str = Field(default="", max_length=40)
     start_time: str = Field(pattern=r"^\d{2}:\d{2}$")
@@ -103,6 +104,7 @@ class TimetableSummary(BaseModel):
 # --- Upload & Verification ---
 class ExtractedClassDraft(BaseModel):
     day: str
+    class_date: str = ""
     subject: str
     subject_code: str = ""
     start_time: str = ""
