@@ -108,11 +108,22 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       await widget.cache.saveDashboard(freshDash.rawJson);
       await widget.cache.saveSettings(freshSettings);
 
-      final count = await NotificationService.instance.rescheduleFromDashboard(
-        dashboard: freshDash,
-        settings: freshSettings,
-        cache: widget.cache,
-      );
+      final newHash =
+          '${freshDash.timetableVersion}|${freshSettings.notificationTime}|${freshSettings.androidNotificationsEnabled}|${freshSettings.firstClassReminderEnabled}|${freshSettings.perClassReminderEnabled}|${freshSettings.perClassReminderMinutes}|${freshDash.weeklyClasses}';
+      final oldHash = await widget.cache.getLastScheduleHash();
+      final flagged = await widget.cache.consumeNeedsReschedule();
+
+      // Skip redundant cancelAll() + AlarmManager churn when schedule & settings are unchanged
+      int count;
+      if (flagged || newHash != oldHash) {
+        count = await NotificationService.instance.rescheduleFromDashboard(
+          dashboard: freshDash,
+          settings: freshSettings,
+          cache: widget.cache,
+        );
+      } else {
+        count = await NotificationService.instance.pendingCount();
+      }
 
       if (mounted) {
         setState(() {

@@ -7,9 +7,9 @@ import 'notification_service.dart';
 const String kPeriodicSyncTaskName = 'st_periodic_timetable_sync';
 const String kPeriodicSyncUniqueId = 'st_periodic_timetable_sync_job';
 
-/// WorkManager callback used ONLY for deferrable background timetable sync.
-/// Exact-time notification delivery is handled by Android AlarmManager via
-/// `NotificationService` (`exactAllowWhileIdle`), NOT by WorkManager.
+/// Battery-friendly WorkManager callback used ONLY for deferrable background sync.
+/// Runs every 12 hours only when connected AND battery is not low, with exponential backoff.
+/// Exact-time notification delivery is handled by Android AlarmManager via `NotificationService`.
 @pragma('vm:entry-point')
 void callbackDispatcher() {
   Workmanager().executeTask((task, inputData) async {
@@ -32,7 +32,7 @@ void callbackDispatcher() {
         await cache.saveSettings(settings);
 
         final newHash =
-            '${dashboard.timetableVersion}|${settings.notificationTime}|${settings.firstClassReminderEnabled}|${settings.perClassReminderEnabled}|${settings.perClassReminderMinutes}|${dashboard.weeklyClasses}';
+            '${dashboard.timetableVersion}|${settings.notificationTime}|${settings.androidNotificationsEnabled}|${settings.firstClassReminderEnabled}|${settings.perClassReminderEnabled}|${settings.perClassReminderMinutes}|${dashboard.weeklyClasses}';
 
         if (needsReschedule || newHash != oldHash) {
           await NotificationService.instance.rescheduleFromDashboard(
@@ -42,7 +42,6 @@ void callbackDispatcher() {
           );
         }
       } catch (_) {
-        // Offline / server temporarily unreachable: if timezone/reboot flagged, reschedule from cache
         if (needsReschedule) {
           final cachedDash = await cache.loadDashboard();
           final cachedSettings = await cache.loadSettings();
@@ -68,9 +67,14 @@ class BackgroundSyncService {
     await Workmanager().registerPeriodicTask(
       kPeriodicSyncUniqueId,
       kPeriodicSyncTaskName,
-      frequency: const Duration(hours: 6),
+      frequency: const Duration(hours: 12),
       existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
-      constraints: Constraints(networkType: NetworkType.connected),
+      backoffPolicy: BackoffPolicy.exponential,
+      backoffPolicyDelay: const Duration(minutes: 15),
+      constraints: Constraints(
+        networkType: NetworkType.connected,
+        requiresBatteryNotLow: true,
+      ),
     );
   }
 }

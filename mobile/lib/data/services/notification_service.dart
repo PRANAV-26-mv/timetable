@@ -289,7 +289,7 @@ class NotificationService {
 
     if (cache != null) {
       await cache.setLastScheduleHash(
-        '${dashboard.timetableVersion}|${settings.notificationTime}|${settings.firstClassReminderEnabled}|${settings.perClassReminderEnabled}|${settings.perClassReminderMinutes}|${dashboard.weeklyClasses}',
+        '${dashboard.timetableVersion}|${settings.notificationTime}|${settings.androidNotificationsEnabled}|${settings.firstClassReminderEnabled}|${settings.perClassReminderEnabled}|${settings.perClassReminderMinutes}|${dashboard.weeklyClasses}',
       );
     }
 
