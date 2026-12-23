@@ -41,6 +41,7 @@ class UserResponse(BaseModel):
     timezone: str
     whatsapp_consent: bool
     whatsapp_consent_at: datetime | None = None
+    is_super_admin: bool = False
     created_at: datetime
 
 

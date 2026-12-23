@@ -194,6 +194,10 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
           <span>Profile</span>
         </button>
+        <button type="button" class="nav-item hidden" id="nav-super-admin" data-nav="admin">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span>Super Admin</span>
+        </button>
       </nav>
 
       <div class="sidebar-footer">
@@ -701,6 +705,117 @@
           </div>
         </div>
       </section>
+
+      <!-- ── VIEW 8: SUPER ADMIN PANEL ─────────────── -->
+      <section id="view-admin" class="view" aria-labelledby="admin-heading">
+        <div class="page-header">
+          <div>
+            <p class="page-eyebrow">System Administration</p>
+            <h1 id="admin-heading">Super Admin Panel</h1>
+          </div>
+          <div class="header-actions">
+            <button type="button" id="admin-run-scheduler-btn" class="btn btn-glass">Run Scheduler Tick Now</button>
+            <button type="button" id="admin-refresh-btn" class="btn btn-primary">Refresh</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid" id="admin-kpi-grid">
+          <div class="kpi-card glass-card"><span class="kpi-label">Total Users</span><span class="kpi-value" id="adm-users">0</span><span class="kpi-sub" id="adm-admins-sub">0 super admins</span></div>
+          <div class="kpi-card glass-card"><span class="kpi-label">Active Timetables</span><span class="kpi-value" id="adm-tt">0</span><span class="kpi-sub" id="adm-classes-sub">0 total classes</span></div>
+          <div class="kpi-card glass-card"><span class="kpi-label">Notifications</span><span class="kpi-value" id="adm-notifs">0</span><span class="kpi-sub" id="adm-notifs-sub">0 sent · 0 failed</span></div>
+          <div class="kpi-card glass-card"><span class="kpi-label">Database</span><span class="kpi-value" id="adm-db" style="font-size:1.35rem;">—</span><span class="kpi-sub" id="adm-ist">IST</span></div>
+        </div>
+
+        <div class="day-pills" id="admin-tabs">
+          <button type="button" class="day-pill active" data-admin-tab="users">Users</button>
+          <button type="button" class="day-pill" data-admin-tab="timetables">All Timetables</button>
+          <button type="button" class="day-pill" data-admin-tab="notifications">All Notifications</button>
+          <button type="button" class="day-pill" data-admin-tab="system">System Health</button>
+        </div>
+
+        <div id="admin-pane-users" class="glass-card">
+          <div class="card-header-inline" style="flex-wrap:wrap;">
+            <h3>Registered Users</h3>
+            <input type="text" id="admin-user-search" placeholder="Search name, email, or phone…" style="max-width:280px;">
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" aria-label="All registered users">
+              <thead>
+                <tr>
+                  <th>User</th>
+                  <th>Phone</th>
+                  <th>Mode / Time</th>
+                  <th>Timetable</th>
+                  <th>Role</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="admin-users-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="admin-pane-timetables" class="glass-card hidden">
+          <h3 style="margin-bottom:12px;">All Uploaded Timetables</h3>
+          <div class="table-wrap">
+            <table class="data-table" aria-label="All uploaded timetables">
+              <thead>
+                <tr>
+                  <th>Owner</th>
+                  <th>Filename</th>
+                  <th>Version</th>
+                  <th>Classes</th>
+                  <th>Method</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="admin-tt-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="admin-pane-notifications" class="glass-card hidden">
+          <div class="card-header-inline" style="flex-wrap:wrap;">
+            <h3>All Notification Logs</h3>
+            <div style="display:flex;gap:8px;">
+              <select id="admin-notif-channel" style="width:auto;">
+                <option value="all">All Channels</option>
+                <option value="whatsapp">WhatsApp</option>
+                <option value="sms">SMS</option>
+                <option value="android">Android</option>
+              </select>
+              <select id="admin-notif-status" style="width:auto;">
+                <option value="all">All Statuses</option>
+                <option value="sent">Sent</option>
+                <option value="simulated">Simulated</option>
+                <option value="failed">Failed</option>
+                <option value="skipped">Skipped</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" aria-label="All notification logs">
+              <thead>
+                <tr>
+                  <th>Sent At (IST)</th>
+                  <th>User</th>
+                  <th>Channel</th>
+                  <th>Type</th>
+                  <th>Status</th>
+                  <th>Error / Info</th>
+                  <th>Msg</th>
+                </tr>
+              </thead>
+              <tbody id="admin-notifs-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="admin-pane-system" class="glass-card hidden">
+          <h3 style="margin-bottom:12px;">System Diagnostics</h3>
+          <div id="admin-system-list" class="status-kv-list"></div>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -878,6 +993,7 @@
   <script src="/js/upload.js"></script>
   <script src="/js/timetable.js"></script>
   <script src="/js/notifications.js"></script>
+  <script src="/js/admin.js"></script>
   <script src="/js/app.js"></script>
 </body>
 </html>

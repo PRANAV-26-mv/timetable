@@ -58,8 +58,13 @@ class Settings(BaseSettings):
 
     cors_origins: str = "http://127.0.0.1:8000,http://localhost:8000"
     cron_secret: str = ""
+    super_admin_emails: str = "pranavmvelu9659@gmail.com"
     max_upload_size_mb: int = 20
     enable_scheduler: bool = True
+
+    @property
+    def super_admin_email_set(self) -> set[str]:
+        return {e.strip().lower() for e in self.super_admin_emails.split(",") if e.strip()}
 
     @property
     def cors_origin_list(self) -> list[str]:

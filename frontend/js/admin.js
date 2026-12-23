@@ -1,0 +1,194 @@
+// Smart Timetable AI — Super Admin Panel
+const AdminView = (() => {
+  let activeTab = "users";
+  let notifCache = [];
+
+  function switchTab(tab) {
+    activeTab = tab;
+    document.querySelectorAll("#admin-tabs .day-pill").forEach((b) =>
+      b.classList.toggle("active", b.dataset.adminTab === tab)
+    );
+    ["users", "timetables", "notifications", "system"].forEach((name) => {
+      document.getElementById(`admin-pane-${name}`).classList.toggle("hidden", name !== tab);
+    });
+  }
+
+  async function loadOverview() {
+    const data = await API.get("/api/admin/overview");
+    const s = data.stats;
+    const sys = data.system;
+    document.getElementById("adm-users").textContent = s.total_users;
+    document.getElementById("adm-admins-sub").textContent = `${s.super_admins} super admin(s) · ${s.verified_phones} verified`;
+    document.getElementById("adm-tt").textContent = s.active_timetables;
+    document.getElementById("adm-classes-sub").textContent = `${s.total_classes} classes · ${s.total_timetables} versions`;
+    document.getElementById("adm-notifs").textContent = s.total_notifications;
+    document.getElementById("adm-notifs-sub").textContent = `${s.notifications_sent} sent · ${s.notifications_simulated} sim · ${s.notifications_failed} fail`;
+    document.getElementById("adm-db").textContent = sys.database;
+    document.getElementById("adm-ist").textContent = fmtDateTimeIST(sys.ist_now);
+
+    const sysList = document.getElementById("admin-system-list");
+    sysList.innerHTML = [
+      ["Database Engine", `<strong>${escHtml(sys.database)}</strong>`],
+      ["Timezone", `<strong>${escHtml(sys.timezone)}</strong>`],
+      ["Scheduler Running", sys.scheduler?.running ? `<span class="badge badge-green">Active</span>` : `<span class="badge badge-amber">Stopped</span>`],
+      ["WhatsApp Mode", sys.whatsapp_test_mode ? `<span class="badge badge-amber">Test Mode</span>` : `<span class="badge badge-green">Live Cloud API</span>`],
+      ["WhatsApp Env Configured", sys.whatsapp_env_configured ? `<span class="badge badge-green">Yes</span>` : `<span class="badge badge-neutral">No</span>`],
+      ["SMS Mode", sys.sms_test_mode ? `<span class="badge badge-amber">Test Mode</span>` : `<span class="badge badge-green">Live SMS</span>`],
+      ["SMS Provider Configured", sys.sms_configured ? `<span class="badge badge-green">Yes</span>` : `<span class="badge badge-neutral">No</span>`],
+      ["Tesseract OCR", sys.ocr_available ? `<span class="badge badge-green">Installed</span>` : `<span class="badge badge-neutral">Missing</span>`],
+      ["AI Extraction Key", sys.ai_configured ? `<span class="badge badge-green">Configured</span>` : `<span class="badge badge-neutral">Optional</span>`],
+    ]
+      .map(([k, v]) => `<div class="kv-row"><span>${k}</span><div>${v}</div></div>`)
+      .join("");
+  }
+
+  async function loadUsers() {
+    const q = document.getElementById("admin-user-search").value.trim();
+    const users = await API.get(`/api/admin/users?search=${encodeURIComponent(q)}`);
+    const me = App.getUser();
+    const tbody = document.getElementById("admin-users-tbody");
+    if (!users.length) {
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:20px;">No users found.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = users
+      .map((u) => {
+        const isSelf = me && me.id === u.id;
+        return `
+          <tr>
+            <td><strong>${escHtml(u.name)}</strong><div class="muted-text" style="font-size:0.78rem;">${escHtml(u.email)}</div></td>
+            <td>${escHtml(u.phone_number || "—")} ${u.phone_verified ? `<span class="badge badge-green">Verified</span>` : ""}</td>
+            <td><span class="badge badge-neutral">${escHtml(u.delivery_mode)}</span> <span class="muted-text" style="font-size:0.78rem;">${escHtml(u.notification_time)}</span></td>
+            <td style="font-size:0.8rem;">${escHtml(u.active_timetable)}</td>
+            <td>${u.is_super_admin ? `<span class="badge badge-blue">Super Admin</span>` : `<span class="badge badge-neutral">Student</span>`}</td>
+            <td>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                ${
+                  isSelf
+                    ? `<span class="muted-text" style="font-size:0.76rem;">You</span>`
+                    : `<button type="button" class="btn btn-glass" style="padding:5px 10px;font-size:0.75rem;" data-toggle-role="${u.id}" data-make-admin="${!u.is_super_admin}">${u.is_super_admin ? "Demote" : "Make Admin"}</button>
+                       <button type="button" class="btn btn-danger" style="padding:5px 10px;font-size:0.75rem;" data-delete-user="${u.id}">Delete</button>`
+                }
+              </div>
+            </td>
+          </tr>
+        `;
+      })
+      .join("");
+
+    tbody.querySelectorAll("[data-toggle-role]").forEach((btn) =>
+      btn.addEventListener("click", async () => {
+        try {
+          await API.patch(`/api/admin/users/${btn.dataset.toggleRole}/role`, {
+            is_super_admin: btn.dataset.makeAdmin === "true",
+          });
+          showToast("User role updated.", "success");
+          await loadAll();
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      })
+    );
+
+    tbody.querySelectorAll("[data-delete-user]").forEach((btn) =>
+      btn.addEventListener("click", async () => {
+        if (!confirm("Delete this user and all their timetables/history?")) return;
+        try {
+          await API.del(`/api/admin/users/${btn.dataset.deleteUser}`);
+          showToast("User deleted.", "success");
+          await loadAll();
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      })
+    );
+  }
+
+  async function loadTimetables() {
+    const rows = await API.get("/api/admin/timetables");
+    const tbody = document.getElementById("admin-tt-tbody");
+    if (!rows.length) {
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:20px;">No timetables uploaded yet.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = rows
+      .map(
+        (r) => `
+        <tr>
+          <td><strong>${escHtml(r.user_name)}</strong><div class="muted-text" style="font-size:0.76rem;">${escHtml(r.user_email)}</div></td>
+          <td>${escHtml(r.filename)}</td>
+          <td>v${r.version}</td>
+          <td>${r.class_count}</td>
+          <td><span class="badge badge-neutral">${escHtml(r.extraction_method)}</span></td>
+          <td>${r.is_active ? `<span class="badge badge-green">Active</span>` : `<span class="badge badge-neutral">Archived</span>`}</td>
+        </tr>
+      `
+      )
+      .join("");
+  }
+
+  async function loadNotifications() {
+    const ch = document.getElementById("admin-notif-channel").value;
+    const st = document.getElementById("admin-notif-status").value;
+    notifCache = await API.get(`/api/admin/notifications?channel=${ch}&status=${st}&limit=100`);
+    const tbody = document.getElementById("admin-notifs-tbody");
+    if (!notifCache.length) {
+      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:20px;">No notifications matching filter.</td></tr>`;
+      return;
+    }
+    const cls = (s) => (s === "sent" ? "badge-green" : s === "simulated" ? "badge-blue" : s === "failed" ? "badge-red" : "badge-neutral");
+    tbody.innerHTML = notifCache
+      .map(
+        (n) => `
+        <tr>
+          <td class="tabular-nums" style="white-space:nowrap;">${fmtDateTimeIST(n.sent_at)}</td>
+          <td><strong>${escHtml(n.user_name)}</strong><div class="muted-text" style="font-size:0.74rem;">${escHtml(n.user_email)}</div></td>
+          <td><span class="badge badge-neutral">${escHtml(n.channel)}</span></td>
+          <td>${escHtml(n.notification_type)}</td>
+          <td><span class="badge ${cls(n.status)}">${escHtml(n.status)}</span></td>
+          <td style="max-width:200px;font-size:0.78rem;color:${n.error_message ? "var(--red)" : "var(--text-muted)"};">${escHtml(n.error_message || "OK")}</td>
+          <td><button type="button" class="btn btn-glass" style="padding:4px 10px;font-size:0.75rem;" data-adm-msg="${n.id}">View</button></td>
+        </tr>
+      `
+      )
+      .join("");
+    tbody.querySelectorAll("[data-adm-msg]").forEach((b) =>
+      b.addEventListener("click", () => {
+        const item = notifCache.find((x) => x.id === Number(b.dataset.admMsg));
+        if (!item) return;
+        document.getElementById("message-dialog-text").textContent = item.message;
+        document.getElementById("message-dialog").showModal();
+      })
+    );
+  }
+
+  async function loadAll() {
+    try {
+      await Promise.all([loadOverview(), loadUsers(), loadTimetables(), loadNotifications()]);
+    } catch (err) {
+      showToast(err.message || "Super Admin access required.", "error");
+    }
+  }
+
+  function init() {
+    document.querySelectorAll("#admin-tabs .day-pill").forEach((btn) =>
+      btn.addEventListener("click", () => switchTab(btn.dataset.adminTab))
+    );
+    document.getElementById("admin-refresh-btn").addEventListener("click", loadAll);
+    document.getElementById("admin-user-search").addEventListener("input", () => loadUsers());
+    document.getElementById("admin-notif-channel").addEventListener("change", () => loadNotifications());
+    document.getElementById("admin-notif-status").addEventListener("change", () => loadNotifications());
+    document.getElementById("admin-run-scheduler-btn").addEventListener("click", async () => {
+      try {
+        const res = await API.post("/api/admin/run-scheduler-now", {});
+        const s = res.summary || {};
+        showToast(`Scheduler tick complete — daily: ${s.daily_sent || 0}, reminders: ${s.reminders_sent || 0}, errors: ${s.errors || 0}`, "success");
+        await loadAll();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+  }
+
+  return { init, load: loadAll };
+})();

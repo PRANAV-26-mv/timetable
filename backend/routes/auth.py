@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.auth import create_access_token, get_current_user, hash_password, verify_password
+from backend.config import get_settings
 from backend.database import get_db
 from backend.models import NotificationSettings, User
 from backend.schemas import AuthResponse, LoginRequest, RegisterRequest, UserProfileUpdate, UserResponse
@@ -32,6 +33,7 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> AuthRes
             detail="Please enter a valid mobile number with country code (e.g., +919876543210).",
         )
 
+    is_admin = email_norm in get_settings().super_admin_email_set
     user = User(
         name=payload.name.strip(),
         email=email_norm,
@@ -39,6 +41,7 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> AuthRes
         phone_number=phone,
         timezone="Asia/Kolkata",
         whatsapp_consent=False,
+        is_super_admin=is_admin,
     )
     db.add(user)
     db.flush()
@@ -60,6 +63,10 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> AuthResponse:
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password.",
         )
+    if email_norm in get_settings().super_admin_email_set and not user.is_super_admin:
+        user.is_super_admin = True
+        db.commit()
+        db.refresh(user)
     token = create_access_token(user.id)
     return AuthResponse(access_token=token, user=UserResponse.model_validate(user))
 

@@ -428,3 +428,40 @@ def test_complete_end_to_end_workflow(client_and_db):
     finally:
         os.environ.pop("CRON_SECRET", None)
         get_settings.cache_clear()
+
+    # ── Stage 10: Super Admin role enforcement & auto-promotion ──
+    assert client.get("/api/admin/overview", headers=headers).status_code == 403
+    assert client.get("/api/admin/users", headers=headers).status_code == 403
+
+    admin_reg = client.post(
+        "/api/auth/register",
+        json={
+            "name": "Pranav M V",
+            "email": "pranavmvelu9659@gmail.com",
+            "password": "AdminPassword123",
+            "phone_number": "+919876543211",
+        },
+    )
+    assert admin_reg.status_code == 201
+    assert admin_reg.json()["user"]["is_super_admin"] is True
+    admin_headers = {"Authorization": f"Bearer {admin_reg.json()['access_token']}"}
+    admin_id = admin_reg.json()["user"]["id"]
+
+    ov = client.get("/api/admin/overview", headers=admin_headers)
+    assert ov.status_code == 200
+    assert ov.json()["stats"]["total_users"] == 2
+    assert ov.json()["stats"]["super_admins"] == 1
+
+    users = client.get("/api/admin/users", headers=admin_headers).json()
+    assert len(users) == 2
+
+    # Cannot demote or delete self
+    assert client.patch(f"/api/admin/users/{admin_id}/role", headers=admin_headers, json={"is_super_admin": False}).status_code == 400
+    assert client.delete(f"/api/admin/users/{admin_id}", headers=admin_headers).status_code == 400
+
+    # Can view all timetables, notifications, and run scheduler tick
+    assert client.get("/api/admin/timetables", headers=admin_headers).status_code == 200
+    assert client.get("/api/admin/notifications", headers=admin_headers).status_code == 200
+    tick_res = client.post("/api/admin/run-scheduler-now", headers=admin_headers)
+    assert tick_res.status_code == 200
+    assert tick_res.json()["status"] == "ok"

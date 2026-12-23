@@ -35,6 +35,7 @@ class User(Base):
     timezone: Mapped[str] = mapped_column(String(64), default="Asia/Kolkata", nullable=False)
     whatsapp_consent: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     whatsapp_consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    is_super_admin: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
 
     timetables: Mapped[list[Timetable]] = relationship("Timetable", back_populates="user", cascade="all, delete-orphan")

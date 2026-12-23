@@ -25,6 +25,8 @@ services:
         generateValue: true
       - key: CORS_ORIGINS
         value: "*"
+      - key: SUPER_ADMIN_EMAILS
+        value: pranavmvelu9659@gmail.com
       # WhatsApp Cloud API (set WHATSAPP_TEST_MODE=false once Meta credentials are added)
       - key: WHATSAPP_TEST_MODE
         value: "true"

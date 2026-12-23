@@ -13,6 +13,10 @@ const App = (() => {
     document.getElementById("prof-phone").value = user.phone_number || "";
     document.getElementById("prof-tz").value = user.timezone || "Asia/Kolkata";
     document.getElementById("prof-consent").checked = Boolean(user.whatsapp_consent);
+    const adminNav = document.getElementById("nav-super-admin");
+    if (adminNav) {
+      adminNav.classList.toggle("hidden", !user.is_super_admin);
+    }
   }
 
   function showAuthScreen(show) {
@@ -41,6 +45,7 @@ const App = (() => {
     else if (viewName === "notifications") NotificationsView.loadSettings();
     else if (viewName === "history") NotificationsView.loadHistory();
     else if (viewName === "profile") loadHealth();
+    else if (viewName === "admin") AdminView.load();
   }
 
   async function loadHealth() {
@@ -213,6 +218,7 @@ const App = (() => {
     UploadView.init();
     TimetableView.init();
     NotificationsView.init();
+    AdminView.init();
 
     document.querySelectorAll("[data-nav]").forEach((el) => {
       el.addEventListener("click", () => navigate(el.dataset.nav));

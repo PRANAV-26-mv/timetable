@@ -45,17 +45,15 @@ def get_db() -> Generator[Session, None, None]:
         db.close()
 
 
-def _run_sqlite_column_migrations() -> None:
-    """Safely add newly introduced columns to existing SQLite tables without data loss."""
-    if not DATABASE_URL.startswith("sqlite"):
-        return
-
-    migrations: dict[str, list[tuple[str, str]]] = {
+def _run_column_migrations() -> None:
+    """Safely add newly introduced columns to existing SQLite/PostgreSQL tables without data loss."""
+    migrations_sqlite: dict[str, list[tuple[str, str]]] = {
         "users": [
             ("phone_verified", "BOOLEAN NOT NULL DEFAULT 0"),
             ("phone_verified_at", "DATETIME"),
             ("phone_otp_hash", "VARCHAR(255) NOT NULL DEFAULT ''"),
             ("phone_otp_expires_at", "DATETIME"),
+            ("is_super_admin", "BOOLEAN NOT NULL DEFAULT 0"),
         ],
         "notification_settings": [
             ("sms_enabled", "BOOLEAN NOT NULL DEFAULT 0"),
@@ -68,18 +66,52 @@ def _run_sqlite_column_migrations() -> None:
         ],
     }
 
-    with engine.begin() as conn:
-        for table, columns in migrations.items():
-            existing_rows = conn.exec_driver_sql(f"PRAGMA table_info({table})").fetchall()
-            if not existing_rows:
-                continue
-            existing_cols = {row[1] for row in existing_rows}
-            for col_name, col_def in columns:
-                if col_name not in existing_cols:
-                    conn.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {col_name} {col_def}")
+    if DATABASE_URL.startswith("sqlite"):
+        with engine.begin() as conn:
+            for table, columns in migrations_sqlite.items():
+                existing_rows = conn.exec_driver_sql(f"PRAGMA table_info({table})").fetchall()
+                if not existing_rows:
+                    continue
+                existing_cols = {row[1] for row in existing_rows}
+                for col_name, col_def in columns:
+                    if col_name not in existing_cols:
+                        conn.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {col_name} {col_def}")
+    else:
+        pg_migrations = [
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_verified BOOLEAN NOT NULL DEFAULT FALSE",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_verified_at TIMESTAMPTZ",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_otp_hash VARCHAR(255) NOT NULL DEFAULT ''",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_otp_expires_at TIMESTAMPTZ",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS is_super_admin BOOLEAN NOT NULL DEFAULT FALSE",
+            "ALTER TABLE notification_settings ADD COLUMN IF NOT EXISTS sms_enabled BOOLEAN NOT NULL DEFAULT FALSE",
+            "ALTER TABLE notification_settings ADD COLUMN IF NOT EXISTS sms_fallback_enabled BOOLEAN NOT NULL DEFAULT TRUE",
+            "ALTER TABLE notification_settings ADD COLUMN IF NOT EXISTS android_notifications_enabled BOOLEAN NOT NULL DEFAULT TRUE",
+            "ALTER TABLE notification_settings ADD COLUMN IF NOT EXISTS delivery_mode VARCHAR(24) NOT NULL DEFAULT 'whatsapp_only'",
+            "ALTER TABLE notification_history ADD COLUMN IF NOT EXISTS channel VARCHAR(24) NOT NULL DEFAULT 'whatsapp'",
+        ]
+        with engine.begin() as conn:
+            for sql in pg_migrations:
+                conn.exec_driver_sql(sql)
+
+
+def _promote_configured_super_admins() -> None:
+    from backend.models import User
+    admin_emails = settings.super_admin_email_set
+    if not admin_emails:
+        return
+    with SessionLocal() as db:
+        users = db.query(User).all()
+        changed = False
+        for u in users:
+            if u.email.strip().lower() in admin_emails and not u.is_super_admin:
+                u.is_super_admin = True
+                changed = True
+        if changed:
+            db.commit()
 
 
 def init_db() -> None:
     from backend import models  # noqa: F401
     Base.metadata.create_all(bind=engine)
-    _run_sqlite_column_migrations()
+    _run_column_migrations()
+    _promote_configured_super_admins()

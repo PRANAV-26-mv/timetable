@@ -1,0 +1,221 @@
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from backend.auth import require_super_admin
+from backend.config import get_settings
+from backend.database import DATABASE_URL, get_db
+from backend.models import (
+    NotificationHistory,
+    NotificationSettings,
+    Timetable,
+    TimetableClass,
+    User,
+)
+from backend.services.notification_scheduler import get_scheduler_status, run_scheduler_tick
+from backend.services.ocr_service import is_ocr_available
+from backend.services.sms_service import is_sms_configured
+from backend.utils.time_utils import now_in_tz
+
+router = APIRouter(prefix="/api/admin", tags=["Super Admin"])
+
+
+class RoleUpdateRequest(BaseModel):
+    is_super_admin: bool
+
+
+@router.get("/overview")
+def admin_overview(
+    _admin: User = Depends(require_super_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    cfg = get_settings()
+    total_users = db.execute(select(func.count(User.id))).scalar_one()
+    admin_count = db.execute(select(func.count(User.id)).where(User.is_super_admin.is_(True))).scalar_one()
+    verified_phones = db.execute(select(func.count(User.id)).where(User.phone_verified.is_(True))).scalar_one()
+    total_timetables = db.execute(select(func.count(Timetable.id))).scalar_one()
+    active_timetables = db.execute(select(func.count(Timetable.id)).where(Timetable.is_active.is_(True))).scalar_one()
+    total_classes = db.execute(select(func.count(TimetableClass.id))).scalar_one()
+
+    total_notifs = db.execute(select(func.count(NotificationHistory.id))).scalar_one()
+    sent_notifs = db.execute(
+        select(func.count(NotificationHistory.id)).where(NotificationHistory.status == "sent")
+    ).scalar_one()
+    simulated_notifs = db.execute(
+        select(func.count(NotificationHistory.id)).where(NotificationHistory.status == "simulated")
+    ).scalar_one()
+    failed_notifs = db.execute(
+        select(func.count(NotificationHistory.id)).where(NotificationHistory.status == "failed")
+    ).scalar_one()
+
+    db_kind = "SQLite" if DATABASE_URL.startswith("sqlite") else "PostgreSQL"
+    return {
+        "stats": {
+            "total_users": int(total_users),
+            "super_admins": int(admin_count),
+            "verified_phones": int(verified_phones),
+            "total_timetables": int(total_timetables),
+            "active_timetables": int(active_timetables),
+            "total_classes": int(total_classes),
+            "total_notifications": int(total_notifs),
+            "notifications_sent": int(sent_notifs),
+            "notifications_simulated": int(simulated_notifs),
+            "notifications_failed": int(failed_notifs),
+        },
+        "system": {
+            "database": db_kind,
+            "timezone": cfg.timezone,
+            "ist_now": now_in_tz("Asia/Kolkata").isoformat(),
+            "whatsapp_test_mode": cfg.whatsapp_test_mode,
+            "whatsapp_env_configured": bool(cfg.whatsapp_phone_number_id and cfg.whatsapp_access_token),
+            "sms_test_mode": cfg.sms_test_mode,
+            "sms_configured": is_sms_configured(),
+            "ocr_available": is_ocr_available(),
+            "ai_configured": bool(cfg.ai_extraction_api_key),
+            "scheduler": get_scheduler_status(),
+        },
+    }
+
+
+@router.get("/users")
+def admin_list_users(
+    search: str = Query(default=""),
+    _admin: User = Depends(require_super_admin),
+    db: Session = Depends(get_db),
+) -> list[dict]:
+    users = db.execute(select(User).order_by(User.created_at.desc(), User.id.desc())).scalars().all()
+    q = search.strip().lower()
+    out: list[dict] = []
+    for u in users:
+        if q and q not in u.name.lower() and q not in u.email.lower() and q not in (u.phone_number or "").lower():
+            continue
+        ns = db.execute(select(NotificationSettings).where(NotificationSettings.user_id == u.id)).scalar_one_or_none()
+        active_tt = db.execute(
+            select(Timetable).where(Timetable.user_id == u.id, Timetable.is_active.is_(True)).order_by(Timetable.version.desc())
+        ).scalars().first()
+        tt_count = db.execute(select(func.count(Timetable.id)).where(Timetable.user_id == u.id)).scalar_one()
+        out.append({
+            "id": u.id,
+            "name": u.name,
+            "email": u.email,
+            "phone_number": u.phone_number,
+            "phone_verified": bool(u.phone_verified),
+            "whatsapp_consent": bool(u.whatsapp_consent),
+            "is_super_admin": bool(u.is_super_admin),
+            "created_at": u.created_at.isoformat() if u.created_at else "",
+            "delivery_mode": ns.delivery_mode if ns else "whatsapp_only",
+            "notification_time": ns.notification_time if ns else "07:00",
+            "whatsapp_enabled": bool(ns.whatsapp_enabled) if ns else False,
+            "sms_enabled": bool(ns.sms_enabled) if ns else False,
+            "timetable_count": int(tt_count),
+            "active_timetable": f"v{active_tt.version} · {active_tt.filename}" if active_tt else "None",
+        })
+    return out
+
+
+@router.patch("/users/{user_id}/role")
+def admin_update_role(
+    user_id: int,
+    payload: RoleUpdateRequest,
+    admin: User = Depends(require_super_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    target = db.get(User, user_id)
+    if not target:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+    if target.id == admin.id and not payload.is_super_admin:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="You cannot remove your own super admin role.")
+    target.is_super_admin = payload.is_super_admin
+    db.commit()
+    db.refresh(target)
+    return {"id": target.id, "email": target.email, "is_super_admin": bool(target.is_super_admin)}
+
+
+@router.delete("/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+def admin_delete_user(
+    user_id: int,
+    admin: User = Depends(require_super_admin),
+    db: Session = Depends(get_db),
+) -> None:
+    if user_id == admin.id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="You cannot delete your own active super admin account.")
+    target = db.get(User, user_id)
+    if not target:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+    db.delete(target)
+    db.commit()
+
+
+@router.get("/timetables")
+def admin_list_timetables(
+    _admin: User = Depends(require_super_admin),
+    db: Session = Depends(get_db),
+) -> list[dict]:
+    rows = db.execute(
+        select(Timetable, User)
+        .join(User, User.id == Timetable.user_id)
+        .order_by(Timetable.uploaded_at.desc(), Timetable.id.desc())
+        .limit(200)
+    ).all()
+    out: list[dict] = []
+    for tt, u in rows:
+        cnt = db.execute(select(func.count(TimetableClass.id)).where(TimetableClass.timetable_id == tt.id)).scalar_one()
+        out.append({
+            "id": tt.id,
+            "user_name": u.name,
+            "user_email": u.email,
+            "filename": tt.filename,
+            "version": tt.version,
+            "is_active": bool(tt.is_active),
+            "extraction_method": tt.extraction_method,
+            "class_count": int(cnt),
+            "uploaded_at": tt.uploaded_at.isoformat() if tt.uploaded_at else "",
+        })
+    return out
+
+
+@router.get("/notifications")
+def admin_list_notifications(
+    limit: int = Query(default=100, ge=1, le=300),
+    channel: str = Query(default="all"),
+    status_filter: str = Query(default="all", alias="status"),
+    _admin: User = Depends(require_super_admin),
+    db: Session = Depends(get_db),
+) -> list[dict]:
+    stmt = (
+        select(NotificationHistory, User)
+        .join(User, User.id == NotificationHistory.user_id)
+        .order_by(NotificationHistory.sent_at.desc(), NotificationHistory.id.desc())
+    )
+    if channel in {"whatsapp", "sms", "android"}:
+        stmt = stmt.where(NotificationHistory.channel == channel)
+    if status_filter in {"sent", "simulated", "failed", "skipped"}:
+        stmt = stmt.where(NotificationHistory.status == status_filter)
+    rows = db.execute(stmt.limit(limit)).all()
+    return [
+        {
+            "id": n.id,
+            "user_name": u.name,
+            "user_email": u.email,
+            "channel": n.channel,
+            "notification_type": n.notification_type,
+            "target_date": n.target_date,
+            "status": n.status,
+            "error_message": n.error_message,
+            "message": n.message,
+            "sent_at": n.sent_at.isoformat() if n.sent_at else "",
+        }
+        for n, u in rows
+    ]
+
+
+@router.post("/run-scheduler-now")
+def admin_run_scheduler(
+    _admin: User = Depends(require_super_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    summary = run_scheduler_tick(db)
+    return {"status": "ok", "summary": summary}
