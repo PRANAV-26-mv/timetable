@@ -1,0 +1,76 @@
+import 'package:workmanager/workmanager.dart';
+
+import 'api_service.dart';
+import 'local_cache_service.dart';
+import 'notification_service.dart';
+
+const String kPeriodicSyncTaskName = 'st_periodic_timetable_sync';
+const String kPeriodicSyncUniqueId = 'st_periodic_timetable_sync_job';
+
+/// WorkManager callback used ONLY for deferrable background timetable sync.
+/// Exact-time notification delivery is handled by Android AlarmManager via
+/// `NotificationService` (`exactAllowWhileIdle`), NOT by WorkManager.
+@pragma('vm:entry-point')
+void callbackDispatcher() {
+  Workmanager().executeTask((task, inputData) async {
+    try {
+      final api = ApiService();
+      await api.init();
+      final cache = LocalCacheService();
+
+      if (!api.hasToken) {
+        return true;
+      }
+
+      final needsReschedule = await cache.consumeNeedsReschedule();
+      final oldHash = await cache.getLastScheduleHash();
+
+      try {
+        final dashboard = await api.fetchDashboard();
+        final settings = await api.fetchSettings();
+        await cache.saveDashboard(dashboard.rawJson);
+        await cache.saveSettings(settings);
+
+        final newHash =
+            '${dashboard.timetableVersion}|${settings.notificationTime}|${settings.firstClassReminderEnabled}|${settings.perClassReminderEnabled}|${settings.perClassReminderMinutes}|${dashboard.weeklyClasses}';
+
+        if (needsReschedule || newHash != oldHash) {
+          await NotificationService.instance.rescheduleFromDashboard(
+            dashboard: dashboard,
+            settings: settings,
+            cache: cache,
+          );
+        }
+      } catch (_) {
+        // Offline / server temporarily unreachable: if timezone/reboot flagged, reschedule from cache
+        if (needsReschedule) {
+          final cachedDash = await cache.loadDashboard();
+          final cachedSettings = await cache.loadSettings();
+          if (cachedDash != null && cachedSettings != null) {
+            await NotificationService.instance.rescheduleFromDashboard(
+              dashboard: cachedDash,
+              settings: cachedSettings,
+              cache: cache,
+            );
+          }
+        }
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  });
+}
+
+class BackgroundSyncService {
+  static Future<void> initializeAndRegister() async {
+    await Workmanager().initialize(callbackDispatcher);
+    await Workmanager().registerPeriodicTask(
+      kPeriodicSyncUniqueId,
+      kPeriodicSyncTaskName,
+      frequency: const Duration(hours: 6),
+      existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
+      constraints: Constraints(networkType: NetworkType.connected),
+    );
+  }
+}

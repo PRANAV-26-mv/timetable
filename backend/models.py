@@ -1,0 +1,208 @@
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from backend.database import Base
+
+
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    phone_number: Mapped[str] = mapped_column(String(32), default="", nullable=False)
+    phone_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    phone_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    phone_otp_hash: Mapped[str] = mapped_column(String(255), default="", nullable=False)
+    phone_otp_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    timezone: Mapped[str] = mapped_column(String(64), default="Asia/Kolkata", nullable=False)
+    whatsapp_consent: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    whatsapp_consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    timetables: Mapped[list[Timetable]] = relationship("Timetable", back_populates="user", cascade="all, delete-orphan")
+    notification_settings: Mapped[NotificationSettings | None] = relationship(
+        "NotificationSettings", back_populates="user", uselist=False, cascade="all, delete-orphan"
+    )
+    notification_history: Mapped[list[NotificationHistory]] = relationship(
+        "NotificationHistory", back_populates="user", cascade="all, delete-orphan"
+    )
+    holidays: Mapped[list[Holiday]] = relationship("Holiday", back_populates="user", cascade="all, delete-orphan")
+    special_working_days: Mapped[list[SpecialWorkingDay]] = relationship(
+        "SpecialWorkingDay", back_populates="user", cascade="all, delete-orphan"
+    )
+    class_overrides: Mapped[list[ClassOverride]] = relationship(
+        "ClassOverride", back_populates="user", cascade="all, delete-orphan"
+    )
+
+
+class Timetable(Base):
+    __tablename__ = "timetables"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, index=True)
+    extraction_method: Mapped[str] = mapped_column(String(64), default="pdfplumber", nullable=False)
+    notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
+
+    user: Mapped[User] = relationship("User", back_populates="timetables")
+    classes: Mapped[list[TimetableClass]] = relationship(
+        "TimetableClass", back_populates="timetable", cascade="all, delete-orphan"
+    )
+
+
+class TimetableClass(Base):
+    __tablename__ = "classes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    timetable_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("timetables.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    day: Mapped[str] = mapped_column(String(16), index=True, nullable=False)
+    subject: Mapped[str] = mapped_column(String(200), nullable=False)
+    subject_code: Mapped[str] = mapped_column(String(40), default="", nullable=False)
+    start_time: Mapped[str] = mapped_column(String(8), nullable=False)  # 24h HH:MM
+    end_time: Mapped[str] = mapped_column(String(8), nullable=False)    # 24h HH:MM
+    classroom: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+    faculty: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+    class_type: Mapped[str] = mapped_column(String(32), default="lecture", nullable=False)
+    is_free: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+    timetable: Mapped[Timetable] = relationship("Timetable", back_populates="classes")
+
+
+class NotificationSettings(Base):
+    __tablename__ = "notification_settings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), unique=True, index=True, nullable=False
+    )
+    notification_time: Mapped[str] = mapped_column(String(8), default="07:00", nullable=False)
+    whatsapp_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    sms_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    sms_fallback_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    android_notifications_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    delivery_mode: Mapped[str] = mapped_column(String(24), default="whatsapp_only", nullable=False)  # whatsapp_only | sms_only | both
+    reminder_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    first_class_reminder_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    per_class_reminder_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    per_class_reminder_minutes: Mapped[int] = mapped_column(Integer, default=10, nullable=False)
+    change_alert_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    tomorrow_preview_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    tomorrow_preview_time: Mapped[str] = mapped_column(String(8), default="21:00", nullable=False)
+
+    use_template: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    template_name: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+    template_language: Mapped[str] = mapped_column(String(16), default="en_US", nullable=False)
+
+    # Server-side encrypted credentials override (never returned raw to frontend)
+    whatsapp_phone_number_id: Mapped[str] = mapped_column(String(128), default="", nullable=False)
+    whatsapp_business_account_id: Mapped[str] = mapped_column(String(128), default="", nullable=False)
+    whatsapp_access_token_encrypted: Mapped[str] = mapped_column(Text, default="", nullable=False)
+
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+
+    user: Mapped[User] = relationship("User", back_populates="notification_settings")
+
+
+class NotificationHistory(Base):
+    __tablename__ = "notification_history"
+    __table_args__ = (
+        UniqueConstraint("user_id", "dedupe_key", name="uq_notification_user_dedupe"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    notification_type: Mapped[str] = mapped_column(String(32), default="daily", nullable=False)
+    channel: Mapped[str] = mapped_column(String(24), default="whatsapp", nullable=False)  # whatsapp | sms | android
+    target_date: Mapped[str] = mapped_column(String(10), default="", nullable=False)  # YYYY-MM-DD
+    dedupe_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="pending", nullable=False)  # sent | simulated | failed | skipped
+    error_message: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    meta_message_id: Mapped[str] = mapped_column(String(160), default="", nullable=False)
+
+    user: Mapped[User] = relationship("User", back_populates="notification_history")
+
+
+class Holiday(Base):
+    __tablename__ = "holidays"
+    __table_args__ = (UniqueConstraint("user_id", "date", name="uq_holiday_user_date"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    date: Mapped[str] = mapped_column(String(10), nullable=False)  # YYYY-MM-DD
+    title: Mapped[str] = mapped_column(String(160), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    user: Mapped[User] = relationship("User", back_populates="holidays")
+
+
+class SpecialWorkingDay(Base):
+    __tablename__ = "special_working_days"
+    __table_args__ = (UniqueConstraint("user_id", "date", name="uq_special_day_user_date"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    date: Mapped[str] = mapped_column(String(10), nullable=False)  # YYYY-MM-DD
+    follow_day: Mapped[str] = mapped_column(String(16), nullable=False)  # Monday..Saturday
+    note: Mapped[str] = mapped_column(String(200), default="", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    user: Mapped[User] = relationship("User", back_populates="special_working_days")
+
+
+class ClassOverride(Base):
+    __tablename__ = "class_overrides"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    date: Mapped[str] = mapped_column(String(10), index=True, nullable=False)  # YYYY-MM-DD
+    class_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    action: Mapped[str] = mapped_column(String(24), nullable=False)  # cancel | reschedule | add
+    subject: Mapped[str] = mapped_column(String(200), default="", nullable=False)
+    subject_code: Mapped[str] = mapped_column(String(40), default="", nullable=False)
+    start_time: Mapped[str] = mapped_column(String(8), default="", nullable=False)
+    end_time: Mapped[str] = mapped_column(String(8), default="", nullable=False)
+    classroom: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+    faculty: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+    note: Mapped[str] = mapped_column(String(240), default="", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    user: Mapped[User] = relationship("User", back_populates="class_overrides")
+
+
+class UploadDraft(Base):
+    """Stores temporary parsed extraction drafts awaiting user verification before saving."""
+
+    __tablename__ = "upload_drafts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    token: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    extraction_method: Mapped[str] = mapped_column(String(64), default="pdfplumber", nullable=False)
+    extracted_json: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)

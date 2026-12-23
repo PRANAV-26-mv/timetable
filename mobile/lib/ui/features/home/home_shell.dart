@@ -1,0 +1,234 @@
+import 'package:flutter/material.dart';
+
+import '../../../data/models/timetable_models.dart';
+import '../../../data/services/android_system_service.dart';
+import '../../../data/services/api_service.dart';
+import '../../../data/services/local_cache_service.dart';
+import '../../../data/services/notification_service.dart';
+import '../../core/glass_widgets.dart';
+import '../../core/theme.dart';
+import '../dashboard/today_screen.dart';
+import '../history/history_screen.dart';
+import '../settings/settings_screen.dart';
+import '../upload/upload_screen.dart';
+import '../weekly/weekly_screen.dart';
+
+class HomeShell extends StatefulWidget {
+  const HomeShell({
+    super.key,
+    required this.api,
+    required this.cache,
+    required this.initialUser,
+    required this.onLoggedOut,
+  });
+
+  final ApiService api;
+  final LocalCacheService cache;
+  final UserProfile initialUser;
+  final VoidCallback onLoggedOut;
+
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
+  final _android = AndroidSystemService();
+
+  int _tabIndex = 0;
+  late UserProfile _user;
+  DashboardData? _dashboard;
+  NotificationSettingsModel? _settings;
+  bool _isOffline = false;
+  int _scheduledAlarmCount = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _user = widget.initialUser;
+    _bootstrapData();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _checkAndRescheduleIfSystemFlagged();
+    }
+  }
+
+  Future<void> _checkAndRescheduleIfSystemFlagged() async {
+    final flagged = await widget.cache.consumeNeedsReschedule();
+    if (flagged && _dashboard != null && _settings != null) {
+      final count = await NotificationService.instance.rescheduleFromDashboard(
+        dashboard: _dashboard!,
+        settings: _settings!,
+        cache: widget.cache,
+      );
+      if (mounted) setState(() => _scheduledAlarmCount = count);
+    }
+  }
+
+  Future<void> _bootstrapData() async {
+    // 1. Load offline cache immediately for instant UI startup
+    final cachedDash = await widget.cache.loadDashboard();
+    final cachedSettings = await widget.cache.loadSettings();
+    if (mounted) {
+      setState(() {
+        _dashboard = cachedDash;
+        _settings = cachedSettings;
+      });
+    }
+
+    // 2. Request Android notification permission politely if not yet granted
+    await _android.requestNotificationPermission();
+
+    // 3. Sync live data from FastAPI backend
+    await _syncFromBackend();
+  }
+
+  Future<void> _syncFromBackend() async {
+    try {
+      final results = await Future.wait([
+        widget.api.fetchMe(),
+        widget.api.fetchDashboard(),
+        widget.api.fetchSettings(),
+      ]);
+
+      final freshUser = results[0] as UserProfile;
+      final freshDash = results[1] as DashboardData;
+      final freshSettings = results[2] as NotificationSettingsModel;
+
+      await widget.cache.saveUser(freshUser);
+      await widget.cache.saveDashboard(freshDash.rawJson);
+      await widget.cache.saveSettings(freshSettings);
+
+      final count = await NotificationService.instance.rescheduleFromDashboard(
+        dashboard: freshDash,
+        settings: freshSettings,
+        cache: widget.cache,
+      );
+
+      if (mounted) {
+        setState(() {
+          _user = freshUser;
+          _dashboard = freshDash;
+          _settings = freshSettings;
+          _isOffline = false;
+          _scheduledAlarmCount = count;
+        });
+      }
+    } catch (_) {
+      // Offline / unreachable backend: keep cached schedule and alarms active!
+      final count = await NotificationService.instance.pendingCount();
+      if (mounted) {
+        setState(() {
+          _isOffline = true;
+          _scheduledAlarmCount = count;
+        });
+      }
+    }
+  }
+
+  Future<void> _handleSettingsSaved(NotificationSettingsModel updated) async {
+    await widget.cache.saveSettings(updated);
+    int count = _scheduledAlarmCount;
+    if (_dashboard != null) {
+      count = await NotificationService.instance.rescheduleFromDashboard(
+        dashboard: _dashboard!,
+        settings: updated,
+        cache: widget.cache,
+      );
+    }
+    if (mounted) {
+      setState(() {
+        _settings = updated;
+        _scheduledAlarmCount = count;
+      });
+    }
+  }
+
+  Future<void> _logout() async {
+    await NotificationService.instance.cancelAllScheduled();
+    await widget.api.setToken(null);
+    await widget.cache.clearAll();
+    widget.onLoggedOut();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pages = [
+      TodayScreen(
+        user: _user,
+        dashboard: _dashboard,
+        isOffline: _isOffline,
+        scheduledAlarmCount: _scheduledAlarmCount,
+        onRefresh: _syncFromBackend,
+        onGoUpload: () => setState(() => _tabIndex = 2),
+        onGoSettings: () => setState(() => _tabIndex = 3),
+      ),
+      WeeklyScreen(
+        api: widget.api,
+        dashboard: _dashboard,
+        onTimetableChanged: _syncFromBackend,
+      ),
+      UploadScreen(
+        api: widget.api,
+        onSaved: () async {
+          await _syncFromBackend();
+          if (mounted) setState(() => _tabIndex = 0);
+        },
+      ),
+      SettingsScreen(
+        api: widget.api,
+        dashboard: _dashboard,
+        settings: _settings,
+        scheduledAlarmCount: _scheduledAlarmCount,
+        onSettingsSaved: _handleSettingsSaved,
+        onOpenHistory: () => setState(() => _tabIndex = 4),
+        onLogout: _logout,
+      ),
+      HistoryScreen(api: widget.api),
+    ];
+
+    return Scaffold(
+      extendBody: true,
+      body: LiquidBackground(
+        child: SafeArea(
+          bottom: false,
+          child: IndexedStack(
+            index: _tabIndex,
+            children: pages,
+          ),
+        ),
+      ),
+      bottomNavigationBar: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        child: GlassCard(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+          borderRadius: 28,
+          child: NavigationBar(
+            height: 62,
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            indicatorColor: AppTheme.accentSoft,
+            selectedIndex: _tabIndex,
+            onDestinationSelected: (i) => setState(() => _tabIndex = i),
+            destinations: const [
+              NavigationDestination(icon: Icon(Icons.today_outlined), selectedIcon: Icon(Icons.today_rounded), label: 'Today'),
+              NavigationDestination(icon: Icon(Icons.calendar_view_week_outlined), selectedIcon: Icon(Icons.calendar_view_week_rounded), label: 'Weekly'),
+              NavigationDestination(icon: Icon(Icons.upload_file_outlined), selectedIcon: Icon(Icons.upload_file_rounded), label: 'Upload'),
+              NavigationDestination(icon: Icon(Icons.tune_outlined), selectedIcon: Icon(Icons.tune_rounded), label: 'Settings'),
+              NavigationDestination(icon: Icon(Icons.history_outlined), selectedIcon: Icon(Icons.history_rounded), label: 'History'),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

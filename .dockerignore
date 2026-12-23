@@ -1,0 +1,16 @@
+.git
+.gitignore
+.pytest_cache
+__pycache__
+*.pyc
+*.pyo
+*.db
+*.db-wal
+*.db-shm
+backend/.env
+backend/uploads/*
+mobile
+tests
+scripts
+README.md
+*.log

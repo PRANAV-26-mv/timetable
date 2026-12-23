@@ -1,0 +1,430 @@
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import os
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+# Configure isolated test environment before importing app
+TEST_DB_PATH = Path(__file__).resolve().parent / "test_smart_timetable.db"
+os.environ["DATABASE_URL"] = f"sqlite:///{TEST_DB_PATH.as_posix()}"
+os.environ["WHATSAPP_TEST_MODE"] = "true"
+os.environ["WHATSAPP_VERIFY_TOKEN"] = "test-verify-token-123"
+os.environ["WHATSAPP_APP_SECRET"] = "test-app-secret-456"
+os.environ["ENABLE_SCHEDULER"] = "false"
+
+from backend.config import get_settings  # noqa: E402
+get_settings.cache_clear()
+
+from backend.database import Base, get_db  # noqa: E402
+from backend.main import create_app  # noqa: E402
+from backend.services.notification_scheduler import run_scheduler_tick  # noqa: E402
+from backend.services.whatsapp_service import format_daily_schedule_message  # noqa: E402
+from backend.utils.time_utils import today_iso  # noqa: E402
+from scripts.generate_sample_pdfs import generate_grid_timetable, generate_list_timetable  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def client_and_db(tmp_path_factory):
+    if TEST_DB_PATH.exists():
+        TEST_DB_PATH.unlink()
+
+    engine = create_engine(f"sqlite:///{TEST_DB_PATH.as_posix()}", connect_args={"check_same_thread": False}, future=True)
+    TestSession = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False, future=True)
+    Base.metadata.create_all(bind=engine)
+
+    app = create_app()
+
+    def override_get_db():
+        db = TestSession()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_get_db
+    with TestClient(app) as client:
+        yield client, TestSession, tmp_path_factory.mktemp("pdfs")
+
+    from backend.database import engine as app_engine
+
+    engine.dispose()
+    app_engine.dispose()
+    if TEST_DB_PATH.exists():
+        try:
+            TEST_DB_PATH.unlink()
+        except PermissionError:
+            pass
+    for suffix in ("-wal", "-shm"):
+        p = Path(str(TEST_DB_PATH) + suffix)
+        if p.exists():
+            try:
+                p.unlink()
+            except PermissionError:
+                pass
+
+
+def test_complete_end_to_end_workflow(client_and_db):
+    client, TestSession, pdf_dir = client_and_db
+
+    # ── Stage 1: Frontend serving & health check ───────────────
+    home = client.get("/")
+    assert home.status_code == 200
+    assert "Smart Timetable" in home.text
+
+    health = client.get("/api/health")
+    assert health.status_code == 200
+    assert health.json()["status"] == "ok"
+    assert health.json()["timezone"] == "Asia/Kolkata"
+    assert health.json()["whatsapp_test_mode"] is True
+
+    # ── Auth: Register, login, profile ─────────────────────────
+    reg = client.post(
+        "/api/auth/register",
+        json={
+            "name": "Ananya Iyer",
+            "email": "ananya@college.edu",
+            "password": "StrongPassword1",
+            "phone_number": "+919876543210",
+        },
+    )
+    assert reg.status_code == 201, reg.text
+    token = reg.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # Reject bad password
+    bad_login = client.post("/api/auth/login", json={"email": "ananya@college.edu", "password": "wrong"})
+    assert bad_login.status_code == 401
+
+    login = client.post("/api/auth/login", json={"email": "ananya@college.edu", "password": "StrongPassword1"})
+    assert login.status_code == 200
+
+    # ── Stage 2 & 3: Upload PDF & extract/parse grid layout ────
+    bad_upload = client.post(
+        "/api/upload/extract",
+        headers=headers,
+        files={"file": ("not_a_pdf.txt", b"hello world", "text/plain")},
+    )
+    assert bad_upload.status_code == 400
+
+    grid_pdf = generate_grid_timetable(pdf_dir / "grid.pdf")
+    with grid_pdf.open("rb") as f:
+        ext = client.post(
+            "/api/upload/extract",
+            headers=headers,
+            files={"file": ("semester4_grid.pdf", f, "application/pdf")},
+        )
+    assert ext.status_code == 200, ext.text
+    ext_data = ext.json()
+    assert ext_data["layout_detected"] in {"grid_days_rows", "grid_days_columns"}
+    assert "Monday" in ext_data["detected_days"]
+    assert "Wednesday" in ext_data["detected_days"]
+    assert "Saturday" in ext_data["detected_days"]
+    wed_real = [c for c in ext_data["classes"] if c["day"] == "Wednesday" and not c["is_free"]]
+    assert len(wed_real) >= 4
+    subjects_str = " ".join(c["subject"] for c in wed_real)
+    assert "Mathematics" in subjects_str
+    assert "Data Structures" in subjects_str
+
+    # ── Stage 4: Save verified timetable into SQLite (v1) ──────
+    valid_classes = [
+        {
+            "day": c["day"],
+            "subject": c["subject"],
+            "subject_code": c["subject_code"],
+            "start_time": c["start_time"],
+            "end_time": c["end_time"],
+            "classroom": c["classroom"],
+            "faculty": c["faculty"],
+            "class_type": c["class_type"],
+            "is_free": c["is_free"],
+        }
+        for c in ext_data["classes"]
+        if c["start_time"] and c["end_time"] and c["end_time"] > c["start_time"]
+    ]
+    save_v1 = client.post(
+        "/api/upload/confirm",
+        headers=headers,
+        json={"draft_token": ext_data["draft_token"], "classes": valid_classes, "notes": "Initial upload"},
+    )
+    assert save_v1.status_code == 201, save_v1.text
+    v1_id = save_v1.json()["id"]
+    assert save_v1.json()["version"] == 1
+
+    # Upload second layout (tabular list) -> creates v2
+    list_pdf = generate_list_timetable(pdf_dir / "list.pdf")
+    with list_pdf.open("rb") as f:
+        ext2 = client.post(
+            "/api/upload/extract",
+            headers=headers,
+            files={"file": ("tabular_v2.pdf", f, "application/pdf")},
+        )
+    assert ext2.status_code == 200
+    assert ext2.json()["layout_detected"] == "tabular_list"
+    save_v2 = client.post(
+        "/api/upload/confirm",
+        headers=headers,
+        json={
+            "draft_token": ext2.json()["draft_token"],
+            "classes": [
+                {
+                    "day": c["day"],
+                    "subject": c["subject"],
+                    "subject_code": c["subject_code"],
+                    "start_time": c["start_time"],
+                    "end_time": c["end_time"],
+                    "classroom": c["classroom"],
+                    "faculty": c["faculty"],
+                    "class_type": c["class_type"],
+                    "is_free": c["is_free"],
+                }
+                for c in ext2.json()["classes"]
+            ],
+            "replace_existing": True,
+        },
+    )
+    assert save_v2.status_code == 201
+    assert save_v2.json()["version"] == 2
+
+    # Verify version list & restore v1
+    versions = client.get("/api/timetable/versions", headers=headers).json()
+    assert len(versions) == 2
+    restore = client.post(f"/api/timetable/versions/{v1_id}/activate", headers=headers)
+    assert restore.status_code == 200
+    assert restore.json()["is_active"] is True
+
+    # Dashboard & Weekly timetable check
+    dash = client.get("/api/timetable/dashboard", headers=headers)
+    assert dash.status_code == 200
+    dash_json = dash.json()
+    assert dash_json["stats"]["timetable_version"] == 1
+    assert dash_json["stats"]["total_subjects"] >= 4
+    assert "Monday" in dash_json["weekly"]
+
+    # Manual class edit + holiday + special working day + override
+    added = client.post(
+        "/api/timetable/classes",
+        headers=headers,
+        json={
+            "day": "Wednesday",
+            "subject": "AI Ethics",
+            "subject_code": "HU210",
+            "start_time": "16:45",
+            "end_time": "17:30",
+            "classroom": "Seminar Hall",
+            "faculty": "Dr. Bose",
+            "class_type": "lecture",
+            "is_free": False,
+        },
+    )
+    assert added.status_code == 201
+    cls_id = added.json()["id"]
+    upd = client.patch(f"/api/timetable/classes/{cls_id}", headers=headers, json={"classroom": "Room 404"})
+    assert upd.status_code == 200
+    assert upd.json()["classroom"] == "Room 404"
+
+    # Holiday handling on a specific date
+    hol = client.post("/api/timetable/holidays", headers=headers, json={"date": "2026-12-25", "title": "Christmas"})
+    assert hol.status_code == 201
+    hol_sched = client.get("/api/timetable/date?date=2026-12-25", headers=headers).json()
+    assert hol_sched["is_holiday"] is True
+    assert hol_sched["total_classes"] == 0
+    hol_msg = format_daily_schedule_message(hol_sched)
+    assert "no scheduled classes today" in hol_msg.lower()
+
+    # Special working day: Sunday 2026-12-27 following Wednesday schedule
+    sp = client.post(
+        "/api/timetable/special-days",
+        headers=headers,
+        json={"date": "2026-12-27", "follow_day": "Wednesday", "note": "Make-up Wednesday"},
+    )
+    assert sp.status_code == 201
+    sp_sched = client.get("/api/timetable/date?date=2026-12-27", headers=headers).json()
+    assert sp_sched["effective_day"] == "Wednesday"
+    assert sp_sched["total_classes"] >= 4
+
+    # ── Stage 5 & 7: Notification settings, consent guard & credential masking ─
+    # Enabling without consent must fail
+    no_consent = client.patch("/api/settings/notifications", headers=headers, json={"whatsapp_enabled": True})
+    assert no_consent.status_code == 400
+
+    saved_cfg = client.patch(
+        "/api/settings/notifications",
+        headers=headers,
+        json={
+            "whatsapp_consent": True,
+            "whatsapp_enabled": True,
+            "notification_time": "07:00",
+            "first_class_reminder_enabled": True,
+            "tomorrow_preview_enabled": True,
+        },
+    )
+    assert saved_cfg.status_code == 200
+    assert saved_cfg.json()["whatsapp_enabled"] is True
+
+    # Secure credential update never exposes raw secret
+    creds = client.put(
+        "/api/settings/whatsapp-credentials",
+        headers=headers,
+        json={
+            "whatsapp_phone_number_id": "123456789012345",
+            "whatsapp_access_token": "EAAGsuperSecretTokenValue999",
+        },
+    )
+    assert creds.status_code == 200
+    assert "EAAGsuperSecretTokenValue999" not in creds.text
+    assert creds.json()["has_custom_credentials"] is True
+    assert creds.json()["whatsapp_phone_number_id_masked"].endswith("2345")
+
+    # Preview message
+    preview = client.get("/api/notifications/preview", headers=headers)
+    assert preview.status_code == 200
+    assert "Good Morning" in preview.json()["message"]
+
+    # Send test message (simulated in test mode)
+    test_msg = client.post("/api/notifications/test", headers=headers, json={"send_today_schedule": True})
+    assert test_msg.status_code == 200
+    assert test_msg.json()["status"] == "simulated"
+
+    # Send daily now + verify duplicate prevention
+    daily1 = client.post("/api/notifications/send-daily-now", headers=headers)
+    assert daily1.status_code == 200
+    assert daily1.json()["status"] == "simulated"
+
+    daily2 = client.post("/api/notifications/send-daily-now", headers=headers)
+    assert daily2.status_code == 200
+    assert daily2.json()["status"] == "skipped"
+
+    # History recorded
+    history = client.get("/api/notifications/history", headers=headers).json()
+    assert len(history) >= 2
+    assert any(h["notification_type"] == "daily" and h["status"] == "simulated" for h in history)
+
+    # ── Stage 6: Scheduler tick runs safely without duplicates ─
+    with TestSession() as db:
+        tick = run_scheduler_tick(db)
+        assert isinstance(tick, dict)
+        assert tick["errors"] == 0
+
+    # ── Webhook verification & HMAC signature check ────────────
+    wh_get = client.get(
+        "/api/notifications/webhook",
+        params={"hub.mode": "subscribe", "hub.verify_token": "test-verify-token-123", "hub.challenge": "CHALLENGE_OK"},
+    )
+    assert wh_get.status_code == 200
+    assert wh_get.text == "CHALLENGE_OK"
+
+    wh_bad = client.get(
+        "/api/notifications/webhook",
+        params={"hub.mode": "subscribe", "hub.verify_token": "wrong", "hub.challenge": "CHALLENGE_OK"},
+    )
+    assert wh_bad.status_code == 403
+
+    body = json.dumps({"entry": []}).encode("utf-8")
+    sig = "sha256=" + hmac.new(b"test-app-secret-456", body, hashlib.sha256).hexdigest()
+    wh_post = client.post("/api/notifications/webhook", content=body, headers={"X-Hub-Signature-256": sig})
+    assert wh_post.status_code == 200
+
+    wh_post_bad = client.post("/api/notifications/webhook", content=body, headers={"X-Hub-Signature-256": "sha256=bad"})
+    assert wh_post_bad.status_code == 403
+
+    # Verify today_iso works
+    assert len(today_iso("Asia/Kolkata")) == 10
+
+    # ── Stage 9: SMS, Both mode, SMS fallback, OTP verification & Android ack ──
+    # Update delivery mode to 'both' and enable SMS
+    both_cfg = client.patch(
+        "/api/settings/notifications",
+        headers=headers,
+        json={
+            "sms_enabled": True,
+            "sms_fallback_enabled": True,
+            "android_notifications_enabled": True,
+            "delivery_mode": "both",
+        },
+    )
+    assert both_cfg.status_code == 200
+    assert both_cfg.json()["sms_enabled"] is True
+    assert both_cfg.json()["delivery_mode"] == "both"
+
+    # Send test on both WhatsApp & SMS
+    both_test = client.post("/api/notifications/test", headers=headers, json={"channel": "both"})
+    assert both_test.status_code == 200
+    assert both_test.json()["whatsapp_status"] == "simulated"
+    assert both_test.json()["sms_status"] == "simulated"
+
+    # Verify SMS fallback automatically triggers when WhatsApp fails in live mode
+    from backend.database import SessionLocal as _Unused  # noqa: F401
+    from backend.models import NotificationSettings as NSModel, User as UserModel
+    from backend.services.delivery_service import dispatch_schedule_notification
+
+    os.environ["WHATSAPP_TEST_MODE"] = "false"
+    get_settings.cache_clear()
+    try:
+        with TestSession() as db:
+            u = db.query(UserModel).filter_by(email="ananya@college.edu").one()
+            cfg = db.query(NSModel).filter_by(user_id=u.id).one()
+            cfg.delivery_mode = "whatsapp_only"
+            cfg.whatsapp_phone_number_id = ""
+            cfg.whatsapp_access_token_encrypted = ""
+            cfg.sms_fallback_enabled = True
+            db.commit()
+            disp = dispatch_schedule_notification(
+                db,
+                u,
+                cfg,
+                whatsapp_message="Daily test WA",
+                sms_message="Daily test SMS fallback",
+                notification_type="daily",
+                target_date="2026-12-28",
+                dedupe_prefix="daily:2026-12-28",
+            )
+            assert disp.whatsapp_status == "failed"
+            assert disp.fallback_triggered is True
+            assert disp.sms_status == "simulated"
+    finally:
+        os.environ["WHATSAPP_TEST_MODE"] = "true"
+        get_settings.cache_clear()
+
+    # OTP phone verification flow (test mode returns dev_otp)
+    otp_send = client.post("/api/settings/phone/send-otp", headers=headers)
+    assert otp_send.status_code == 200
+    dev_otp = otp_send.json()["dev_otp"]
+    assert len(dev_otp) == 6
+    otp_verify = client.post("/api/settings/phone/verify-otp", headers=headers, json={"code": dev_otp})
+    assert otp_verify.status_code == 200
+    assert otp_verify.json()["phone_verified"] is True
+
+    # Android local notification ack + channel filter
+    ack = client.post(
+        "/api/notifications/android-ack",
+        headers=headers,
+        json={"notification_type": "daily", "target_date": "2026-12-23", "message": "Local alarm fired", "status": "sent"},
+    )
+    assert ack.status_code == 201
+    sms_hist = client.get("/api/notifications/history?channel=sms", headers=headers).json()
+    assert len(sms_hist) >= 2
+    android_hist = client.get("/api/notifications/history?channel=android", headers=headers).json()
+    assert len(android_hist) >= 1
+
+    # Render postgres:// URL normalization & cron-tick endpoint auth
+    from backend.config import Settings
+    assert Settings(database_url="postgres://u:p@host/db").resolved_database_url() == "postgresql+psycopg2://u:p@host/db"
+    assert Settings(database_url="postgresql://u:p@host/db").resolved_database_url() == "postgresql+psycopg2://u:p@host/db"
+
+    os.environ["CRON_SECRET"] = "cron-secret-xyz"
+    get_settings.cache_clear()
+    try:
+        assert client.post("/api/notifications/cron-tick").status_code == 403
+        ok_cron = client.post("/api/notifications/cron-tick", headers={"X-Cron-Secret": "cron-secret-xyz"})
+        assert ok_cron.status_code == 200
+        assert ok_cron.json()["status"] == "ok"
+    finally:
+        os.environ.pop("CRON_SECRET", None)
+        get_settings.cache_clear()

@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Timetable AI — Automated Daily Schedule Messenger</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <!-- Subtle ambient liquid-glass backdrop shapes -->
+  <div class="ambient-bg" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
+    <span class="orb orb-3"></span>
+  </div>
+
+  <!-- Toast notification stack -->
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- ═══════════════════════════════════════════════ -->
+  <!-- VIEW 1: LANDING / LOGIN / REGISTER              -->
+  <!-- ═══════════════════════════════════════════════ -->
+  <section id="auth-screen" class="auth-screen">
+    <header class="auth-topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="17" rx="4"/>
+            <path d="M3 10h18M8 2v4M16 2v4"/>
+            <path d="M8 14h3M14 14h2M8 17.5h6"/>
+          </svg>
+        </span>
+        <span class="brand-text">Smart Timetable <span>AI</span></span>
+      </div>
+      <div class="auth-top-badge">
+        <span class="dot-live"></span> IST Automated Delivery
+      </div>
+    </header>
+
+    <div class="auth-grid">
+      <!-- Left: Hero Pitch & Live Glass Preview -->
+      <div class="auth-hero">
+        <div class="eyebrow">Upload once · Wake up prepared</div>
+        <h1>Your college timetable, delivered to WhatsApp every morning.</h1>
+        <p class="hero-lead">
+          Drop your timetable PDF once. Our extraction engine reads subjects, timings, labs, and classrooms—then sends a crisp daily schedule at your preferred time.
+        </p>
+
+        <div class="hero-preview glass-card">
+          <div class="preview-header">
+            <span class="preview-pill">7:00 AM · IST</span>
+            <span class="preview-status">WhatsApp Cloud API</span>
+          </div>
+          <div class="wa-mini-bubble">
+            <div class="wa-mini-title">Good Morning! ☀️</div>
+            <p class="wa-mini-sub">Here is your college schedule for today.</p>
+            <div class="wa-mini-row">
+              <span class="wa-time">8:45 AM – 10:25 AM</span>
+              <strong>Mathematics</strong>
+            </div>
+            <div class="wa-mini-row">
+              <span class="wa-time">10:40 AM – 12:40 PM</span>
+              <strong>Data Structures</strong>
+            </div>
+            <div class="wa-mini-row">
+              <span class="wa-time">1:40 PM – 3:10 PM</span>
+              <strong>Python Programming</strong>
+            </div>
+            <div class="wa-mini-footer">Total Classes: 3 · Have a productive day!</div>
+          </div>
+        </div>
+
+        <div class="hero-features">
+          <div class="feature-chip">PyMuPDF &amp; OCR</div>
+          <div class="feature-chip">Verify before saving</div>
+          <div class="feature-chip">Holidays &amp; overrides</div>
+          <div class="feature-chip">Test mode built in</div>
+        </div>
+      </div>
+
+      <!-- Right: Glass Auth Card -->
+      <div class="auth-card glass-card">
+        <div class="segmented-control" role="tablist" aria-label="Authentication mode">
+          <button type="button" role="tab" id="tab-login" class="seg-btn active" aria-selected="true" data-auth-tab="login">Sign In</button>
+          <button type="button" role="tab" id="tab-register" class="seg-btn" aria-selected="false" data-auth-tab="register">Create Account</button>
+        </div>
+
+        <!-- Login Form -->
+        <form id="login-form" class="auth-form" novalidate>
+          <div class="form-field">
+            <label for="login-email">Email</label>
+            <span id="login-email-hint" class="field-hint">Use your registered email address</span>
+            <input type="email" id="login-email" name="email" autocomplete="email" required placeholder="student@college.edu" aria-describedby="login-email-hint" data-error="login-email-error">
+            <div id="login-email-error" class="error-msg">Enter a valid email address.</div>
+          </div>
+          <div class="form-field">
+            <label for="login-password">Password</label>
+            <input type="password" id="login-password" name="password" autocomplete="current-password" required minlength="1" placeholder="Enter your password" data-error="login-password-error">
+            <div id="login-password-error" class="error-msg">Password is required.</div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-full" id="login-submit-btn">Sign In</button>
+          <p class="auth-footnote">All API tokens remain encrypted on the backend and never reach the browser.</p>
+        </form>
+
+        <!-- Register Form -->
+        <form id="register-form" class="auth-form hidden" novalidate>
+          <div class="form-field">
+            <label for="reg-name">Full Name</label>
+            <input type="text" id="reg-name" name="name" autocomplete="name" required minlength="2" placeholder="Aarav Sharma" data-error="reg-name-error">
+            <div id="reg-name-error" class="error-msg">Enter at least 2 characters for your name.</div>
+          </div>
+          <div class="form-field">
+            <label for="reg-email">Email</label>
+            <input type="email" id="reg-email" name="email" autocomplete="email" required placeholder="student@college.edu" data-error="reg-email-error">
+            <div id="reg-email-error" class="error-msg">Enter a valid email address.</div>
+          </div>
+          <div class="form-field">
+            <label for="reg-phone">WhatsApp Number <span class="opt">(optional now)</span></label>
+            <span id="reg-phone-hint" class="field-hint">Include country code, e.g. +919876543210</span>
+            <input type="tel" id="reg-phone" name="phone_number" autocomplete="tel" placeholder="+919876543210" aria-describedby="reg-phone-hint" pattern="^\+?[0-9\s\-]{10,16}$" data-error="reg-phone-error">
+            <div id="reg-phone-error" class="error-msg">Use a valid number with country code.</div>
+          </div>
+          <div class="form-field">
+            <label for="reg-password">Password</label>
+            <span id="reg-pass-hint" class="field-hint">Minimum 6 characters</span>
+            <input type="password" id="reg-password" name="password" autocomplete="new-password" required minlength="6" placeholder="Create a strong password" aria-describedby="reg-pass-hint" data-error="reg-pass-error">
+            <div id="reg-pass-error" class="error-msg">Password must be at least 6 characters.</div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-full" id="register-submit-btn">Create Account</button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════════ -->
+  <!-- AUTHENTICATED APP SHELL                         -->
+  <!-- ═══════════════════════════════════════════════ -->
+  <div id="app-shell" class="app-shell hidden">
+    <!-- Mobile Header -->
+    <header class="mobile-header glass-surface">
+      <button type="button" id="mobile-menu-btn" class="icon-btn" aria-label="Open navigation menu" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <div class="brand-compact">Smart Timetable <span>AI</span></div>
+      <button type="button" class="icon-btn" data-nav="upload" aria-label="Upload timetable PDF">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      </button>
+    </header>
+
+    <!-- Sidebar Backdrop for Mobile -->
+    <div id="sidebar-backdrop" class="sidebar-backdrop hidden"></div>
+
+    <!-- Frosted Glass Sidebar -->
+    <aside id="sidebar" class="sidebar glass-surface" aria-label="Main navigation">
+      <div class="sidebar-brand">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="17" rx="4"/>
+              <path d="M3 10h18M8 2v4M16 2v4"/>
+              <path d="M8 14h3M14 14h2M8 17.5h6"/>
+            </svg>
+          </span>
+          <span class="brand-text">Smart Timetable <span>AI</span></span>
+        </div>
+      </div>
+
+      <nav class="nav-list">
+        <button type="button" class="nav-item active" data-nav="dashboard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
+          <span>Dashboard</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="upload">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <span>Upload Timetable</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="weekly">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <span>Weekly Timetable</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="notifications">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span>Notifications</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="history">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+          <span>History</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="profile">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+          <span>Profile</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div id="system-status-pill" class="status-pill">
+          <span class="dot-live"></span>
+          <span id="system-status-text">Scheduler Active · IST</span>
+        </div>
+        <div class="user-card">
+          <div class="user-avatar" id="sidebar-avatar">S</div>
+          <div class="user-meta">
+            <div class="user-name" id="sidebar-user-name">Student</div>
+            <div class="user-email" id="sidebar-user-email">student@college.edu</div>
+          </div>
+          <button type="button" id="logout-btn" class="icon-btn icon-sm" title="Sign out" aria-label="Sign out">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Content -->
+    <main class="main-content">
+
+      <!-- ── VIEW 2: DASHBOARD ─────────────────────── -->
+      <section id="view-dashboard" class="view active" aria-labelledby="dash-heading">
+        <div class="page-header">
+          <div>
+            <p class="page-eyebrow" id="dash-date-label">Loading IST date…</p>
+            <h1 id="dash-heading">Good Morning</h1>
+          </div>
+          <div class="header-actions">
+            <button type="button" class="btn btn-glass" data-nav="notifications">Preview WhatsApp</button>
+            <button type="button" class="btn btn-primary" data-nav="upload">Upload / Replace PDF</button>
+          </div>
+        </div>
+
+        <div id="dashboard-empty" class="glass-card empty-hero hidden">
+          <div class="empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+          </div>
+          <h2>Upload your college timetable to begin</h2>
+          <p>Drop a searchable or scanned PDF. We’ll extract your Monday–Saturday schedule, let you verify it, and automate your morning WhatsApp message.</p>
+          <button type="button" class="btn btn-primary" data-nav="upload">Upload Timetable PDF</button>
+        </div>
+
+        <div id="dashboard-content">
+          <!-- KPI Metrics Row -->
+          <div class="kpi-grid">
+            <div class="kpi-card glass-card">
+              <span class="kpi-label">Classes Today</span>
+              <span class="kpi-value" id="kpi-today">0</span>
+              <span class="kpi-sub" id="kpi-today-sub">Scheduled sessions</span>
+            </div>
+            <div class="kpi-card glass-card">
+              <span class="kpi-label">Free Periods</span>
+              <span class="kpi-value" id="kpi-free">0</span>
+              <span class="kpi-sub">Breaks &amp; open gaps</span>
+            </div>
+            <div class="kpi-card glass-card">
+              <span class="kpi-label">Subjects</span>
+              <span class="kpi-value" id="kpi-subjects">0</span>
+              <span class="kpi-sub" id="kpi-weekly-sub">0 classes / week</span>
+            </div>
+            <div class="kpi-card glass-card">
+              <span class="kpi-label">Active Version</span>
+              <span class="kpi-value" id="kpi-version">—</span>
+              <span class="kpi-sub truncate" id="kpi-filename">No PDF uploaded</span>
+            </div>
+          </div>
+
+          <!-- Primary Bento Grid -->
+          <div class="bento-grid">
+            <!-- Next Upcoming Class Hero -->
+            <div class="glass-card next-class-card bento-span-2" id="next-class-card">
+              <div class="card-header-inline">
+                <span class="badge badge-blue" id="next-class-badge">Up Next</span>
+                <span class="muted-text" id="next-class-countdown"></span>
+              </div>
+              <div id="next-class-body" class="next-class-body">
+                <h2>No remaining classes today</h2>
+                <p>Enjoy your free time or review tomorrow’s schedule below.</p>
+              </div>
+            </div>
+
+            <!-- Tomorrow Preview Card -->
+            <div class="glass-card">
+              <div class="card-header-inline">
+                <h3>Tomorrow</h3>
+                <span class="badge badge-neutral" id="tomorrow-day-badge">—</span>
+              </div>
+              <div id="tomorrow-list" class="compact-list"></div>
+            </div>
+
+            <!-- Today's Full Timeline -->
+            <div class="glass-card bento-span-2">
+              <div class="card-header-inline">
+                <h3>Today’s Schedule</h3>
+                <span id="today-status-badge" class="badge badge-neutral">Today</span>
+              </div>
+              <div id="today-banner" class="info-banner hidden"></div>
+              <div id="today-timeline" class="timeline-list"></div>
+            </div>
+
+            <!-- Free Periods & Breaks -->
+            <div class="glass-card">
+              <div class="card-header-inline">
+                <h3>Free Periods &amp; Breaks</h3>
+              </div>
+              <div id="free-periods-list" class="compact-list"></div>
+            </div>
+          </div>
+
+          <!-- Subject-wise Schedule -->
+          <div class="glass-card section-spacer">
+            <div class="card-header-inline">
+              <h3>Subject-wise Schedule</h3>
+              <span class="muted-text" id="subjects-count-label"></span>
+            </div>
+            <div id="subjects-grid" class="subjects-grid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── VIEW 3: UPLOAD TIMETABLE ──────────────── -->
+      <section id="view-upload" class="view" aria-labelledby="upload-heading">
+        <div class="page-header">
+          <div>
+            <p class="page-eyebrow">PDF Extraction &amp; Verification</p>
+            <h1 id="upload-heading">Upload Timetable</h1>
+          </div>
+        </div>
+
+        <div class="glass-card upload-card">
+          <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="Drop timetable PDF here or click to browse">
+            <input type="file" id="pdf-file-input" accept="application/pdf,.pdf" class="visually-hidden">
+            <div class="scanner-beam" aria-hidden="true"></div>
+            <div class="dropzone-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <polyline points="14 2 14 8 20 8"/>
+                <path d="M12 18v-6M9 15l3-3 3 3"/>
+              </svg>
+            </div>
+            <h2 id="dropzone-title">Drop your college timetable PDF here</h2>
+            <p id="dropzone-sub">Supports bordered grids, transposed tables, class lists, and scanned PDFs (OCR). Max 20 MB.</p>
+            <div class="dropzone-actions">
+              <span class="btn btn-primary">Choose PDF File</span>
+            </div>
+          </div>
+
+          <!-- Animated Extraction Progress Steps -->
+          <div id="extract-progress" class="extract-progress hidden" aria-live="polite">
+            <div class="step-row" data-step="upload"><span class="step-dot"></span><span>Uploading &amp; verifying PDF header</span></div>
+            <div class="step-row" data-step="extract"><span class="step-dot"></span><span>Extracting tables &amp; text (pdfplumber + PyMuPDF)</span></div>
+            <div class="step-row" data-step="parse"><span class="step-dot"></span><span>Detecting days, subjects, timings, rooms &amp; breaks</span></div>
+          </div>
+        </div>
+
+        <!-- Verification Panel (shown after extraction) -->
+        <div id="verify-panel" class="glass-card section-spacer hidden">
+          <div class="verify-header">
+            <div>
+              <h2>Verify Extracted Timetable</h2>
+              <p class="muted-text" id="verify-subtitle">Review every class before saving to your database.</p>
+            </div>
+            <div class="badge-group" id="verify-badges"></div>
+          </div>
+
+          <div id="verify-warnings" class="alert-stack"></div>
+
+          <div class="verify-toolbar">
+            <button type="button" id="add-verify-row-btn" class="btn btn-glass">+ Add Class Row</button>
+            <label class="toggle-inline">
+              <input type="checkbox" id="replace-existing-toggle" checked>
+              <span>Replace currently active timetable (keeps previous version)</span>
+            </label>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table verify-table" aria-label="Extracted classes for verification">
+              <thead>
+                <tr>
+                  <th>Day</th>
+                  <th>Subject</th>
+                  <th>Code</th>
+                  <th>Start</th>
+                  <th>End</th>
+                  <th>Classroom</th>
+                  <th>Faculty</th>
+                  <th>Type</th>
+                  <th>Free</th>
+                  <th aria-label="Remove"></th>
+                </tr>
+              </thead>
+              <tbody id="verify-tbody"></tbody>
+            </table>
+          </div>
+
+          <div class="verify-footer">
+            <div class="form-field inline-note">
+              <label for="verify-notes" class="visually-hidden">Version notes</label>
+              <input type="text" id="verify-notes" placeholder="Optional version note (e.g., Semester 4 Revised)">
+            </div>
+            <div class="verify-footer-actions">
+              <button type="button" id="cancel-verify-btn" class="btn btn-glass">Discard</button>
+              <button type="button" id="confirm-save-btn" class="btn btn-primary">Confirm &amp; Save Timetable</button>
+            </div>
+          </div>
+
+          <details class="raw-preview-details">
+            <summary>Inspect raw extracted PDF text</summary>
+            <pre id="raw-pdf-preview" class="raw-preview-box"></pre>
+          </details>
+        </div>
+      </section>
+
+      <!-- ── VIEW 4: WEEKLY TIMETABLE ──────────────── -->
+      <section id="view-weekly" class="view" aria-labelledby="weekly-heading">
+        <div class="page-header">
+          <div>
+            <p class="page-eyebrow" id="weekly-version-label">Active Timetable</p>
+            <h1 id="weekly-heading">Weekly Timetable</h1>
+          </div>
+          <div class="header-actions">
+            <button type="button" id="open-add-class-btn" class="btn btn-glass">+ Add Class</button>
+            <button type="button" id="open-manage-btn" class="btn btn-glass">Holidays &amp; Changes</button>
+            <button type="button" id="open-versions-btn" class="btn btn-primary">Versions</button>
+          </div>
+        </div>
+
+        <!-- Day Filter Pills (responsive) -->
+        <div class="day-pills" id="weekly-day-pills" role="tablist" aria-label="Filter day">
+          <button type="button" class="day-pill active" data-day="ALL">All Days</button>
+          <button type="button" class="day-pill" data-day="Monday">Mon</button>
+          <button type="button" class="day-pill" data-day="Tuesday">Tue</button>
+          <button type="button" class="day-pill" data-day="Wednesday">Wed</button>
+          <button type="button" class="day-pill" data-day="Thursday">Thu</button>
+          <button type="button" class="day-pill" data-day="Friday">Fri</button>
+          <button type="button" class="day-pill" data-day="Saturday">Sat</button>
+        </div>
+
+        <div id="weekly-grid" class="weekly-grid"></div>
+      </section>
+
+      <!-- ── VIEW 5: NOTIFICATION SETTINGS ─────────── -->
+      <section id="view-notifications" class="view" aria-labelledby="notif-heading">
+        <div class="page-header">
+          <div>
+            <p class="page-eyebrow">Official Meta WhatsApp Cloud API</p>
+            <h1 id="notif-heading">Notification Settings</h1>
+          </div>
+          <div id="mode-indicator-badge" class="badge badge-amber">Test Mode</div>
+        </div>
+
+        <div class="settings-layout">
+          <!-- Left: Controls -->
+          <div class="settings-col">
+            <form id="notif-settings-form" class="glass-card form-card" novalidate>
+              <h3>Daily Morning Schedule</h3>
+              <div class="form-row">
+                <div class="form-field">
+                  <label for="cfg-phone">WhatsApp Mobile Number</label>
+                  <span id="cfg-phone-hint" class="field-hint">With country code, e.g. +919876543210</span>
+                  <input type="tel" id="cfg-phone" placeholder="+919876543210" aria-describedby="cfg-phone-hint" data-error="cfg-phone-error">
+                  <div id="cfg-phone-error" class="error-msg">Enter a valid E.164 phone number.</div>
+                </div>
+                <div class="form-field">
+                  <label for="cfg-time">Notification Time (IST)</label>
+                  <span class="field-hint">Default: 07:00 AM daily</span>
+                  <input type="time" id="cfg-time" value="07:00" required>
+                </div>
+              </div>
+
+              <label class="switch-row">
+                <div>
+                  <strong>I consent to receive WhatsApp schedule alerts</strong>
+                  <span class="field-hint">Required before activating automated messages.</span>
+                </div>
+                <input type="checkbox" id="cfg-consent" class="ios-switch">
+              </label>
+
+              <label class="switch-row">
+                <div>
+                  <strong>Enable Daily Morning Notification</strong>
+                  <span class="field-hint">Runs automatically in background even when browser is closed.</span>
+                </div>
+                <input type="checkbox" id="cfg-enabled" class="ios-switch">
+              </label>
+
+              <hr class="glass-divider">
+              <h3>Smart Reminders</h3>
+
+              <label class="switch-row">
+                <div>
+                  <strong>30-minute reminder before first class</strong>
+                  <span class="field-hint">Heads-up before your day begins.</span>
+                </div>
+                <input type="checkbox" id="cfg-first-reminder" class="ios-switch">
+              </label>
+
+              <label class="switch-row">
+                <div>
+                  <strong>Reminder before each class</strong>
+                  <span class="field-hint">Sends classroom &amp; timing before every session.</span>
+                </div>
+                <input type="checkbox" id="cfg-per-class" class="ios-switch">
+              </label>
+
+              <div class="form-field compact-field" id="per-class-mins-wrap">
+                <label for="cfg-per-class-mins">Lead time (minutes)</label>
+                <input type="number" id="cfg-per-class-mins" min="5" max="60" value="10">
+              </div>
+
+              <label class="switch-row">
+                <div>
+                  <strong>Notify when today’s timetable changes</strong>
+                  <span class="field-hint">Sends alert after edits, cancellations, or holidays.</span>
+                </div>
+                <input type="checkbox" id="cfg-change-alert" class="ios-switch">
+              </label>
+
+              <label class="switch-row">
+                <div>
+                  <strong>Evening preview of tomorrow’s schedule</strong>
+                  <span class="field-hint">Get tomorrow’s lineup the night before.</span>
+                </div>
+                <input type="checkbox" id="cfg-tomorrow-preview" class="ios-switch">
+              </label>
+
+              <div class="form-field compact-field" id="tomorrow-time-wrap">
+                <label for="cfg-tomorrow-time">Evening preview time (IST)</label>
+                <input type="time" id="cfg-tomorrow-time" value="21:00">
+              </div>
+
+              <hr class="glass-divider">
+              <h3>Template Mode (Optional)</h3>
+              <label class="switch-row">
+                <div>
+                  <strong>Use approved Meta message template</strong>
+                  <span class="field-hint">Required for business-initiated messages outside the 24h window.</span>
+                </div>
+                <input type="checkbox" id="cfg-use-template" class="ios-switch">
+              </label>
+              <div class="form-row">
+                <div class="form-field">
+                  <label for="cfg-tpl-name">Template Name</label>
+                  <input type="text" id="cfg-tpl-name" placeholder="daily_timetable_reminder">
+                </div>
+                <div class="form-field">
+                  <label for="cfg-tpl-lang">Language Code</label>
+                  <input type="text" id="cfg-tpl-lang" placeholder="en_US">
+                </div>
+              </div>
+
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Save Notification Settings</button>
+              </div>
+            </form>
+
+            <!-- Secure Credentials Card -->
+            <form id="wa-creds-form" class="glass-card form-card section-spacer">
+              <div class="card-header-inline">
+                <h3>Meta WhatsApp API Credentials</h3>
+                <span class="badge badge-neutral" id="creds-status-badge">Not set</span>
+              </div>
+              <p class="muted-text">Credentials are encrypted at rest on the server and never exposed to frontend JavaScript. Leave blank to use <code>backend/.env</code>.</p>
+              <div class="form-row">
+                <div class="form-field">
+                  <label for="cred-phone-id">Phone Number ID</label>
+                  <input type="text" id="cred-phone-id" autocomplete="off" placeholder="From Meta App Dashboard">
+                </div>
+                <div class="form-field">
+                  <label for="cred-waba-id">Business Account ID</label>
+                  <input type="text" id="cred-waba-id" autocomplete="off" placeholder="Optional WABA ID">
+                </div>
+              </div>
+              <div class="form-field">
+                <label for="cred-token">Permanent Access Token</label>
+                <input type="password" id="cred-token" autocomplete="new-password" placeholder="Enter new token to save/update securely">
+              </div>
+              <div class="form-actions split">
+                <button type="button" id="clear-creds-btn" class="btn btn-glass">Clear Saved Override</button>
+                <button type="submit" class="btn btn-primary">Update Credentials Securely</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Right: Live Preview & Test Triggers -->
+          <div class="settings-preview-col">
+            <div class="glass-card sticky-preview">
+              <div class="card-header-inline">
+                <h3>Message Preview</h3>
+                <span class="badge badge-green">WhatsApp</span>
+              </div>
+              <div class="wa-phone-frame">
+                <div class="wa-frame-header">
+                  <div class="wa-avatar">ST</div>
+                  <div>
+                    <div class="wa-contact">Smart Timetable AI</div>
+                    <div class="wa-sub">Business Account · Official API</div>
+                  </div>
+                </div>
+                <div class="wa-frame-body">
+                  <pre id="wa-message-preview" class="wa-bubble-text">Loading today’s schedule preview…</pre>
+                  <span class="wa-bubble-time" id="wa-preview-time">7:00 AM</span>
+                </div>
+              </div>
+
+              <div class="preview-actions">
+                <button type="button" id="send-test-btn" class="btn btn-primary btn-full">Send Test Message</button>
+                <button type="button" id="send-daily-now-btn" class="btn btn-glass btn-full">Send Today’s Schedule Now</button>
+                <button type="button" id="refresh-preview-btn" class="btn btn-glass btn-full">Refresh Preview</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── VIEW 6: NOTIFICATION HISTORY ──────────── -->
+      <section id="view-history" class="view" aria-labelledby="history-heading">
+        <div class="page-header">
+          <div>
+            <p class="page-eyebrow">Delivery Audit Log</p>
+            <h1 id="history-heading">Notification History</h1>
+          </div>
+          <button type="button" id="refresh-history-btn" class="btn btn-glass">Refresh</button>
+        </div>
+
+        <div class="day-pills" id="history-filters">
+          <button type="button" class="day-pill active" data-status="all">All</button>
+          <button type="button" class="day-pill" data-status="sent">Sent</button>
+          <button type="button" class="day-pill" data-status="simulated">Simulated</button>
+          <button type="button" class="day-pill" data-status="failed">Failed</button>
+          <button type="button" class="day-pill" data-status="skipped">Skipped</button>
+        </div>
+
+        <div class="glass-card">
+          <div class="table-wrap">
+            <table class="data-table" aria-label="Notification delivery history">
+              <thead>
+                <tr>
+                  <th>Sent At (IST)</th>
+                  <th>Type</th>
+                  <th>Target Date</th>
+                  <th>Status</th>
+                  <th>Details / Error</th>
+                  <th>Message</th>
+                </tr>
+              </thead>
+              <tbody id="history-tbody"></tbody>
+            </table>
+          </div>
+          <div id="history-empty" class="empty-inline hidden">No notifications recorded yet. Try sending a test message from Notification Settings.</div>
+        </div>
+      </section>
+
+      <!-- ── VIEW 7: PROFILE SETTINGS ──────────────── -->
+      <section id="view-profile" class="view" aria-labelledby="profile-heading">
+        <div class="page-header">
+          <div>
+            <p class="page-eyebrow">Account &amp; System Health</p>
+            <h1 id="profile-heading">Profile Settings</h1>
+          </div>
+        </div>
+
+        <div class="settings-layout">
+          <form id="profile-form" class="glass-card form-card" novalidate>
+            <h3>Student Profile</h3>
+            <div class="form-field">
+              <label for="prof-name">Full Name</label>
+              <input type="text" id="prof-name" required minlength="2">
+            </div>
+            <div class="form-field">
+              <label for="prof-email">Email</label>
+              <input type="email" id="prof-email" disabled>
+            </div>
+            <div class="form-row">
+              <div class="form-field">
+                <label for="prof-phone">WhatsApp Number</label>
+                <input type="tel" id="prof-phone" placeholder="+919876543210">
+              </div>
+              <div class="form-field">
+                <label for="prof-tz">Timezone</label>
+                <select id="prof-tz">
+                  <option value="Asia/Kolkata">Asia/Kolkata (IST, UTC+5:30)</option>
+                  <option value="UTC">UTC</option>
+                </select>
+              </div>
+            </div>
+            <label class="switch-row">
+              <div>
+                <strong>WhatsApp Notification Consent</strong>
+                <span class="field-hint">Revoking immediately halts outgoing automated messages.</span>
+              </div>
+              <input type="checkbox" id="prof-consent" class="ios-switch">
+            </label>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">Save Profile</button>
+            </div>
+          </form>
+
+          <div class="glass-card form-card">
+            <h3>Backend Automation Status</h3>
+            <div id="health-status-list" class="status-kv-list"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════ -->
+  <!-- NATIVE <dialog> MODALS                          -->
+  <!-- ═══════════════════════════════════════════════ -->
+
+  <!-- Add / Edit Class Dialog -->
+  <dialog id="class-dialog" closedby="any" aria-labelledby="class-dialog-title">
+    <div class="dialog-inner glass-card">
+      <div class="dialog-header">
+        <h1 id="class-dialog-title" class="dialog-title">Add Class</h1>
+        <form method="dialog"><button class="icon-btn icon-sm" aria-label="Close dialog">✕</button></form>
+      </div>
+      <form id="class-form" class="dialog-form">
+        <input type="hidden" id="cls-id">
+        <div class="form-row">
+          <div class="form-field">
+            <label for="cls-day">Day</label>
+            <select id="cls-day" required>
+              <option>Monday</option><option>Tuesday</option><option>Wednesday</option>
+              <option>Thursday</option><option>Friday</option><option>Saturday</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="cls-type">Type</label>
+            <select id="cls-type">
+              <option value="lecture">Lecture</option>
+              <option value="lab">Lab</option>
+              <option value="tutorial">Tutorial</option>
+              <option value="free">Free Period</option>
+              <option value="break">Break / Lunch</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="cls-subject">Subject Name</label>
+          <input type="text" id="cls-subject" required autofocus placeholder="Data Structures">
+        </div>
+        <div class="form-row">
+          <div class="form-field">
+            <label for="cls-code">Subject Code</label>
+            <input type="text" id="cls-code" placeholder="CS301">
+          </div>
+          <div class="form-field">
+            <label for="cls-room">Classroom</label>
+            <input type="text" id="cls-room" placeholder="Room 204">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-field">
+            <label for="cls-start">Start Time</label>
+            <input type="time" id="cls-start" required>
+          </div>
+          <div class="form-field">
+            <label for="cls-end">End Time</label>
+            <input type="time" id="cls-end" required>
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="cls-faculty">Faculty</label>
+          <input type="text" id="cls-faculty" placeholder="Dr. Sharma">
+        </div>
+        <div class="form-actions split">
+          <button type="button" id="cls-delete-btn" class="btn btn-danger hidden">Delete</button>
+          <button type="button" id="cls-cancel-today-btn" class="btn btn-glass hidden">Cancel for a Date</button>
+          <button type="submit" class="btn btn-primary">Save Class</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Versions Dialog -->
+  <dialog id="versions-dialog" closedby="any" aria-labelledby="versions-dialog-title">
+    <div class="dialog-inner glass-card dialog-wide">
+      <div class="dialog-header">
+        <h1 id="versions-dialog-title" class="dialog-title">Timetable Versions</h1>
+        <form method="dialog"><button class="icon-btn icon-sm" aria-label="Close dialog">✕</button></form>
+      </div>
+      <div id="versions-list" class="versions-list"></div>
+    </div>
+  </dialog>
+
+  <!-- Holidays, Special Working Days & Overrides Dialog -->
+  <dialog id="manage-dialog" closedby="any" aria-labelledby="manage-dialog-title">
+    <div class="dialog-inner glass-card dialog-wide">
+      <div class="dialog-header">
+        <h1 id="manage-dialog-title" class="dialog-title">Holidays &amp; Schedule Changes</h1>
+        <form method="dialog"><button class="icon-btn icon-sm" aria-label="Close dialog">✕</button></form>
+      </div>
+
+      <div class="segmented-control manage-tabs" role="tablist">
+        <button type="button" class="seg-btn active" data-manage-tab="holidays">Holidays</button>
+        <button type="button" class="seg-btn" data-manage-tab="special">Special Working Days</button>
+        <button type="button" class="seg-btn" data-manage-tab="overrides">Cancellations / Extra</button>
+      </div>
+
+      <div id="manage-holidays" class="manage-pane">
+        <form id="holiday-form" class="inline-form">
+          <input type="date" id="hol-date" required>
+          <input type="text" id="hol-title" required placeholder="e.g., Independence Day">
+          <button type="submit" class="btn btn-primary">Add Holiday</button>
+        </form>
+        <div id="holidays-list" class="compact-list section-spacer-sm"></div>
+      </div>
+
+      <div id="manage-special" class="manage-pane hidden">
+        <form id="special-form" class="inline-form">
+          <input type="date" id="sp-date" required>
+          <select id="sp-day" required>
+            <option>Monday</option><option>Tuesday</option><option>Wednesday</option>
+            <option>Thursday</option><option>Friday</option><option>Saturday</option>
+          </select>
+          <input type="text" id="sp-note" placeholder="Note (e.g., Make-up day)">
+          <button type="submit" class="btn btn-primary">Save</button>
+        </form>
+        <div id="special-list" class="compact-list section-spacer-sm"></div>
+      </div>
+
+      <div id="manage-overrides" class="manage-pane hidden">
+        <form id="override-form" class="dialog-form">
+          <div class="form-row">
+            <div class="form-field">
+              <label for="ov-date">Date</label>
+              <input type="date" id="ov-date" required>
+            </div>
+            <div class="form-field">
+              <label for="ov-action">Action</label>
+              <select id="ov-action">
+                <option value="add">Add Extra Class</option>
+                <option value="cancel">Cancel Existing Class</option>
+              </select>
+            </div>
+          </div>
+          <div id="ov-class-picker-wrap" class="form-field hidden">
+            <label for="ov-class-id">Class to Cancel</label>
+            <select id="ov-class-id"></select>
+          </div>
+          <div id="ov-extra-fields">
+            <div class="form-row">
+              <div class="form-field"><label for="ov-subject">Subject</label><input type="text" id="ov-subject" placeholder="Extra Mathematics"></div>
+              <div class="form-field"><label for="ov-room">Classroom</label><input type="text" id="ov-room" placeholder="Room 105"></div>
+            </div>
+            <div class="form-row">
+              <div class="form-field"><label for="ov-start">Start Time</label><input type="time" id="ov-start"></div>
+              <div class="form-field"><label for="ov-end">End Time</label><input type="time" id="ov-end"></div>
+            </div>
+          </div>
+          <div class="form-field">
+            <label for="ov-note">Note</label>
+            <input type="text" id="ov-note" placeholder="Reason or note">
+          </div>
+          <button type="submit" class="btn btn-primary">Apply Change</button>
+        </form>
+        <div id="overrides-list" class="compact-list section-spacer-sm"></div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- History Message Preview Dialog -->
+  <dialog id="message-dialog" closedby="any" aria-labelledby="message-dialog-title">
+    <div class="dialog-inner glass-card">
+      <div class="dialog-header">
+        <h1 id="message-dialog-title" class="dialog-title">Message Content</h1>
+        <form method="dialog"><button class="icon-btn icon-sm" aria-label="Close dialog">✕</button></form>
+      </div>
+      <div class="wa-frame-body dialog-bubble">
+        <pre id="message-dialog-text" class="wa-bubble-text"></pre>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/dashboard.js"></script>
+  <script src="/js/upload.js"></script>
+  <script src="/js/timetable.js"></script>
+  <script src="/js/notifications.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>

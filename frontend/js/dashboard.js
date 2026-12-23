@@ -1,0 +1,200 @@
+// Smart Timetable AI — Dashboard view controller
+const Dashboard = (() => {
+  let latestData = null;
+
+  function renderNextClass(nextCls) {
+    const badge = document.getElementById("next-class-badge");
+    const countdown = document.getElementById("next-class-countdown");
+    const body = document.getElementById("next-class-body");
+
+    if (!nextCls) {
+      badge.className = "badge badge-neutral";
+      badge.textContent = "All Clear";
+      countdown.textContent = "";
+      body.innerHTML = `
+        <h2>No remaining classes today</h2>
+        <p>You’re done for the day. Check Tomorrow’s schedule or relax.</p>
+      `;
+      return;
+    }
+
+    if (nextCls.state === "ongoing") {
+      badge.className = "badge badge-green";
+      badge.textContent = "In Progress";
+      countdown.textContent = `${nextCls.minutes_remaining} min remaining`;
+    } else {
+      const hrs = Math.floor(nextCls.minutes_until / 60);
+      const mins = nextCls.minutes_until % 60;
+      badge.className = "badge badge-blue";
+      badge.textContent = "Up Next";
+      countdown.textContent = hrs > 0 ? `Starts in ${hrs}h ${mins}m` : `Starts in ${mins} min`;
+    }
+
+    body.innerHTML = `
+      <h2>${escHtml(nextCls.subject)}${nextCls.subject_code ? ` <span class="muted-text" style="font-weight:500;">(${escHtml(nextCls.subject_code)})</span>` : ""}</h2>
+      <div class="next-meta-row">
+        <span>🕒 ${escHtml(nextCls.start_display)} – ${escHtml(nextCls.end_display)}</span>
+        <span>🏫 ${escHtml(nextCls.classroom || "As assigned")}</span>
+        ${nextCls.faculty ? `<span>👨‍🏫 ${escHtml(nextCls.faculty)}</span>` : ""}
+      </div>
+    `;
+  }
+
+  function renderToday(today) {
+    document.getElementById("today-status-badge").textContent = today.effective_day || today.day_name;
+    const banner = document.getElementById("today-banner");
+    const timeline = document.getElementById("today-timeline");
+
+    if (today.is_holiday && !today.is_special_working_day) {
+      banner.classList.remove("hidden");
+      banner.textContent = `Holiday: ${today.holiday_title || "No scheduled classes today."}`;
+    } else if (today.is_special_working_day) {
+      banner.classList.remove("hidden");
+      banner.textContent = `Special Working Day — Following ${today.effective_day} timetable${today.special_note ? ` (${today.special_note})` : ""}.`;
+    } else {
+      banner.classList.add("hidden");
+    }
+
+    if (!today.classes || today.classes.length === 0) {
+      timeline.innerHTML = `<div class="empty-inline">No classes scheduled today. Enjoy your day!</div>`;
+      return;
+    }
+
+    timeline.innerHTML = today.classes
+      .map((c) => {
+        const typeBadge = c.status === "rescheduled"
+          ? `<span class="badge badge-amber">Rescheduled</span>`
+          : c.status === "added"
+          ? `<span class="badge badge-green">Extra</span>`
+          : c.class_type === "lab"
+          ? `<span class="badge badge-blue">Lab</span>`
+          : `<span class="badge badge-neutral">${escHtml(c.class_type || "Lecture")}</span>`;
+
+        return `
+          <div class="timeline-item">
+            <div class="tl-time">${escHtml(c.start_display)}<br><span class="muted-text" style="font-weight:400;">${escHtml(c.end_display)}</span></div>
+            <div>
+              <div class="tl-subject">${escHtml(c.subject)}${c.subject_code ? ` <span class="muted-text" style="font-weight:400;">· ${escHtml(c.subject_code)}</span>` : ""}</div>
+              <div class="tl-meta">🏫 ${escHtml(c.classroom || "As assigned")}${c.faculty ? ` &nbsp;·&nbsp; 👨‍🏫 ${escHtml(c.faculty)}` : ""}</div>
+            </div>
+            <div>${typeBadge}</div>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  function renderTomorrow(tmr) {
+    document.getElementById("tomorrow-day-badge").textContent = tmr.day_name || "—";
+    const list = document.getElementById("tomorrow-list");
+    if (tmr.is_holiday && !tmr.is_special_working_day) {
+      list.innerHTML = `<div class="compact-item"><strong>Holiday</strong><span>${escHtml(tmr.holiday_title || "No classes")}</span></div>`;
+      return;
+    }
+    if (!tmr.classes || tmr.classes.length === 0) {
+      list.innerHTML = `<div class="empty-inline" style="padding:18px 8px;">No classes scheduled tomorrow.</div>`;
+      return;
+    }
+    list.innerHTML = tmr.classes
+      .slice(0, 6)
+      .map(
+        (c) => `
+        <div class="compact-item">
+          <strong>${escHtml(c.subject)}</strong>
+          <span>${escHtml(c.start_display)} – ${escHtml(c.end_display)} · ${escHtml(c.classroom || "As assigned")}</span>
+        </div>
+      `
+      )
+      .join("");
+  }
+
+  function renderFreePeriods(slots) {
+    const el = document.getElementById("free-periods-list");
+    if (!slots || slots.length === 0) {
+      el.innerHTML = `<div class="empty-inline" style="padding:18px 8px;">No breaks or gaps detected today.</div>`;
+      return;
+    }
+    el.innerHTML = slots
+      .map(
+        (s) => `
+        <div class="compact-item">
+          <strong>${escHtml(s.label || "Free Period")}</strong>
+          <span>${escHtml(s.start_display || fmtTime12(s.start_time))} – ${escHtml(s.end_display || fmtTime12(s.end_time))} (${s.duration_minutes} min)</span>
+        </div>
+      `
+      )
+      .join("");
+  }
+
+  function renderSubjects(subjects) {
+    const grid = document.getElementById("subjects-grid");
+    document.getElementById("subjects-count-label").textContent = `${subjects.length} course(s)`;
+    if (!subjects.length) {
+      grid.innerHTML = `<div class="empty-inline">Upload a timetable to view your subject-wise schedule.</div>`;
+      return;
+    }
+    grid.innerHTML = subjects
+      .map((s) => {
+        const dayChips = [...new Set(s.sessions.map((x) => x.day.slice(0, 3)))]
+          .map((d) => `<span class="badge badge-neutral">${escHtml(d)}</span>`)
+          .join("");
+        return `
+          <div class="subject-card">
+            <h4>${escHtml(s.subject)}</h4>
+            <div class="subject-meta">
+              ${s.subject_code ? `${escHtml(s.subject_code)} · ` : ""}${s.weekly_count} session(s)/wk
+              ${s.faculty ? `<br>👨‍🏫 ${escHtml(s.faculty)}` : ""}
+            </div>
+            <div class="subject-days">${dayChips}</div>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  async function load() {
+    try {
+      const data = await API.get("/api/timetable/dashboard");
+      latestData = data;
+
+      const user = App.getUser();
+      const hour = new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", hour12: false });
+      const h = parseInt(hour, 10);
+      const greet = h < 12 ? "Good Morning" : h < 17 ? "Good Afternoon" : "Good Evening";
+      document.getElementById("dash-heading").textContent = user ? `${greet}, ${user.name.split(" ")[0]}` : greet;
+
+      const dateText = new Intl.DateTimeFormat("en-IN", {
+        timeZone: "Asia/Kolkata",
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      }).format(new Date(data.now_iso));
+      document.getElementById("dash-date-label").textContent = `${dateText} · IST`;
+
+      const hasTT = data.stats.timetable_version > 0;
+      document.getElementById("dashboard-empty").classList.toggle("hidden", hasTT);
+      document.getElementById("dashboard-content").classList.toggle("hidden", !hasTT);
+
+      if (!hasTT) return;
+
+      document.getElementById("kpi-today").textContent = data.stats.total_classes_today;
+      document.getElementById("kpi-today-sub").textContent = data.today.is_holiday ? "Holiday" : `${data.today.effective_day} schedule`;
+      document.getElementById("kpi-free").textContent = data.stats.free_periods_today;
+      document.getElementById("kpi-subjects").textContent = data.stats.total_subjects;
+      document.getElementById("kpi-weekly-sub").textContent = `${data.stats.weekly_classes} classes / week`;
+      document.getElementById("kpi-version").textContent = `v${data.stats.timetable_version}`;
+      document.getElementById("kpi-filename").textContent = data.stats.timetable_filename || "Active";
+
+      renderNextClass(data.next_class);
+      renderToday(data.today);
+      renderTomorrow(data.tomorrow);
+      renderFreePeriods(data.today.free_periods);
+      renderSubjects(data.subject_wise);
+    } catch (err) {
+      showToast(err.message || "Failed to load dashboard.", "error");
+    }
+  }
+
+  return { load, getLatest: () => latestData };
+})();

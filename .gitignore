@@ -1,0 +1,39 @@
+# Secrets & local environment
+backend/.env
+.env
+*.pem
+*.key
+*.jks
+*.keystore
+mobile/android/key.properties
+
+# Local databases & uploaded files
+*.db
+*.db-wal
+*.db-shm
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Flutter / Android build outputs
+mobile/.dart_tool/
+mobile/build/
+mobile/.flutter-plugins*
+mobile/android/.gradle/
+mobile/android/build/
+mobile/android/local.properties
+mobile/android/app/debug/
+mobile/android/app/profile/
+mobile/android/app/release/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
