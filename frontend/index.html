@@ -331,8 +331,8 @@
         </div>
 
         <div class="glass-card upload-card">
-          <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="Drop timetable PDF here or click to browse">
-            <input type="file" id="pdf-file-input" accept="application/pdf,.pdf" class="visually-hidden">
+          <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="Drop timetable PDF, Excel, or CSV file here or click to browse">
+            <input type="file" id="pdf-file-input" accept=".pdf,.xlsx,.csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" class="visually-hidden">
             <div class="scanner-beam" aria-hidden="true"></div>
             <div class="dropzone-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
@@ -341,17 +341,17 @@
                 <path d="M12 18v-6M9 15l3-3 3 3"/>
               </svg>
             </div>
-            <h2 id="dropzone-title">Drop your college timetable PDF here</h2>
-            <p id="dropzone-sub">Supports bordered grids, transposed tables, class lists, and scanned PDFs (OCR). Max 20 MB.</p>
+            <h2 id="dropzone-title">Drop your timetable PDF, Excel (.xlsx), or CSV here</h2>
+            <p id="dropzone-sub">Supports Excel sheets with merged cells, CSV schedules, bordered PDF grids, lists &amp; scanned PDFs (OCR). Max 20 MB.</p>
             <div class="dropzone-actions">
-              <span class="btn btn-primary">Choose PDF File</span>
+              <span class="btn btn-primary">Choose File (PDF / Excel / CSV)</span>
             </div>
           </div>
 
           <!-- Animated Extraction Progress Steps -->
           <div id="extract-progress" class="extract-progress hidden" aria-live="polite">
-            <div class="step-row" data-step="upload"><span class="step-dot"></span><span>Uploading &amp; verifying PDF header</span></div>
-            <div class="step-row" data-step="extract"><span class="step-dot"></span><span>Extracting tables &amp; text (PyMuPDF fast engine)</span></div>
+            <div class="step-row" data-step="upload"><span class="step-dot"></span><span>Uploading &amp; verifying file</span></div>
+            <div class="step-row" data-step="extract"><span class="step-dot"></span><span>Reading Excel cells / PDF tables &amp; text</span></div>
             <div class="step-row" data-step="parse"><span class="step-dot"></span><span>Detecting days, subjects, timings, rooms &amp; breaks</span></div>
           </div>
         </div>

@@ -14,58 +14,77 @@ from backend.config import get_settings
 from backend.database import get_db
 from backend.models import Timetable, TimetableClass, UploadDraft, User
 from backend.schemas import ConfirmUploadRequest, TimetableSummary, UploadExtractResponse
+from backend.services.excel_extractor import extract_csv_content, extract_xlsx_content
 from backend.services.pdf_extractor import extract_pdf_content
 from backend.services.timetable_parser import parse_timetable_content
 from backend.utils.time_utils import hhmm_to_minutes
-from backend.utils.validators import sanitize_filename, validate_pdf_header
+from backend.utils.validators import (
+    SUPPORTED_UPLOAD_EXTENSIONS,
+    get_upload_extension,
+    sanitize_filename,
+    validate_pdf_header,
+    validate_xlsx_header,
+)
 
-router = APIRouter(prefix="/api/upload", tags=["PDF Upload & Extraction"])
+router = APIRouter(prefix="/api/upload", tags=["Timetable Upload & Extraction"])
 
 
 @router.post("/extract", response_model=UploadExtractResponse)
-async def upload_and_extract_pdf(
+async def upload_and_extract_timetable(
     file: UploadFile = File(...),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> UploadExtractResponse:
     settings = get_settings()
-    safe_name = sanitize_filename(file.filename or "timetable.pdf")
-
-    if not safe_name.lower().endswith(".pdf"):
+    orig_name = file.filename or "timetable.pdf"
+    ext = get_upload_extension(orig_name)
+    if ext not in SUPPORTED_UPLOAD_EXTENSIONS:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Only PDF files (.pdf) are supported.",
+            detail="Unsupported file type. Please upload a PDF (.pdf), Excel (.xlsx), or CSV (.csv) timetable.",
         )
 
-    pdf_bytes = await file.read()
+    safe_name = sanitize_filename(orig_name)
+    file_bytes = await file.read()
     max_bytes = settings.max_upload_size_mb * 1024 * 1024
-    if len(pdf_bytes) == 0:
+    if len(file_bytes) == 0:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="The uploaded file is empty.")
-    if len(pdf_bytes) > max_bytes:
+    if len(file_bytes) > max_bytes:
         raise HTTPException(
             status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail=f"PDF file exceeds the {settings.max_upload_size_mb} MB upload limit.",
+            detail=f"File exceeds the {settings.max_upload_size_mb} MB upload limit.",
         )
-    if not validate_pdf_header(pdf_bytes):
+
+    if ext == ".pdf" and not validate_pdf_header(file_bytes):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="The uploaded file does not appear to be a valid PDF document.",
+        )
+    if ext == ".xlsx" and not validate_xlsx_header(file_bytes):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="The uploaded file does not appear to be a valid Excel (.xlsx) workbook.",
         )
 
     # Persist copy safely without failing extraction if ephemeral disk is tight
     token = secrets.token_urlsafe(24)
     try:
-        if len(pdf_bytes) <= 5 * 1024 * 1024:
+        if len(file_bytes) <= 5 * 1024 * 1024:
             stored_path = Path(settings.uploads_dir) / f"u{current_user.id}_{token[:10]}_{safe_name}"
-            await run_in_threadpool(stored_path.write_bytes, pdf_bytes)
+            await run_in_threadpool(stored_path.write_bytes, file_bytes)
     except OSError:
         pass
 
-    # Run CPU-bound PDF extraction & parsing in a worker thread so FastAPI never freezes
-    content = await run_in_threadpool(extract_pdf_content, pdf_bytes)
+    # Dispatch to the right fast extractor inside a worker thread
+    if ext == ".xlsx":
+        content = await run_in_threadpool(extract_xlsx_content, file_bytes)
+    elif ext == ".csv":
+        content = await run_in_threadpool(extract_csv_content, file_bytes)
+    else:
+        content = await run_in_threadpool(extract_pdf_content, file_bytes)
+
     parsed = await run_in_threadpool(parse_timetable_content, content)
 
-    # Store draft for user verification before committing to SQLite timetable tables
     draft = UploadDraft(
         token=token,
         user_id=current_user.id,
@@ -89,7 +108,7 @@ async def upload_and_extract_pdf(
         warnings=parsed.warnings,
         errors=parsed.errors,
         detected_days=parsed.detected_days,
-        raw_preview=(content.full_text or "")[:1200],
+        raw_preview=(content.full_text or "")[:2000],
     )
 
 
@@ -108,7 +127,7 @@ def confirm_and_save_timetable(
     if not draft:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Upload verification session expired or not found. Please upload the PDF again.",
+            detail="Upload verification session expired or not found. Please upload the file again.",
         )
 
     if not payload.classes:
@@ -117,7 +136,6 @@ def confirm_and_save_timetable(
             detail="At least one class must be present before saving the timetable.",
         )
 
-    # Validate timing consistency for every verified class
     for idx, cls in enumerate(payload.classes, start=1):
         s_min = hhmm_to_minutes(cls.start_time)
         e_min = hhmm_to_minutes(cls.end_time)

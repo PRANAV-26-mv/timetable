@@ -105,8 +105,9 @@ const UploadView = (() => {
 
   async function handleFile(file) {
     if (!file) return;
-    if (!file.name.toLowerCase().endsWith(".pdf")) {
-      showToast("Please select a valid PDF file (.pdf).", "error");
+    const lower = file.name.toLowerCase();
+    if (!lower.endsWith(".pdf") && !lower.endsWith(".xlsx") && !lower.endsWith(".csv")) {
+      showToast("Please select a valid PDF (.pdf), Excel (.xlsx), or CSV (.csv) file.", "error");
       return;
     }
 
@@ -141,7 +142,7 @@ const UploadView = (() => {
     } finally {
       clearInterval(elapsedTimer);
       dz.classList.remove("scanning");
-      titleEl.textContent = "Drop your college timetable PDF here";
+      titleEl.textContent = "Drop your timetable PDF, Excel (.xlsx), or CSV here";
       document.getElementById("pdf-file-input").value = "";
     }
   }

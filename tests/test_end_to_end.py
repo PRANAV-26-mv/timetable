@@ -465,3 +465,45 @@ def test_complete_end_to_end_workflow(client_and_db):
     tick_res = client.post("/api/admin/run-scheduler-now", headers=admin_headers)
     assert tick_res.status_code == 200
     assert tick_res.json()["status"] == "ok"
+
+    # ── Stage 11: Excel (.xlsx with merged cells) & CSV extraction ──
+    import io
+    import openpyxl
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Timetable"
+    ws.append(["Day", "09:00 AM - 10:00 AM", "10:00 AM - 11:00 AM", "11:00 AM - 12:00 PM", "12:00 PM - 01:00 PM"])
+    ws.append(["Monday", "Mathematics\nMAT101\nRoom 201\nDr. Rao", "Data Structures Lab\nCS202L\nLab 1", "", "LUNCH BREAK"])
+    ws.merge_cells("C2:D2")  # Merged 2-hour lab!
+    ws.append(["Tuesday", "Python\nCS203\nLab 2", "Operating Systems\nCS206\nLH-1", "FREE", "LUNCH BREAK"])
+    xlsx_buf = io.BytesIO()
+    wb.save(xlsx_buf)
+    xlsx_bytes = xlsx_buf.getvalue()
+
+    xlsx_res = client.post(
+        "/api/upload/extract",
+        headers=headers,
+        files={"file": ("college_schedule.xlsx", xlsx_bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")},
+    )
+    assert xlsx_res.status_code == 200, xlsx_res.text
+    x_data = xlsx_res.json()
+    assert x_data["extraction_method"] == "excel_xlsx"
+    mon_lab = [c for c in x_data["classes"] if c["day"] == "Monday" and "Data Structures" in c["subject"]]
+    assert len(mon_lab) == 1
+    assert mon_lab[0]["start_time"] == "10:00"
+    assert mon_lab[0]["end_time"] == "12:00"  # Merged 2-hour span properly merged!
+
+    csv_bytes = (
+        "Day,Time,Code,Subject,Room,Faculty\n"
+        "Wednesday,09:00 AM - 10:30 AM,CS301,Algorithms,Room 101,Dr. Kapoor\n"
+        "Thursday,11:00 AM - 12:30 PM,CS302,DBMS,LH-2,Prof. Verma\n"
+    ).encode("utf-8")
+    csv_res = client.post(
+        "/api/upload/extract",
+        headers=headers,
+        files={"file": ("schedule.csv", csv_bytes, "text/csv")},
+    )
+    assert csv_res.status_code == 200, csv_res.text
+    assert csv_res.json()["extraction_method"] == "csv"
+    assert len(csv_res.json()["classes"]) == 2

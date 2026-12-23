@@ -9,7 +9,7 @@ from backend.services.ocr_service import is_ocr_available, ocr_pdf_bytes
 
 logger = logging.getLogger(__name__)
 
-MAX_TABLE_PAGES = 5
+MAX_TABLE_PAGES = 10
 
 
 @dataclass
@@ -43,13 +43,13 @@ def _extract_with_pymupdf(pdf_bytes: bytes) -> tuple[list[list[list[str]]], list
     doc = fitz.open(stream=pdf_bytes, filetype="pdf")
     try:
         page_count = len(doc)
-        for idx in range(min(page_count, MAX_TABLE_PAGES)):
+        for idx in range(page_count):
             page = doc[idx]
             txt = page.get_text("text") or ""
             text_pages.append(txt.strip())
 
-            # Only invoke table finder on pages that actually contain text
-            if len(txt.strip()) >= 15:
+            # Only invoke table finder on the first MAX_TABLE_PAGES pages that actually contain text
+            if idx < MAX_TABLE_PAGES and len(txt.strip()) >= 15:
                 try:
                     finder = page.find_tables()
                     if finder and finder.tables:
