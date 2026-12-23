@@ -5,6 +5,7 @@ const App = (() => {
   function setUserUI(user) {
     currentUser = user;
     if (!user) return;
+    API.setCachedUser(user);
     document.getElementById("sidebar-user-name").textContent = user.name;
     document.getElementById("sidebar-user-email").textContent = user.email;
     document.getElementById("sidebar-avatar").textContent = (user.name || "S").charAt(0).toUpperCase();
@@ -230,14 +231,32 @@ const App = (() => {
     document.getElementById("sidebar-backdrop").addEventListener("click", () => toggleMobileSidebar(false));
 
     if (API.getToken()) {
-      try {
-        await refreshMe();
+      // Restore cached session immediately so page reloads stay logged in even while Render wakes up
+      const cached = API.getCachedUser();
+      if (cached) {
+        setUserUI(cached);
         showAuthScreen(false);
         navigate("dashboard");
+      }
+      try {
+        await refreshMe();
+        if (!cached) {
+          showAuthScreen(false);
+          navigate("dashboard");
+        }
         loadHealth();
         return;
-      } catch {
-        API.setToken("");
+      } catch (err) {
+        // ONLY clear login token on a genuine 401 (expired/invalid JWT), never on transient network/502 errors
+        if (err && err.status === 401) {
+          API.setToken("");
+          showAuthScreen(true);
+          return;
+        }
+        if (cached) {
+          showToast("Server is waking up — keeping you signed in.", "info");
+          return;
+        }
       }
     }
     showAuthScreen(true);

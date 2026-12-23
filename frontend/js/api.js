@@ -1,9 +1,32 @@
 // Smart Timetable AI — Centralized REST API client & shared helpers
 const API = (() => {
   const TOKEN_KEY = "st_ai_token";
+  const USER_KEY = "st_ai_user";
 
-  const getToken = () => localStorage.getItem(TOKEN_KEY) || "";
-  const setToken = (t) => (t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY));
+  const getToken = () => {
+    try { return localStorage.getItem(TOKEN_KEY) || ""; } catch { return ""; }
+  };
+  const setToken = (t) => {
+    try {
+      if (t) localStorage.setItem(TOKEN_KEY, t);
+      else {
+        localStorage.removeItem(TOKEN_KEY);
+        localStorage.removeItem(USER_KEY);
+      }
+    } catch { /* ignore storage restrictions */ }
+  };
+  const getCachedUser = () => {
+    try {
+      const raw = localStorage.getItem(USER_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch { return null; }
+  };
+  const setCachedUser = (u) => {
+    try {
+      if (u) localStorage.setItem(USER_KEY, JSON.stringify(u));
+      else localStorage.removeItem(USER_KEY);
+    } catch { /* ignore */ }
+  };
 
   async function request(path, options = {}) {
     const headers = { ...(options.headers || {}) };
@@ -15,11 +38,30 @@ const API = (() => {
       headers["Content-Type"] = "application/json";
     }
 
-    const res = await fetch(path, {
-      ...options,
-      headers,
-      body: isFormData || typeof options.body === "string" ? options.body : options.body ? JSON.stringify(options.body) : undefined,
-    });
+    const timeoutMs = options.timeoutMs || (isFormData ? 90000 : 30000);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+    let res;
+    try {
+      res = await fetch(path, {
+        ...options,
+        headers,
+        signal: controller.signal,
+        body: isFormData || typeof options.body === "string" ? options.body : options.body ? JSON.stringify(options.body) : undefined,
+      });
+    } catch (e) {
+      if (e.name === "AbortError") {
+        const err = new Error("Request timed out. If the server was waking up or processing a large PDF, please try again.");
+        err.status = 0;
+        throw err;
+      }
+      const err = new Error("Network error reaching server. Please check your connection and try again.");
+      err.status = 0;
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
 
     if (res.status === 204) return null;
 
@@ -32,7 +74,11 @@ const API = (() => {
     }
 
     if (!res.ok) {
-      const msg = (data && (data.detail || data.message)) || `Request failed (${res.status})`;
+      const msg =
+        (data && typeof data === "object" && (data.detail || data.message)) ||
+        (res.status === 502 || res.status === 503 || res.status === 504
+          ? "Server is waking up or timed out. Please retry in a few seconds."
+          : `Request failed (${res.status})`);
       const err = new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
       err.status = res.status;
       throw err;
@@ -43,12 +89,14 @@ const API = (() => {
   return {
     getToken,
     setToken,
+    getCachedUser,
+    setCachedUser,
     get: (p) => request(p, { method: "GET" }),
     post: (p, body) => request(p, { method: "POST", body }),
     patch: (p, body) => request(p, { method: "PATCH", body }),
     put: (p, body) => request(p, { method: "PUT", body }),
     del: (p) => request(p, { method: "DELETE" }),
-    upload: (p, formData) => request(p, { method: "POST", body: formData }),
+    upload: (p, formData) => request(p, { method: "POST", body: formData, timeoutMs: 90000 }),
   };
 })();
 

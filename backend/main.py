@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend.config import PROJECT_ROOT, get_settings
-from backend.database import init_db
+from backend.database import DATABASE_URL, init_db
 from backend.routes import admin, auth, notifications, settings as settings_route, timetable, upload
 from backend.services.notification_scheduler import get_scheduler_status, start_scheduler, stop_scheduler
 from backend.services.ocr_service import is_ocr_available
@@ -65,6 +65,7 @@ def create_app() -> FastAPI:
         return {
             "status": "ok",
             "app": cfg.app_name,
+            "database": "SQLite" if DATABASE_URL.startswith("sqlite") else "PostgreSQL",
             "timezone": cfg.timezone,
             "ist_now": now_in_tz("Asia/Kolkata").isoformat(),
             "whatsapp_test_mode": cfg.whatsapp_test_mode,

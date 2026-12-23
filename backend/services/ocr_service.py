@@ -34,8 +34,12 @@ def is_ocr_available() -> bool:
     return _configure_tesseract() is not None
 
 
-def ocr_pdf_bytes(pdf_bytes: bytes, dpi: int = 250) -> tuple[str, list[str]]:
-    """Render PDF pages with PyMuPDF and run Tesseract OCR. Returns (text, warnings)."""
+def ocr_pdf_bytes(pdf_bytes: bytes, dpi: int = 150, max_pages: int = 3) -> tuple[str, list[str]]:
+    """
+    Render PDF pages with PyMuPDF and run Tesseract OCR.
+    Uses 150 DPI and caps pages at `max_pages` so it stays fast and fits comfortably
+    inside Render Free's 512 MB RAM / 0.1 CPU budget.
+    """
     warnings: list[str] = []
     tesseract_path = _configure_tesseract()
     if not tesseract_path:
@@ -47,7 +51,7 @@ def ocr_pdf_bytes(pdf_bytes: bytes, dpi: int = 250) -> tuple[str, list[str]]:
     try:
         import pymupdf as fitz  # PyMuPDF
         import pytesseract
-        from PIL import Image, ImageOps, ImageFilter
+        from PIL import Image, ImageOps
     except ImportError as exc:
         return "", [f"OCR dependencies missing ({exc}). Install pymupdf, pytesseract, and Pillow."]
 
@@ -57,19 +61,27 @@ def ocr_pdf_bytes(pdf_bytes: bytes, dpi: int = 250) -> tuple[str, list[str]]:
     try:
         doc = fitz.open(stream=pdf_bytes, filetype="pdf")
         try:
+            total = len(doc)
+            if total > max_pages:
+                warnings.append(
+                    f"Scanned PDF has {total} pages; ran OCR on the first {max_pages} pages for speed."
+                )
             scale = dpi / 72.0
             matrix = fitz.Matrix(scale, scale)
-            for idx, page in enumerate(doc):
-                pix = page.get_pixmap(matrix=matrix, alpha=False)
+            for idx in range(min(total, max_pages)):
+                page = doc[idx]
+                pix = page.get_pixmap(matrix=matrix, colorspace=fitz.csGRAY, alpha=False)
                 img = Image.open(io.BytesIO(pix.tobytes("png")))
-                # Mild preprocessing to improve table/timetable text legibility
-                gray = ImageOps.grayscale(img)
-                enhanced = ImageOps.autocontrast(gray).filter(ImageFilter.SHARPEN)
-                text = pytesseract.image_to_string(enhanced, config="--psm 6")
+                enhanced = ImageOps.autocontrast(img)
+                text = pytesseract.image_to_string(enhanced, config="--oem 1 --psm 6", timeout=25)
                 if text and text.strip():
                     pages_text.append(f"--- PAGE {idx + 1} ---\n{text.strip()}")
         finally:
             doc.close()
+    except RuntimeError as exc:
+        logger.warning("OCR timed out: %s", exc)
+        warnings.append("OCR timed out on this scanned PDF. Try uploading a clearer single-page timetable PDF.")
+        return "\n\n".join(pages_text), warnings
     except Exception as exc:
         logger.exception("OCR processing failed")
         warnings.append(f"OCR failed while reading scanned PDF: {exc}")

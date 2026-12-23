@@ -5,6 +5,7 @@ import secrets
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -51,13 +52,18 @@ async def upload_and_extract_pdf(
             detail="The uploaded file does not appear to be a valid PDF document.",
         )
 
-    # Persist copy in backend/uploads for auditability (safe unique prefix)
+    # Persist copy safely without failing extraction if ephemeral disk is tight
     token = secrets.token_urlsafe(24)
-    stored_path = Path(settings.uploads_dir) / f"u{current_user.id}_{token[:10]}_{safe_name}"
-    stored_path.write_bytes(pdf_bytes)
+    try:
+        if len(pdf_bytes) <= 5 * 1024 * 1024:
+            stored_path = Path(settings.uploads_dir) / f"u{current_user.id}_{token[:10]}_{safe_name}"
+            await run_in_threadpool(stored_path.write_bytes, pdf_bytes)
+    except OSError:
+        pass
 
-    content = extract_pdf_content(pdf_bytes)
-    parsed = parse_timetable_content(content)
+    # Run CPU-bound PDF extraction & parsing in a worker thread so FastAPI never freezes
+    content = await run_in_threadpool(extract_pdf_content, pdf_bytes)
+    parsed = await run_in_threadpool(parse_timetable_content, content)
 
     # Store draft for user verification before committing to SQLite timetable tables
     draft = UploadDraft(

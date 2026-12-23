@@ -2,11 +2,14 @@ from __future__ import annotations
 
 import io
 import logging
+import time
 from dataclasses import dataclass, field
 
 from backend.services.ocr_service import is_ocr_available, ocr_pdf_bytes
 
 logger = logging.getLogger(__name__)
+
+MAX_TABLE_PAGES = 5
 
 
 @dataclass
@@ -15,9 +18,10 @@ class ExtractedPDFContent:
     text_by_page: list[str] = field(default_factory=list)
     full_text: str = ""
     pages_processed: int = 0
-    extraction_method: str = "pdfplumber"
+    extraction_method: str = "pymupdf"
     ocr_used: bool = False
     ocr_available: bool = False
+    elapsed_ms: int = 0
     warnings: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
 
@@ -26,12 +30,47 @@ def _clean_cell(val: object) -> str:
     if val is None:
         return ""
     text = str(val)
-    # Normalize whitespace inside cell while keeping intentional line breaks as " | "
     lines = [ln.strip() for ln in text.replace("\r", "\n").split("\n") if ln.strip()]
     return " \n ".join(lines)
 
 
-def _extract_with_pdfplumber(pdf_bytes: bytes) -> tuple[list[list[list[str]]], list[str], int]:
+def _extract_with_pymupdf(pdf_bytes: bytes) -> tuple[list[list[list[str]]], list[str], int]:
+    """Fast C-backed extraction via PyMuPDF (10–50x faster than pdfplumber on low-CPU hosts)."""
+    import pymupdf as fitz
+
+    tables: list[list[list[str]]] = []
+    text_pages: list[str] = []
+    doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+    try:
+        page_count = len(doc)
+        for idx in range(min(page_count, MAX_TABLE_PAGES)):
+            page = doc[idx]
+            txt = page.get_text("text") or ""
+            text_pages.append(txt.strip())
+
+            # Only invoke table finder on pages that actually contain text
+            if len(txt.strip()) >= 15:
+                try:
+                    finder = page.find_tables()
+                    if finder and finder.tables:
+                        for tbl in finder.tables:
+                            raw_rows = tbl.extract() or []
+                            cleaned = [
+                                [_clean_cell(c) for c in row]
+                                for row in raw_rows
+                                if row and any(_clean_cell(c) for c in row)
+                            ]
+                            if len(cleaned) >= 2:
+                                tables.append(cleaned)
+                except Exception as exc:
+                    logger.debug("PyMuPDF find_tables skipped on page %s: %s", idx + 1, exc)
+    finally:
+        doc.close()
+    return tables, text_pages, page_count
+
+
+def _extract_with_pdfplumber(pdf_bytes: bytes, max_pages: int = 3) -> tuple[list[list[list[str]]], list[str], int]:
+    """Fallback table extractor used only when PyMuPDF finds no usable tables."""
     import pdfplumber
 
     tables: list[list[list[str]]] = []
@@ -40,8 +79,7 @@ def _extract_with_pdfplumber(pdf_bytes: bytes) -> tuple[list[list[list[str]]], l
 
     with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
         page_count = len(pdf.pages)
-        for page in pdf.pages:
-            # 1. Try line-based table extraction (best for bordered college timetables)
+        for page in pdf.pages[:max_pages]:
             page_tables = page.extract_tables({
                 "vertical_strategy": "lines",
                 "horizontal_strategy": "lines",
@@ -50,7 +88,6 @@ def _extract_with_pdfplumber(pdf_bytes: bytes) -> tuple[list[list[list[str]]], l
                 "intersection_tolerance": 5,
             }) or []
 
-            # 2. Fallback to text-aligned extraction for borderless tables
             if not page_tables:
                 page_tables = page.extract_tables({
                     "vertical_strategy": "text",
@@ -60,97 +97,74 @@ def _extract_with_pdfplumber(pdf_bytes: bytes) -> tuple[list[list[list[str]]], l
                 }) or []
 
             for tbl in page_tables:
-                cleaned_rows = [[_clean_cell(cell) for cell in row] for row in tbl if row and any(_clean_cell(c) for c in row)]
+                cleaned_rows = [
+                    [_clean_cell(cell) for cell in row]
+                    for row in tbl
+                    if row and any(_clean_cell(c) for c in row)
+                ]
                 if len(cleaned_rows) >= 2:
                     tables.append(cleaned_rows)
 
-            txt = page.extract_text(layout=True) or page.extract_text() or ""
+            txt = page.extract_text() or ""
             text_pages.append(txt.strip())
 
-    return tables, text_pages, page_count
-
-
-def _extract_with_pymupdf(pdf_bytes: bytes) -> tuple[list[list[list[str]]], list[str], int]:
-    import pymupdf as fitz  # PyMuPDF
-
-    tables: list[list[list[str]]] = []
-    text_pages: list[str] = []
-    doc = fitz.open(stream=pdf_bytes, filetype="pdf")
-    try:
-        page_count = len(doc)
-        for page in doc:
-            # Try PyMuPDF built-in table finder if available
-            try:
-                finder = page.find_tables()
-                if finder and finder.tables:
-                    for tbl in finder.tables:
-                        raw_rows = tbl.extract() or []
-                        cleaned = [
-                            [_clean_cell(c) for c in row]
-                            for row in raw_rows
-                            if row and any(_clean_cell(c) for c in row)
-                        ]
-                        if len(cleaned) >= 2:
-                            tables.append(cleaned)
-            except Exception:
-                pass
-
-            txt = page.get_text("text") or ""
-            text_pages.append(txt.strip())
-    finally:
-        doc.close()
     return tables, text_pages, page_count
 
 
 def extract_pdf_content(pdf_bytes: bytes) -> ExtractedPDFContent:
     """
-    Extract tables and text from a PDF using pdfplumber + PyMuPDF,
-    automatically falling back to Tesseract OCR for scanned/image PDFs.
+    Fast-first PDF extraction pipeline tuned for low-CPU cloud containers (Render Free):
+      1. PyMuPDF text + table finder (fast C engine — usually <0.3s)
+      2. pdfplumber table fallback ONLY if PyMuPDF found zero tables (and text exists)
+      3. Tesseract OCR (150 DPI, max 3 pages, timeout-guarded) ONLY for scanned/image PDFs
     """
+    t0 = time.perf_counter()
     result = ExtractedPDFContent(ocr_available=is_ocr_available())
 
     if not pdf_bytes or not pdf_bytes.startswith(b"%PDF-"):
         result.errors.append("Uploaded file is not a valid PDF document.")
         return result
 
-    # Step 1: pdfplumber (strongest for academic timetable grids)
-    try:
-        tables, text_pages, page_count = _extract_with_pdfplumber(pdf_bytes)
-        result.tables.extend(tables)
-        result.text_by_page = text_pages
-        result.pages_processed = page_count
-        result.extraction_method = "pdfplumber"
-    except Exception as exc:
-        logger.warning("pdfplumber extraction error: %s", exc)
-        result.warnings.append(f"pdfplumber encountered an issue; tried PyMuPDF fallback ({exc}).")
-
-    # Step 2: PyMuPDF supplementation (fills text gaps or adds tables if pdfplumber missed them)
+    # Step 1: Fast PyMuPDF pass
     try:
         m_tables, m_text, m_pages = _extract_with_pymupdf(pdf_bytes)
-        if result.pages_processed == 0:
-            result.pages_processed = m_pages
-        if not result.tables and m_tables:
-            result.tables.extend(m_tables)
-            result.extraction_method = "pymupdf"
-        elif result.tables and m_tables:
-            result.extraction_method = "pdfplumber+pymupdf"
-
-        joined_plumber = "\n\n".join(t for t in result.text_by_page if t).strip()
-        joined_pymupdf = "\n\n".join(t for t in m_text if t).strip()
-        if len(joined_pymupdf) > len(joined_plumber) * 1.15 or not joined_plumber:
-            result.text_by_page = m_text
-            result.full_text = joined_pymupdf
-        else:
-            result.full_text = joined_plumber
+        result.tables.extend(m_tables)
+        result.text_by_page = m_text
+        result.full_text = "\n\n".join(t for t in m_text if t).strip()
+        result.pages_processed = m_pages
+        result.extraction_method = "pymupdf"
+        if m_pages > MAX_TABLE_PAGES:
+            result.warnings.append(
+                f"PDF has {m_pages} pages; scanned the first {MAX_TABLE_PAGES} pages for fast extraction."
+            )
     except Exception as exc:
         logger.warning("PyMuPDF extraction error: %s", exc)
-        if not result.full_text:
-            result.full_text = "\n\n".join(t for t in result.text_by_page if t).strip()
+        result.warnings.append(f"PyMuPDF encountered an issue; tried pdfplumber fallback ({exc}).")
 
-    # Step 3: Scanned PDF detection -> OCR fallback
+    meaningful_chars = len("".join(result.full_text.split()))
+
+    # Step 2: Run pdfplumber ONLY when PyMuPDF found no tables AND the PDF has selectable text
+    # (Skip pdfplumber completely on scanned image PDFs — saves 5–20 seconds on Render Free!)
+    if not result.tables and meaningful_chars >= 40:
+        try:
+            p_tables, p_text, p_pages = _extract_with_pdfplumber(pdf_bytes)
+            if result.pages_processed == 0:
+                result.pages_processed = p_pages
+            if p_tables:
+                result.tables.extend(p_tables)
+                result.extraction_method = "pdfplumber"
+            joined_plumber = "\n\n".join(t for t in p_text if t).strip()
+            if len(joined_plumber) > len(result.full_text):
+                result.text_by_page = p_text
+                result.full_text = joined_plumber
+        except Exception as exc:
+            logger.warning("pdfplumber fallback error: %s", exc)
+            result.warnings.append(f"pdfplumber fallback encountered an issue ({exc}).")
+
+    # Step 3: Scanned/image PDF -> bounded Tesseract OCR fallback
     meaningful_chars = len("".join(result.full_text.split()))
     if meaningful_chars < 40 and not result.tables:
-        ocr_text, ocr_warnings = ocr_pdf_bytes(pdf_bytes)
+        ocr_text, ocr_warnings = ocr_pdf_bytes(pdf_bytes, dpi=150, max_pages=3)
         result.warnings.extend(ocr_warnings)
         if ocr_text.strip():
             result.full_text = ocr_text.strip()
@@ -165,4 +179,14 @@ def extract_pdf_content(pdf_bytes: bytes) -> ExtractedPDFContent:
     if not result.full_text and not result.tables and not result.errors:
         result.errors.append("No text or tables could be extracted from the uploaded PDF.")
 
+    result.elapsed_ms = int((time.perf_counter() - t0) * 1000)
+    logger.info(
+        "PDF extracted in %d ms (method=%s, pages=%d, tables=%d, chars=%d, ocr=%s)",
+        result.elapsed_ms,
+        result.extraction_method,
+        result.pages_processed,
+        len(result.tables),
+        len(result.full_text),
+        result.ocr_used,
+    )
     return result

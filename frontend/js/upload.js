@@ -112,29 +112,36 @@ const UploadView = (() => {
 
     const dz = document.getElementById("dropzone");
     const prog = document.getElementById("extract-progress");
+    const titleEl = document.getElementById("dropzone-title");
     dz.classList.add("scanning");
     prog.classList.remove("hidden");
-    document.getElementById("dropzone-title").textContent = `Analyzing ${file.name}…`;
+    let elapsed = 0;
+    titleEl.textContent = `Analyzing ${file.name}…`;
     setStep("upload");
+    const elapsedTimer = setInterval(() => {
+      elapsed += 1;
+      titleEl.textContent = `Analyzing ${file.name}… (${elapsed}s)`;
+    }, 1000);
 
     const formData = new FormData();
     formData.append("file", file);
 
     try {
-      const t1 = setTimeout(() => setStep("extract"), 350);
-      const t2 = setTimeout(() => setStep("parse"), 850);
+      const t1 = setTimeout(() => setStep("extract"), 300);
+      const t2 = setTimeout(() => setStep("parse"), 750);
       const res = await API.upload("/api/upload/extract", formData);
       clearTimeout(t1);
       clearTimeout(t2);
       setStep("done");
       showExtractionResult(res);
-      showToast(`Extracted ${res.classes.length} timetable entries. Please verify before saving.`, "success");
+      showToast(`Extracted ${res.classes.length} timetable entries in ${elapsed || 1}s. Please verify before saving.`, "success");
     } catch (err) {
       showToast(err.message || "PDF extraction failed.", "error");
       prog.classList.add("hidden");
     } finally {
+      clearInterval(elapsedTimer);
       dz.classList.remove("scanning");
-      document.getElementById("dropzone-title").textContent = "Drop your college timetable PDF here";
+      titleEl.textContent = "Drop your college timetable PDF here";
       document.getElementById("pdf-file-input").value = "";
     }
   }
