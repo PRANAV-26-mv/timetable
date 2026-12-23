@@ -1,10 +1,4 @@
-# Render Blueprint — Free Web Service + Free PostgreSQL Database
-databases:
-  - name: smart-timetable-db
-    databaseName: smart_timetable
-    user: smart_timetable_user
-    plan: free
-
+# Render Blueprint — Free Web Service (uses existing PostgreSQL DATABASE_URL)
 services:
   - type: web
     name: smart-timetable-ai
@@ -20,10 +14,9 @@ services:
         value: Asia/Kolkata
       - key: ENABLE_SCHEDULER
         value: "true"
+      # Paste your existing Render Free Postgres Internal Database URL (or Neon/Supabase URL)
       - key: DATABASE_URL
-        fromDatabase:
-          name: smart-timetable-db
-          property: connectionString
+        sync: false
       - key: JWT_SECRET_KEY
         generateValue: true
       - key: WHATSAPP_VERIFY_TOKEN
