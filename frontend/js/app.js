@@ -195,6 +195,66 @@ const App = (() => {
       showToast("Signed out.");
     });
 
+    // Forgot Password 2-step OTP reset modal
+    const forgotDlg = document.getElementById("forgot-dialog");
+    const step1 = document.getElementById("forgot-step1-form");
+    const step2 = document.getElementById("forgot-step2-form");
+    const devNote = document.getElementById("forgot-dev-note");
+    let resetEmail = "";
+
+    document.getElementById("open-forgot-btn").addEventListener("click", () => {
+      step1.classList.remove("hidden");
+      step2.classList.add("hidden");
+      devNote.classList.add("hidden");
+      document.getElementById("forgot-email").value = document.getElementById("login-email").value.trim();
+      document.getElementById("forgot-code").value = "";
+      document.getElementById("forgot-new-pass").value = "";
+      forgotDlg.showModal();
+    });
+
+    step1.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      resetEmail = document.getElementById("forgot-email").value.trim();
+      if (!resetEmail) return;
+      const btn = document.getElementById("forgot-send-btn");
+      btn.disabled = true;
+      try {
+        const res = await API.post("/api/auth/forgot-password/request", { email: resetEmail });
+        step1.classList.add("hidden");
+        step2.classList.remove("hidden");
+        if (res.dev_otp) {
+          devNote.textContent = `SMS Test Mode OTP: ${res.dev_otp}`;
+          devNote.classList.remove("hidden");
+          document.getElementById("forgot-code").value = res.dev_otp;
+        }
+        showToast(res.message || "Reset code sent.", "success");
+      } catch (err) {
+        showToast(err.message || "Could not send reset code.", "error");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    step2.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("forgot-reset-btn");
+      btn.disabled = true;
+      try {
+        const res = await API.post("/api/auth/forgot-password/reset", {
+          email: resetEmail,
+          code: document.getElementById("forgot-code").value.trim(),
+          new_password: document.getElementById("forgot-new-pass").value,
+        });
+        forgotDlg.close();
+        document.getElementById("login-email").value = resetEmail;
+        showToast(res.message || "Password reset! You can now sign in.", "success");
+      } catch (err) {
+        showToast(err.message || "Invalid or expired reset code.", "error");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
     document.getElementById("profile-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       try {

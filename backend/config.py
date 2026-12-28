@@ -61,6 +61,7 @@ class Settings(BaseSettings):
     super_admin_emails: str = "pranavmvelu9659@gmail.com"
     super_admin_name: str = "Super Admin"
     super_admin_password: str = ""
+    super_admin_force_reset: bool = False
     max_upload_size_mb: int = 20
     enable_scheduler: bool = True
 

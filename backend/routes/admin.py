@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from backend.auth import require_super_admin
+from backend.auth import hash_password, require_super_admin
 from backend.config import get_settings
 from backend.database import DATABASE_URL, get_db
 from backend.models import (
@@ -25,6 +25,10 @@ router = APIRouter(prefix="/api/admin", tags=["Super Admin"])
 
 class RoleUpdateRequest(BaseModel):
     is_super_admin: bool
+
+
+class AdminResetPasswordRequest(BaseModel):
+    new_password: str = Field(min_length=6, max_length=128)
 
 
 @router.get("/overview")
@@ -132,6 +136,23 @@ def admin_update_role(
     db.commit()
     db.refresh(target)
     return {"id": target.id, "email": target.email, "is_super_admin": bool(target.is_super_admin)}
+
+
+@router.patch("/users/{user_id}/reset-password")
+def admin_reset_user_password(
+    user_id: int,
+    payload: AdminResetPasswordRequest,
+    _admin: User = Depends(require_super_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    target = db.get(User, user_id)
+    if not target:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+    target.password_hash = hash_password(payload.new_password)
+    target.phone_otp_hash = ""
+    target.phone_otp_expires_at = None
+    db.commit()
+    return {"id": target.id, "email": target.email, "status": "password_reset"}
 
 
 @router.delete("/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)

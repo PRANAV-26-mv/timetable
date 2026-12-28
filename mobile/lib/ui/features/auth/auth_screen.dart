@@ -105,6 +105,115 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
+  Future<void> _openForgotPasswordDialog() async {
+    final emailCtrl = TextEditingController(text: _emailCtrl.text.trim());
+    final codeCtrl = TextEditingController();
+    final newPassCtrl = TextEditingController();
+    int step = 1;
+    bool busy = false;
+    String? devOtp;
+    String? errMsg;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: const Text('Reset Password'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (step == 1) ...[
+                  const Text(
+                    'Enter your registered email to receive a 6-digit password reset OTP.',
+                    style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: emailCtrl,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: const InputDecoration(labelText: 'Email'),
+                  ),
+                ] else ...[
+                  if (devOtp != null) ...[
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppTheme.amberSoft,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        'SMS Test Mode OTP: $devOtp',
+                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppTheme.amber),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  TextField(
+                    controller: codeCtrl,
+                    keyboardType: TextInputType.number,
+                    maxLength: 6,
+                    decoration: const InputDecoration(labelText: '6-digit OTP'),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: newPassCtrl,
+                    obscureText: true,
+                    decoration: const InputDecoration(labelText: 'New Password (min 6 chars)'),
+                  ),
+                ],
+                if (errMsg != null) ...[
+                  const SizedBox(height: 10),
+                  Text(errMsg!, style: const TextStyle(fontSize: 12.5, color: AppTheme.red)),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: busy ? null : () => Navigator.pop(ctx), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: busy
+                  ? null
+                  : () async {
+                      setDlg(() {
+                        busy = true;
+                        errMsg = null;
+                      });
+                      try {
+                        if (step == 1) {
+                          final res = await widget.api.requestPasswordReset(emailCtrl.text);
+                          devOtp = res['dev_otp'] as String?;
+                          if (devOtp != null) codeCtrl.text = devOtp!;
+                          setDlg(() => step = 2);
+                        } else {
+                          await widget.api.confirmPasswordReset(
+                            email: emailCtrl.text,
+                            code: codeCtrl.text,
+                            newPassword: newPassCtrl.text,
+                          );
+                          if (ctx.mounted) Navigator.pop(ctx);
+                          if (mounted) {
+                            _emailCtrl.text = emailCtrl.text.trim();
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Password reset! Sign in with your new password.')),
+                            );
+                          }
+                        }
+                      } catch (e) {
+                        setDlg(() => errMsg = e.toString());
+                      } finally {
+                        if (ctx.mounted) setDlg(() => busy = false);
+                      }
+                    },
+              child: Text(step == 1 ? 'Send OTP' : 'Reset Password'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -234,7 +343,14 @@ class _AuthScreenState extends State<AuthScreen> {
                                   )
                                 : Text(_isRegister ? 'Create Account' : 'Sign In'),
                           ),
-                          const SizedBox(height: 10),
+                          if (!_isRegister) ...[
+                            const SizedBox(height: 6),
+                            TextButton(
+                              onPressed: _openForgotPasswordDialog,
+                              child: const Text('Forgot password?'),
+                            ),
+                          ],
+                          const SizedBox(height: 6),
                           Text(
                             'Server: ${widget.api.baseUrl}',
                             textAlign: TextAlign.center,

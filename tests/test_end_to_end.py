@@ -382,8 +382,8 @@ def test_complete_end_to_end_workflow(client_and_db):
                 whatsapp_message="Daily test WA",
                 sms_message="Daily test SMS fallback",
                 notification_type="daily",
-                target_date="2026-12-28",
-                dedupe_prefix="daily:2026-12-28",
+                target_date="2029-05-15",
+                dedupe_prefix="daily:2029-05-15",
             )
             assert disp.whatsapp_status == "failed"
             assert disp.fallback_triggered is True
@@ -507,3 +507,34 @@ def test_complete_end_to_end_workflow(client_and_db):
     assert csv_res.status_code == 200, csv_res.text
     assert csv_res.json()["extraction_method"] == "csv"
     assert len(csv_res.json()["classes"]) == 2
+
+    # ── Stage 12: Forgot Password OTP reset & Super Admin reset-password ──
+    fp_req = client.post("/api/auth/forgot-password/request", json={"email": "ananya@college.edu"})
+    assert fp_req.status_code == 200
+    reset_otp = fp_req.json()["dev_otp"]
+    assert len(reset_otp) == 6
+
+    # Reject wrong OTP
+    fp_bad = client.post(
+        "/api/auth/forgot-password/reset",
+        json={"email": "ananya@college.edu", "code": "000000", "new_password": "NewPassword99"},
+    )
+    assert fp_bad.status_code == 400
+
+    # Valid OTP resets password & new login succeeds
+    fp_ok = client.post(
+        "/api/auth/forgot-password/reset",
+        json={"email": "ananya@college.edu", "code": reset_otp, "new_password": "NewPassword99"},
+    )
+    assert fp_ok.status_code == 200
+    assert client.post("/api/auth/login", json={"email": "ananya@college.edu", "password": "NewPassword99"}).status_code == 200
+
+    # Super Admin can reset student password directly
+    student_id = next(u["id"] for u in users if u["email"] == "ananya@college.edu")
+    adm_pw = client.patch(
+        f"/api/admin/users/{student_id}/reset-password",
+        headers=admin_headers,
+        json={"new_password": "AdminResetPass1"},
+    )
+    assert adm_pw.status_code == 200
+    assert client.post("/api/auth/login", json={"email": "ananya@college.edu", "password": "AdminResetPass1"}).status_code == 200

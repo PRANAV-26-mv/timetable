@@ -103,6 +103,7 @@
             <div id="login-password-error" class="error-msg">Password is required.</div>
           </div>
           <button type="submit" class="btn btn-primary btn-full" id="login-submit-btn">Sign In</button>
+          <button type="button" class="btn btn-glass btn-full" id="open-forgot-btn" style="padding:8px 14px;font-size:0.84rem;">Forgot password?</button>
           <p class="auth-footnote">All API tokens remain encrypted on the backend and never reach the browser.</p>
         </form>
 
@@ -972,6 +973,36 @@
         </form>
         <div id="overrides-list" class="compact-list section-spacer-sm"></div>
       </div>
+    </div>
+  </dialog>
+
+  <!-- Forgot Password Dialog -->
+  <dialog id="forgot-dialog" closedby="any" aria-labelledby="forgot-dialog-title">
+    <div class="dialog-inner glass-card">
+      <div class="dialog-header">
+        <h1 id="forgot-dialog-title" class="dialog-title">Reset Password</h1>
+        <form method="dialog"><button class="icon-btn icon-sm" aria-label="Close dialog">✕</button></form>
+      </div>
+      <form id="forgot-step1-form" class="dialog-form">
+        <p class="muted-text">Enter your registered email to receive a 6-digit password reset OTP.</p>
+        <div class="form-field">
+          <label for="forgot-email">Email</label>
+          <input type="email" id="forgot-email" required placeholder="student@college.edu" autofocus>
+        </div>
+        <button type="submit" class="btn btn-primary btn-full" id="forgot-send-btn">Send Reset OTP</button>
+      </form>
+      <form id="forgot-step2-form" class="dialog-form hidden">
+        <div id="forgot-dev-note" class="info-banner hidden"></div>
+        <div class="form-field">
+          <label for="forgot-code">6-Digit OTP</label>
+          <input type="text" id="forgot-code" required pattern="\d{6}" maxlength="6" placeholder="123456">
+        </div>
+        <div class="form-field">
+          <label for="forgot-new-pass">New Password</label>
+          <input type="password" id="forgot-new-pass" required minlength="6" placeholder="Minimum 6 characters">
+        </div>
+        <button type="submit" class="btn btn-primary btn-full" id="forgot-reset-btn">Reset Password</button>
+      </form>
     </div>
   </dialog>
 

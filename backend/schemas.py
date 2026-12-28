@@ -22,6 +22,16 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ForgotPasswordResetRequest(BaseModel):
+    email: EmailStr
+    code: str = Field(pattern=r"^\d{6}$")
+    new_password: str = Field(min_length=6, max_length=128)
+
+
 class UserProfileUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=2, max_length=120)
     phone_number: str | None = Field(default=None, max_length=32)

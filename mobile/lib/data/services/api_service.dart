@@ -134,6 +134,36 @@ class ApiService {
     return UserProfile.fromJson(data);
   }
 
+  Future<Map<String, dynamic>> requestPasswordReset(String email) async {
+    final resp = await http
+        .post(
+          Uri.parse('$_baseUrl/api/auth/forgot-password/request'),
+          headers: _headers(),
+          body: jsonEncode({'email': email.trim()}),
+        )
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(resp) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> confirmPasswordReset({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) async {
+    final resp = await http
+        .post(
+          Uri.parse('$_baseUrl/api/auth/forgot-password/reset'),
+          headers: _headers(),
+          body: jsonEncode({
+            'email': email.trim(),
+            'code': code.trim(),
+            'new_password': newPassword,
+          }),
+        )
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(resp) as Map<String, dynamic>;
+  }
+
   Future<DashboardData> fetchDashboard() async {
     final resp = await http
         .get(Uri.parse('$_baseUrl/api/timetable/dashboard'), headers: _headers())

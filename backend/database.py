@@ -116,6 +116,14 @@ def _promote_configured_super_admins() -> None:
                 if not existing.is_super_admin:
                     existing.is_super_admin = True
                     changed = True
+                if settings.super_admin_force_reset and settings.super_admin_password and len(settings.super_admin_password) >= 6:
+                    existing.password_hash = hash_password(settings.super_admin_password)
+                    changed = True
+                    import logging
+                    logging.getLogger(__name__).warning(
+                        "SUPER_ADMIN_FORCE_RESET applied for %s. Set SUPER_ADMIN_FORCE_RESET=false in Render after logging in.",
+                        email,
+                    )
             elif settings.super_admin_password and len(settings.super_admin_password) >= 6:
                 # Auto-create Super Admin from private env var ONLY (never hardcoded in Git)
                 admin_user = User(

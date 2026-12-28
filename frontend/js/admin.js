@@ -65,8 +65,9 @@ const AdminView = (() => {
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
                 ${
                   isSelf
-                    ? `<span class="muted-text" style="font-size:0.76rem;">You</span>`
-                    : `<button type="button" class="btn btn-glass" style="padding:5px 10px;font-size:0.75rem;" data-toggle-role="${u.id}" data-make-admin="${!u.is_super_admin}">${u.is_super_admin ? "Demote" : "Make Admin"}</button>
+                    ? `<button type="button" class="btn btn-glass" style="padding:5px 10px;font-size:0.75rem;" data-reset-pw="${u.id}" data-reset-email="${escHtml(u.email)}">Reset PW</button>`
+                    : `<button type="button" class="btn btn-glass" style="padding:5px 10px;font-size:0.75rem;" data-reset-pw="${u.id}" data-reset-email="${escHtml(u.email)}">Reset PW</button>
+                       <button type="button" class="btn btn-glass" style="padding:5px 10px;font-size:0.75rem;" data-toggle-role="${u.id}" data-make-admin="${!u.is_super_admin}">${u.is_super_admin ? "Demote" : "Make Admin"}</button>
                        <button type="button" class="btn btn-danger" style="padding:5px 10px;font-size:0.75rem;" data-delete-user="${u.id}">Delete</button>`
                 }
               </div>
@@ -75,6 +76,23 @@ const AdminView = (() => {
         `;
       })
       .join("");
+
+    tbody.querySelectorAll("[data-reset-pw]").forEach((btn) =>
+      btn.addEventListener("click", async () => {
+        const newPw = prompt(`Enter a new password (min 6 chars) for ${btn.dataset.resetEmail}:`);
+        if (!newPw) return;
+        if (newPw.length < 6) {
+          showToast("Password must be at least 6 characters.", "error");
+          return;
+        }
+        try {
+          await API.patch(`/api/admin/users/${btn.dataset.resetPw}/reset-password`, { new_password: newPw });
+          showToast(`Password reset for ${btn.dataset.resetEmail}.`, "success");
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      })
+    );
 
     tbody.querySelectorAll("[data-toggle-role]").forEach((btn) =>
       btn.addEventListener("click", async () => {
