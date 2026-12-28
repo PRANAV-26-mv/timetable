@@ -23,7 +23,7 @@ class SettingsScreen extends StatefulWidget {
   final DashboardData? dashboard;
   final NotificationSettingsModel? settings;
   final int scheduledAlarmCount;
-  final Future<void> Function(NotificationSettingsModel updated) onSettingsSaved;
+  final Future<void> Function(NotificationSettingsModel updated, {bool syncedToCloud}) onSettingsSaved;
   final VoidCallback onOpenHistory;
   final Future<void> Function() onLogout;
 
@@ -68,7 +68,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
   @override
   void didUpdateWidget(covariant SettingsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.settings != widget.settings && widget.settings != null) {
+    if (oldWidget.settings != widget.settings && widget.settings != null && !_saving) {
       _syncFromWidget();
     }
   }
@@ -123,6 +123,29 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     }
   }
 
+  NotificationSettingsModel _buildCurrentModel() => NotificationSettingsModel(
+        phoneNumber: _phoneCtrl.text.trim(),
+        phoneVerified: _phoneVerified,
+        whatsappConsent: _consent,
+        timezone: widget.settings?.timezone ?? 'Asia/Kolkata',
+        notificationTime: _dailyTime,
+        whatsappEnabled: _waEnabled,
+        smsEnabled: _smsEnabled,
+        smsFallbackEnabled: _smsFallback,
+        androidNotificationsEnabled: _androidEnabled,
+        deliveryMode: _deliveryMode,
+        firstClassReminderEnabled: _firstReminder,
+        perClassReminderEnabled: _perClassReminder,
+        perClassReminderMinutes: _perClassMinutes,
+        changeAlertEnabled: _changeAlert,
+        tomorrowPreviewEnabled: _tomorrowPreview,
+        tomorrowPreviewTime: _tomorrowTime,
+        whatsappTestMode: _waTestMode,
+        smsTestMode: _smsTestMode,
+        smsConfigured: widget.settings?.smsConfigured ?? false,
+        envConfigured: widget.settings?.envConfigured ?? false,
+      );
+
   Future<void> _pickDailyTime() async {
     final parts = _dailyTime.split(':');
     final picked = await showTimePicker(
@@ -132,42 +155,62 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
         minute: int.tryParse(parts.length > 1 ? parts[1] : '0') ?? 0,
       ),
     );
-    if (picked != null) {
-      setState(() {
-        _dailyTime = '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
-      });
-    }
+    if (picked == null) return;
+    final formatted =
+        '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+    setState(() => _dailyTime = formatted);
+
+    // Persist immediately on the phone & reschedule exact alarm right away
+    // so switching tabs or closing the app NEVER loses the chosen time!
+    await _saveSettings(silentIfCloudWarn: true);
   }
 
-  Future<void> _saveSettings() async {
+  Future<void> _saveSettings({bool silentIfCloudWarn = false}) async {
     setState(() => _saving = true);
+    final localModel = _buildCurrentModel();
+    // 1. Always persist locally & reschedule Android exact alarms FIRST (mark pending cloud sync)
+    await widget.onSettingsSaved(localModel, syncedToCloud: false);
+
+    // 2. Then sync to backend cloud (so WhatsApp/SMS also use the new time)
     try {
       final updated = await widget.api.updateSettings({
-        'phone_number': _phoneCtrl.text.trim(),
-        'whatsapp_consent': _consent,
-        'notification_time': _dailyTime,
-        'android_notifications_enabled': _androidEnabled,
-        'whatsapp_enabled': _waEnabled,
-        'sms_enabled': _smsEnabled,
-        'sms_fallback_enabled': _smsFallback,
-        'delivery_mode': _deliveryMode,
-        'first_class_reminder_enabled': _firstReminder,
-        'reminder_enabled': _firstReminder,
-        'per_class_reminder_enabled': _perClassReminder,
-        'per_class_reminder_minutes': _perClassMinutes,
-        'change_alert_enabled': _changeAlert,
-        'tomorrow_preview_enabled': _tomorrowPreview,
-        'tomorrow_preview_time': _tomorrowTime,
+        'phone_number': localModel.phoneNumber,
+        'whatsapp_consent': localModel.whatsappConsent,
+        'notification_time': localModel.notificationTime,
+        'android_notifications_enabled': localModel.androidNotificationsEnabled,
+        'whatsapp_enabled': localModel.whatsappEnabled,
+        'sms_enabled': localModel.smsEnabled,
+        'sms_fallback_enabled': localModel.smsFallbackEnabled,
+        'delivery_mode': localModel.deliveryMode,
+        'first_class_reminder_enabled': localModel.firstClassReminderEnabled,
+        'reminder_enabled': localModel.firstClassReminderEnabled,
+        'per_class_reminder_enabled': localModel.perClassReminderEnabled,
+        'per_class_reminder_minutes': localModel.perClassReminderMinutes,
+        'change_alert_enabled': localModel.changeAlertEnabled,
+        'tomorrow_preview_enabled': localModel.tomorrowPreviewEnabled,
+        'tomorrow_preview_time': localModel.tomorrowPreviewTime,
       });
-      await widget.onSettingsSaved(updated);
+      await widget.onSettingsSaved(updated, syncedToCloud: true);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Settings saved & exact Android alarms updated.')),
+          SnackBar(
+            content: Text(
+              'Notification time saved (${formatTime12h(updated.notificationTime)}) & alarms updated.',
+            ),
+          ),
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              silentIfCloudWarn
+                  ? 'Saved ${formatTime12h(_dailyTime)} on phone! Cloud sync pending.'
+                  : 'Saved ${formatTime12h(_dailyTime)} on phone. Cloud error: $e',
+            ),
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _saving = false);

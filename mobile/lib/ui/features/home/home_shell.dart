@@ -95,6 +95,28 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   Future<void> _syncFromBackend() async {
     try {
+      // If user changed notification time offline, push it to backend first instead of overwriting!
+      final pendingSync = await widget.cache.hasPendingSettingsSync();
+      final cachedSettings = await widget.cache.loadSettings();
+      if (pendingSync && cachedSettings != null) {
+        try {
+          await widget.api.updateSettings({
+            'notification_time': cachedSettings.notificationTime,
+            'android_notifications_enabled': cachedSettings.androidNotificationsEnabled,
+            'first_class_reminder_enabled': cachedSettings.firstClassReminderEnabled,
+            'reminder_enabled': cachedSettings.firstClassReminderEnabled,
+            'per_class_reminder_enabled': cachedSettings.perClassReminderEnabled,
+            'per_class_reminder_minutes': cachedSettings.perClassReminderMinutes,
+            'change_alert_enabled': cachedSettings.changeAlertEnabled,
+            'tomorrow_preview_enabled': cachedSettings.tomorrowPreviewEnabled,
+            'tomorrow_preview_time': cachedSettings.tomorrowPreviewTime,
+          });
+          await widget.cache.setPendingSettingsSync(false);
+        } catch (_) {
+          // Keep pending flag set; still preserve local notification time below
+        }
+      }
+
       final results = await Future.wait([
         widget.api.fetchMe(),
         widget.api.fetchDashboard(),
@@ -103,7 +125,35 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
       final freshUser = results[0] as UserProfile;
       final freshDash = results[1] as DashboardData;
-      final freshSettings = results[2] as NotificationSettingsModel;
+      var freshSettings = results[2] as NotificationSettingsModel;
+
+      // Never overwrite a newer unsynced local daily notification time with an older server value
+      final stillPending = await widget.cache.hasPendingSettingsSync();
+      final localTime = await widget.cache.getLocalDailyTime();
+      if (stillPending && localTime != null && localTime.isNotEmpty) {
+        freshSettings = NotificationSettingsModel(
+          phoneNumber: freshSettings.phoneNumber,
+          phoneVerified: freshSettings.phoneVerified,
+          whatsappConsent: freshSettings.whatsappConsent,
+          timezone: freshSettings.timezone,
+          notificationTime: localTime,
+          whatsappEnabled: freshSettings.whatsappEnabled,
+          smsEnabled: freshSettings.smsEnabled,
+          smsFallbackEnabled: freshSettings.smsFallbackEnabled,
+          androidNotificationsEnabled: cachedSettings?.androidNotificationsEnabled ?? freshSettings.androidNotificationsEnabled,
+          deliveryMode: freshSettings.deliveryMode,
+          firstClassReminderEnabled: cachedSettings?.firstClassReminderEnabled ?? freshSettings.firstClassReminderEnabled,
+          perClassReminderEnabled: cachedSettings?.perClassReminderEnabled ?? freshSettings.perClassReminderEnabled,
+          perClassReminderMinutes: cachedSettings?.perClassReminderMinutes ?? freshSettings.perClassReminderMinutes,
+          changeAlertEnabled: freshSettings.changeAlertEnabled,
+          tomorrowPreviewEnabled: freshSettings.tomorrowPreviewEnabled,
+          tomorrowPreviewTime: freshSettings.tomorrowPreviewTime,
+          whatsappTestMode: freshSettings.whatsappTestMode,
+          smsTestMode: freshSettings.smsTestMode,
+          smsConfigured: freshSettings.smsConfigured,
+          envConfigured: freshSettings.envConfigured,
+        );
+      }
 
       await widget.cache.saveUser(freshUser);
       await widget.cache.saveDashboard(freshDash.rawJson);
@@ -147,8 +197,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _handleSettingsSaved(NotificationSettingsModel updated) async {
+  Future<void> _handleSettingsSaved(NotificationSettingsModel updated, {bool syncedToCloud = false}) async {
     await widget.cache.saveSettings(updated);
+    await widget.cache.setLocalDailyTime(updated.notificationTime);
+    await widget.cache.setPendingSettingsSync(!syncedToCloud);
     int count = _scheduledAlarmCount;
     if (_dashboard != null) {
       count = await NotificationService.instance.rescheduleFromDashboard(
@@ -201,7 +253,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         dashboard: _dashboard,
         settings: _settings,
         scheduledAlarmCount: _scheduledAlarmCount,
-        onSettingsSaved: _handleSettingsSaved,
+        onSettingsSaved: (updated, {bool syncedToCloud = false}) =>
+            _handleSettingsSaved(updated, syncedToCloud: syncedToCloud),
         onOpenHistory: () => setState(() => _tabIndex = 4),
         onLogout: _logout,
       ),

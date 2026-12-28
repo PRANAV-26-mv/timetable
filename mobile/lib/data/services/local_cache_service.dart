@@ -13,6 +13,28 @@ class LocalCacheService {
   static const _kLastSync = 'last_sync_iso';
   static const _kScheduleHash = 'last_schedule_hash';
   static const _kNeedsReschedule = 'needs_alarm_reschedule';
+  static const _kPendingSettingsSync = 'pending_settings_sync';
+  static const _kLocalDailyTime = 'local_daily_notification_time';
+
+  Future<void> setLocalDailyTime(String hhmm) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kLocalDailyTime, hhmm);
+  }
+
+  Future<String?> getLocalDailyTime() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_kLocalDailyTime);
+  }
+
+  Future<void> setPendingSettingsSync(bool pending) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kPendingSettingsSync, pending);
+  }
+
+  Future<bool> hasPendingSettingsSync() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_kPendingSettingsSync) ?? false;
+  }
 
   Future<void> saveDashboard(Map<String, dynamic> rawJson) async {
     final prefs = await SharedPreferences.getInstance();
@@ -92,5 +114,7 @@ class LocalCacheService {
     await prefs.remove(_kUser);
     await prefs.remove(_kLastSync);
     await prefs.remove(_kScheduleHash);
+    await prefs.remove(_kPendingSettingsSync);
+    await prefs.remove(_kLocalDailyTime);
   }
 }
