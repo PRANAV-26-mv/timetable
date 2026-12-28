@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/timetable_models.dart';
 
@@ -16,7 +17,8 @@ class ApiException implements Exception {
 }
 
 /// REST API client for the existing Smart Timetable AI FastAPI backend.
-/// Keeps JWT & backend base URL securely stored using FlutterSecureStorage.
+/// Persists backend URL reliably in SharedPreferences (plus SecureStorage mirror)
+/// so it never resets across app restarts or Android Keystore quirks.
 class ApiService {
   static const _kTokenKey = 'st_jwt_token';
   static const _kBaseUrlKey = 'st_backend_base_url';
@@ -30,35 +32,75 @@ class ApiService {
   bool get hasToken => _token != null && _token!.isNotEmpty;
 
   Future<void> init() async {
-    final storedUrl = await _storage.read(key: _kBaseUrlKey);
+    final prefs = await SharedPreferences.getInstance();
+    String? storedUrl = prefs.getString(_kBaseUrlKey);
+    if (storedUrl == null || storedUrl.trim().isEmpty) {
+      try {
+        storedUrl = await _storage.read(key: _kBaseUrlKey);
+      } catch (_) {}
+      if (storedUrl != null && storedUrl.trim().isNotEmpty) {
+        await prefs.setString(_kBaseUrlKey, _normalizeUrl(storedUrl));
+      }
+    }
     if (storedUrl != null && storedUrl.trim().isNotEmpty) {
       _baseUrl = _normalizeUrl(storedUrl);
     }
-    _token = await _storage.read(key: _kTokenKey);
+
+    try {
+      _token = await _storage.read(key: _kTokenKey);
+    } catch (_) {
+      _token = prefs.getString(_kTokenKey);
+    }
+    if ((_token == null || _token!.isEmpty)) {
+      _token = prefs.getString(_kTokenKey);
+    }
   }
 
   String _normalizeUrl(String raw) {
     var clean = raw.trim();
+    // Strip common accidentally pasted suffixes like /api/health or /docs
+    for (final suffix in ['/api/health', '/docs', '/api']) {
+      if (clean.toLowerCase().endsWith(suffix)) {
+        clean = clean.substring(0, clean.length - suffix.length);
+      }
+    }
     while (clean.endsWith('/')) {
       clean = clean.substring(0, clean.length - 1);
     }
     if (!clean.startsWith('http://') && !clean.startsWith('https://')) {
-      clean = 'http://$clean';
+      // Default public domains to https://, keep raw IPs/localhost as http://
+      final isLocalOrIp = clean.startsWith('localhost') ||
+          RegExp(r'^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}').hasMatch(clean);
+      clean = '${isLocalOrIp ? 'http' : 'https'}://$clean';
     }
     return clean;
   }
 
   Future<void> setBaseUrl(String raw) async {
-    _baseUrl = _normalizeUrl(raw);
-    await _storage.write(key: _kBaseUrlKey, value: _baseUrl);
+    final normalized = _normalizeUrl(raw);
+    _baseUrl = normalized;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kBaseUrlKey, normalized);
+    try {
+      await _storage.write(key: _kBaseUrlKey, value: normalized);
+    } catch (_) {
+      // SharedPreferences already persisted the URL reliably
+    }
   }
 
   Future<void> setToken(String? token) async {
     _token = token;
+    final prefs = await SharedPreferences.getInstance();
     if (token == null || token.isEmpty) {
-      await _storage.delete(key: _kTokenKey);
+      await prefs.remove(_kTokenKey);
+      try {
+        await _storage.delete(key: _kTokenKey);
+      } catch (_) {}
     } else {
-      await _storage.write(key: _kTokenKey, value: token);
+      await prefs.setString(_kTokenKey, token);
+      try {
+        await _storage.write(key: _kTokenKey, value: token);
+      } catch (_) {}
     }
   }
 

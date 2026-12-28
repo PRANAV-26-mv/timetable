@@ -1,6 +1,107 @@
 // Smart Timetable AI — Dashboard view controller
 const Dashboard = (() => {
   let latestData = null;
+  let alertTimer = null;
+  const ALERT_DEDUPE_KEY = "st_ai_browser_alerts_sent";
+
+  function getSentAlertSet() {
+    try { return new Set(JSON.parse(localStorage.getItem(ALERT_DEDUPE_KEY) || "[]")); } catch { return new Set(); }
+  }
+  function markAlertSent(key) {
+    const s = getSentAlertSet();
+    s.add(key);
+    try { localStorage.setItem(ALERT_DEDUPE_KEY, JSON.stringify([...s].slice(-120))); } catch {}
+  }
+
+  function updateBrowserAlertBtn() {
+    const btn = document.getElementById("enable-browser-alerts-btn");
+    if (!btn) return;
+    if (!("Notification" in window)) {
+      btn.classList.add("hidden");
+      return;
+    }
+    if (Notification.permission === "granted") {
+      btn.textContent = "Class Alerts On ✓";
+    } else if (Notification.permission === "denied") {
+      btn.textContent = "Alerts Blocked";
+    } else {
+      btn.textContent = "Enable Class Alerts";
+    }
+  }
+
+  function fireClassNotification(title, body, key) {
+    if (getSentAlertSet().has(key)) return;
+    markAlertSent(key);
+    showToast(`${title} — ${body}`, "info");
+    if ("Notification" in window && Notification.permission === "granted") {
+      try {
+        new Notification(title, {
+          body,
+          icon: "/assets/favicon.svg",
+          tag: key,
+        });
+      } catch { /* ignore notification restrictions */ }
+    }
+  }
+
+  function checkUpcomingClassAlerts() {
+    if (!latestData || !latestData.today || !Array.isArray(latestData.today.classes)) return;
+    const nowIST = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+    const nowMin = nowIST.getHours() * 60 + nowIST.getMinutes();
+    const todayDate = latestData.today.date || todayISTISO();
+
+    for (const c of latestData.today.classes) {
+      if (c.is_free || !c.start_time) continue;
+      const [h, m] = c.start_time.split(":").map((n) => parseInt(n, 10));
+      if (Number.isNaN(h) || Number.isNaN(m)) continue;
+      const diff = (h * 60 + m) - nowMin;
+      const room = c.classroom || "As assigned";
+      if (diff === 10) {
+        fireClassNotification(
+          `Next class in 10 min: ${c.subject}`,
+          `${c.start_display}–${c.end_display} · Room: ${room}`,
+          `pre10:${todayDate}:${c.id}:${c.start_time}`
+        );
+      } else if (diff === 0) {
+        fireClassNotification(
+          `Class Starting Now: ${c.subject}`,
+          `${c.start_display}–${c.end_display} · Room: ${room}${c.faculty ? " · " + c.faculty : ""}`,
+          `start:${todayDate}:${c.id}:${c.start_time}`
+        );
+      }
+    }
+  }
+
+  function startAlertWatcher() {
+    updateBrowserAlertBtn();
+    const btn = document.getElementById("enable-browser-alerts-btn");
+    if (btn && !btn.dataset.wired) {
+      btn.dataset.wired = "1";
+      btn.addEventListener("click", async () => {
+        if (!("Notification" in window)) {
+          showToast("Your browser does not support desktop notifications.", "error");
+          return;
+        }
+        const perm = await Notification.requestPermission();
+        updateBrowserAlertBtn();
+        if (perm === "granted") {
+          showToast("Live class alerts enabled for this browser!", "success");
+          try {
+            new Notification("Smart Timetable AI", {
+              body: "You'll be alerted 10 minutes before and right when each class starts.",
+              icon: "/assets/favicon.svg",
+            });
+          } catch {}
+        } else {
+          showToast("Browser notifications were denied.", "error");
+        }
+      });
+    }
+    if (!alertTimer) {
+      alertTimer = setInterval(checkUpcomingClassAlerts, 30000);
+    }
+    checkUpcomingClassAlerts();
+  }
 
   function renderNextClass(nextCls) {
     const badge = document.getElementById("next-class-badge");
@@ -191,6 +292,7 @@ const Dashboard = (() => {
       renderTomorrow(data.tomorrow);
       renderFreePeriods(data.today.free_periods);
       renderSubjects(data.subject_wise);
+      startAlertWatcher();
     } catch (err) {
       showToast(err.message || "Failed to load dashboard.", "error");
     }

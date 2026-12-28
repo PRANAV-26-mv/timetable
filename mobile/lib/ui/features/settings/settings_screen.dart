@@ -284,7 +284,22 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     );
     if (url != null && url.trim().isNotEmpty) {
       await widget.api.setBaseUrl(url);
-      if (mounted) setState(() {});
+      if (!mounted) return;
+      setState(() {});
+      try {
+        final h = await widget.api.health();
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Saved & connected (${h['database'] ?? 'OK'}): ${widget.api.baseUrl}')),
+          );
+        }
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Saved ${widget.api.baseUrl} — server waking up or unreachable.')),
+          );
+        }
+      }
     }
   }
 

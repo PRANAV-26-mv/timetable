@@ -25,6 +25,7 @@ class NotificationService {
   static const int _dailyBaseId = 1000;
   static const int _firstClassBaseId = 3000;
   static const int _classReminderBaseId = 4000;
+  static const int _classStartBaseId = 5000;
   static const int _testNotificationId = 9999;
 
   final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
@@ -252,7 +253,7 @@ class NotificationService {
         }
       }
 
-      // 3. Individual class reminders
+      // 3. Individual class reminders (advance alert when enabled)
       if (settings.perClassReminderEnabled) {
         final lead = settings.perClassReminderMinutes.clamp(5, 60);
         for (var idx = 0; idx < realClasses.length && idx < 20; idx++) {
@@ -283,6 +284,38 @@ class NotificationService {
             );
             count++;
           }
+        }
+      }
+
+      // 4. Exact "Class Starting Now" notification for each class (always active when Android notifications are ON)
+      for (var idx = 0; idx < realClasses.length && idx < 20; idx++) {
+        final cls = realClasses[idx];
+        final parts = cls.startTime.split(':');
+        if (parts.length != 2) continue;
+        final sh = int.tryParse(parts[0]) ?? 0;
+        final sm = int.tryParse(parts[1]) ?? 0;
+        final startDt = tz.TZDateTime(
+          location,
+          targetDate.year,
+          targetDate.month,
+          targetDate.day,
+          sh,
+          sm,
+        );
+        if (startDt.isAfter(now.add(const Duration(seconds: 5)))) {
+          final room = cls.classroom.isNotEmpty ? cls.classroom : 'As assigned';
+          final fac = cls.faculty.isNotEmpty ? '\nFaculty: ${cls.faculty}' : '';
+          final body = '${cls.startDisplay}–${cls.endDisplay} · Room: $room$fac';
+          await _plugin.zonedSchedule(
+            id: _classStartBaseId + (dayOffset * 100) + idx,
+            title: 'Class Starting Now: ${cls.subject}',
+            body: body,
+            scheduledDate: startDt,
+            notificationDetails: _reminderDetails(body),
+            androidScheduleMode: mode,
+            payload: 'start:${cls.id}:${targetDate.toIso8601String().substring(0, 10)}',
+          );
+          count++;
         }
       }
     }

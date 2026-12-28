@@ -71,6 +71,9 @@ class _SmartTimetableAppState extends State<SmartTimetableApp> {
       title: 'Smart Timetable AI',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
+      scrollBehavior: const MaterialScrollBehavior().copyWith(
+        physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+      ),
       home: _checking
           ? const Scaffold(
               body: Center(child: CircularProgressIndicator()),

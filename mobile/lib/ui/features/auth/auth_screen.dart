@@ -96,11 +96,22 @@ class _AuthScreenState extends State<AuthScreen> {
     );
     if (saved != null && saved.trim().isNotEmpty) {
       await widget.api.setBaseUrl(saved);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Backend URL set to ${widget.api.baseUrl}')),
-        );
-        setState(() {});
+      if (!mounted) return;
+      setState(() {});
+      try {
+        final h = await widget.api.health();
+        final dbKind = h['database'] ?? 'OK';
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Saved & connected to ${widget.api.baseUrl} ($dbKind)')),
+          );
+        }
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Saved ${widget.api.baseUrl} — waking server or check URL.')),
+          );
+        }
       }
     }
   }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../data/models/timetable_models.dart';
 import '../../../data/services/android_system_service.dart';
@@ -212,9 +213,24 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       body: LiquidBackground(
         child: SafeArea(
           bottom: false,
-          child: IndexedStack(
-            index: _tabIndex,
-            children: pages,
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 220),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            transitionBuilder: (child, anim) {
+              final slide = Tween<Offset>(
+                begin: const Offset(0, 0.02),
+                end: Offset.zero,
+              ).animate(anim);
+              return FadeTransition(
+                opacity: anim,
+                child: SlideTransition(position: slide, child: child),
+              );
+            },
+            child: KeyedSubtree(
+              key: ValueKey<int>(_tabIndex),
+              child: pages[_tabIndex],
+            ),
           ),
         ),
       ),
@@ -223,13 +239,19 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         child: GlassCard(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
           borderRadius: 28,
+          useBlur: true,
           child: NavigationBar(
             height: 62,
             backgroundColor: Colors.transparent,
             elevation: 0,
             indicatorColor: AppTheme.accentSoft,
             selectedIndex: _tabIndex,
-            onDestinationSelected: (i) => setState(() => _tabIndex = i),
+            onDestinationSelected: (i) {
+              if (i != _tabIndex) {
+                HapticFeedback.selectionClick();
+                setState(() => _tabIndex = i);
+              }
+            },
             destinations: const [
               NavigationDestination(icon: Icon(Icons.today_outlined), selectedIcon: Icon(Icons.today_rounded), label: 'Today'),
               NavigationDestination(icon: Icon(Icons.calendar_view_week_outlined), selectedIcon: Icon(Icons.calendar_view_week_rounded), label: 'Weekly'),
