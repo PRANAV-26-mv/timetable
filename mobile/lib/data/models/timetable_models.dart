@@ -516,3 +516,62 @@ class MonthCalendarData {
             .toList(),
       );
 }
+
+class CustomReminderItem {
+  const CustomReminderItem({
+    required this.id,
+    required this.title,
+    required this.category,
+    required this.note,
+    required this.repeatMode,
+    required this.reminderDate,
+    required this.weekdays,
+    required this.reminderTime,
+    required this.leadMinutes,
+    required this.isActive,
+  });
+
+  final int id;
+  final String title;
+  final String category; // extra_class | exam | assignment | meeting | general
+  final String note;
+  final String repeatMode; // once | daily | weekly
+  final String reminderDate; // YYYY-MM-DD
+  final String weekdays; // CSV Monday,Wednesday
+  final String reminderTime; // HH:MM
+  final int leadMinutes;
+  final bool isActive;
+
+  factory CustomReminderItem.fromJson(Map<String, dynamic> json) => CustomReminderItem(
+        id: (json['id'] as num?)?.toInt() ?? 0,
+        title: json['title'] as String? ?? '',
+        category: json['category'] as String? ?? 'extra_class',
+        note: json['note'] as String? ?? '',
+        repeatMode: json['repeat_mode'] as String? ?? 'once',
+        reminderDate: json['reminder_date'] as String? ?? '',
+        weekdays: json['weekdays'] as String? ?? '',
+        reminderTime: json['reminder_time'] as String? ?? '09:00',
+        leadMinutes: (json['lead_minutes'] as num?)?.toInt() ?? 0,
+        isActive: json['is_active'] as bool? ?? true,
+      );
+
+  Map<String, dynamic> toCreateJson() => {
+        'title': title.trim(),
+        'category': category,
+        'note': note.trim(),
+        'repeat_mode': repeatMode,
+        'reminder_date': repeatMode == 'once' ? reminderDate : '',
+        'weekdays': repeatMode == 'weekly' ? weekdays : '',
+        'reminder_time': reminderTime,
+        'lead_minutes': leadMinutes,
+        'is_active': isActive,
+      };
+
+  String get scheduleLabel {
+    if (repeatMode == 'daily') return 'Daily';
+    if (repeatMode == 'weekly') {
+      return weekdays.split(',').where((e) => e.trim().isNotEmpty).map((e) => e.trim().substring(0, 3)).join(', ');
+    }
+    return reminderDate;
+  }
+}

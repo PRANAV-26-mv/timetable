@@ -188,6 +188,44 @@ class ApiService {
     return MonthCalendarData.fromJson(data);
   }
 
+  // ── Custom Reminders (Extra Class / Daily / Specific Date) ──
+  Future<List<CustomReminderItem>> fetchReminders() async {
+    final resp = await http
+        .get(Uri.parse('$_baseUrl/api/reminders'), headers: _headers())
+        .timeout(const Duration(seconds: 15));
+    final list = _handleResponse(resp) as List<dynamic>;
+    return list.map((e) => CustomReminderItem.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  Future<CustomReminderItem> createReminder(CustomReminderItem item) async {
+    final resp = await http
+        .post(
+          Uri.parse('$_baseUrl/api/reminders'),
+          headers: _headers(),
+          body: jsonEncode(item.toCreateJson()),
+        )
+        .timeout(const Duration(seconds: 15));
+    return CustomReminderItem.fromJson(_handleResponse(resp) as Map<String, dynamic>);
+  }
+
+  Future<CustomReminderItem> toggleReminder(int id, bool isActive) async {
+    final resp = await http
+        .patch(
+          Uri.parse('$_baseUrl/api/reminders/$id'),
+          headers: _headers(),
+          body: jsonEncode({'is_active': isActive}),
+        )
+        .timeout(const Duration(seconds: 15));
+    return CustomReminderItem.fromJson(_handleResponse(resp) as Map<String, dynamic>);
+  }
+
+  Future<void> deleteReminder(int id) async {
+    final resp = await http
+        .delete(Uri.parse('$_baseUrl/api/reminders/$id'), headers: _headers())
+        .timeout(const Duration(seconds: 15));
+    _handleResponse(resp);
+  }
+
   Future<ExtractionDraft> uploadPdfForExtraction(File file) async {
     final req = http.MultipartRequest('POST', Uri.parse('$_baseUrl/api/upload/extract'));
     req.headers.addAll(_headers(json: false));

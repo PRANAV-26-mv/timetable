@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../data/models/timetable_models.dart';
 import '../../core/glass_widgets.dart';
+import '../../core/reminders_sheet.dart';
 import '../../core/theme.dart';
 import '../../core/venue_detail_sheet.dart';
 
@@ -15,6 +16,10 @@ class TodayScreen extends StatelessWidget {
     required this.onRefresh,
     required this.onGoUpload,
     required this.onGoSettings,
+    this.reminders = const [],
+    this.onAddReminder,
+    this.onToggleReminder,
+    this.onDeleteReminder,
   });
 
   final UserProfile? user;
@@ -24,6 +29,10 @@ class TodayScreen extends StatelessWidget {
   final Future<void> Function() onRefresh;
   final VoidCallback onGoUpload;
   final VoidCallback onGoSettings;
+  final List<CustomReminderItem> reminders;
+  final VoidCallback? onAddReminder;
+  final void Function(CustomReminderItem item, bool active)? onToggleReminder;
+  final void Function(CustomReminderItem item)? onDeleteReminder;
 
   @override
   Widget build(BuildContext context) {
@@ -68,6 +77,21 @@ class TodayScreen extends StatelessWidget {
                   ],
                 ),
               ),
+              if (onAddReminder != null) ...[
+                Container(
+                  decoration: BoxDecoration(
+                    color: AppTheme.surface,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: AppTheme.border),
+                  ),
+                  child: IconButton(
+                    tooltip: 'Add Reminder (Extra Class / Daily)',
+                    onPressed: onAddReminder,
+                    icon: const Icon(Icons.add_alarm_rounded, color: AppTheme.accent),
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
               Container(
                 decoration: BoxDecoration(
                   color: AppTheme.surface,
@@ -328,6 +352,17 @@ class TodayScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 18),
+
+            // Custom Reminders (Extra Class / Daily / Specific Date & Time)
+            if (onAddReminder != null) ...[
+              CustomRemindersSection(
+                reminders: reminders,
+                onAdd: onAddReminder!,
+                onToggle: onToggleReminder ?? (_, _) {},
+                onDelete: onDeleteReminder ?? (_) {},
+              ),
+              const SizedBox(height: 18),
+            ],
 
             // Today's Schedule List
             Row(

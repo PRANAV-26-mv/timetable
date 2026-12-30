@@ -7,6 +7,7 @@ import '../../../data/services/api_service.dart';
 import '../../../data/services/local_cache_service.dart';
 import '../../../data/services/notification_service.dart';
 import '../../core/glass_widgets.dart';
+import '../../core/reminders_sheet.dart';
 import '../../core/theme.dart';
 import '../admin/admin_screen.dart';
 import '../dashboard/today_screen.dart';
@@ -40,6 +41,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   late UserProfile _user;
   DashboardData? _dashboard;
   NotificationSettingsModel? _settings;
+  List<CustomReminderItem> _reminders = [];
   bool _isOffline = false;
   int _scheduledAlarmCount = 0;
 
@@ -190,13 +192,21 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         count = await NotificationService.instance.pendingCount();
       }
 
+      // Always keep custom reminders in sync & scheduled as exact native alarms
+      try {
+        final freshReminders = await widget.api.fetchReminders();
+        await NotificationService.instance.scheduleCustomReminders(freshReminders);
+        if (mounted) setState(() => _reminders = freshReminders);
+      } catch (_) {}
+
+      final totalPending = await NotificationService.instance.pendingCount();
       if (mounted) {
         setState(() {
           _user = freshUser;
           _dashboard = freshDash;
           _settings = freshSettings;
           _isOffline = false;
-          _scheduledAlarmCount = count;
+          _scheduledAlarmCount = totalPending > 0 ? totalPending : count;
         });
       }
     } on ApiException catch (e) {
@@ -250,6 +260,37 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     widget.onLoggedOut(notice: notice);
   }
 
+  Future<void> _openAddReminder() async {
+    final saved = await showCreateReminderSheet(context, api: widget.api);
+    if (saved) {
+      await _syncFromBackend();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Reminder created & exact Android alarm set!')),
+        );
+      }
+    }
+  }
+
+  Future<void> _toggleReminder(CustomReminderItem item, bool active) async {
+    try {
+      await widget.api.toggleReminder(item.id, active);
+      await _syncFromBackend();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+    }
+  }
+
+  Future<void> _deleteReminder(CustomReminderItem item) async {
+    try {
+      await widget.api.deleteReminder(item.id);
+      await _syncFromBackend();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Reminder deleted.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final pages = [
@@ -261,6 +302,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         onRefresh: _syncFromBackend,
         onGoUpload: () => setState(() => _tabIndex = 2),
         onGoSettings: () => setState(() => _tabIndex = 3),
+        reminders: _reminders,
+        onAddReminder: _openAddReminder,
+        onToggleReminder: _toggleReminder,
+        onDeleteReminder: _deleteReminder,
       ),
       WeeklyScreen(
         api: widget.api,

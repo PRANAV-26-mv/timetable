@@ -633,6 +633,82 @@
                 <button type="submit" class="btn btn-primary">Update Credentials Securely</button>
               </div>
             </form>
+
+            <!-- Custom Reminders (Extra Class / Daily / Specific Date) -->
+            <div class="glass-card form-card section-spacer">
+              <div class="card-header-inline">
+                <h3>Custom Reminders (Extra Class &amp; More)</h3>
+                <span class="badge badge-blue" id="custom-reminders-count">0 active</span>
+              </div>
+              <p class="muted-text" style="margin-bottom:12px;">Create a reminder for an extra class, exam, assignment, or meeting — choose <strong>Specific Date</strong>, <strong>Daily</strong>, or <strong>Weekly</strong> right when creating it.</p>
+              <form id="custom-reminder-form" class="dialog-form">
+                <div class="form-row">
+                  <div class="form-field">
+                    <label for="rem-title">Title</label>
+                    <input type="text" id="rem-title" required placeholder="Extra DBMS Class">
+                  </div>
+                  <div class="form-field">
+                    <label for="rem-category">Category</label>
+                    <select id="rem-category">
+                      <option value="extra_class">Extra Class</option>
+                      <option value="exam">Exam / Quiz</option>
+                      <option value="assignment">Assignment / Lab</option>
+                      <option value="meeting">Meeting / Club</option>
+                      <option value="general">General</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="form-row">
+                  <div class="form-field">
+                    <label for="rem-repeat">Repeat Mode</label>
+                    <select id="rem-repeat">
+                      <option value="once">Specific Date (One-time)</option>
+                      <option value="daily">Daily (Every Day)</option>
+                      <option value="weekly">Weekly (Selected Days)</option>
+                    </select>
+                  </div>
+                  <div class="form-field">
+                    <label for="rem-time">Time (IST)</label>
+                    <input type="time" id="rem-time" required value="16:30">
+                  </div>
+                </div>
+                <div class="form-row">
+                  <div class="form-field" id="rem-date-wrap">
+                    <label for="rem-date">Specific Date</label>
+                    <input type="date" id="rem-date">
+                  </div>
+                  <div class="form-field">
+                    <label for="rem-lead">Alert Before</label>
+                    <select id="rem-lead">
+                      <option value="0">At exact time</option>
+                      <option value="5">5 min before</option>
+                      <option value="10">10 min before</option>
+                      <option value="15" selected>15 min before</option>
+                      <option value="30">30 min before</option>
+                      <option value="60">1 hour before</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="form-field hidden" id="rem-weekdays-wrap">
+                  <label>Select Days</label>
+                  <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;">
+                    <label class="toggle-inline"><input type="checkbox" name="rem-wd" value="Monday">Mon</label>
+                    <label class="toggle-inline"><input type="checkbox" name="rem-wd" value="Tuesday">Tue</label>
+                    <label class="toggle-inline"><input type="checkbox" name="rem-wd" value="Wednesday">Wed</label>
+                    <label class="toggle-inline"><input type="checkbox" name="rem-wd" value="Thursday">Thu</label>
+                    <label class="toggle-inline"><input type="checkbox" name="rem-wd" value="Friday">Fri</label>
+                    <label class="toggle-inline"><input type="checkbox" name="rem-wd" value="Saturday">Sat</label>
+                    <label class="toggle-inline"><input type="checkbox" name="rem-wd" value="Sunday">Sun</label>
+                  </div>
+                </div>
+                <div class="form-field">
+                  <label for="rem-note">Venue / Note (optional)</label>
+                  <input type="text" id="rem-note" placeholder="ME301 · Prof. Rao">
+                </div>
+                <button type="submit" class="btn btn-primary">+ Create Reminder</button>
+              </form>
+              <div id="custom-reminders-list" class="compact-list section-spacer-sm"></div>
+            </div>
           </div>
 
           <!-- Right: Live Preview & Test Triggers -->

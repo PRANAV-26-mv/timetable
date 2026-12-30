@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 
 from backend.config import PROJECT_ROOT, get_settings
 from backend.database import DATABASE_URL, SessionLocal, init_db
-from backend.routes import admin, auth, notifications, settings as settings_route, timetable, upload
+from backend.routes import admin, auth, notifications, reminders, settings as settings_route, timetable, upload
 from backend.services.control_service import is_global_service_paused
 from backend.services.notification_scheduler import get_scheduler_status, start_scheduler, stop_scheduler
 from backend.services.ocr_service import is_ocr_available
@@ -59,6 +59,7 @@ def create_app() -> FastAPI:
     app.include_router(timetable.router)
     app.include_router(settings_route.router)
     app.include_router(notifications.router)
+    app.include_router(reminders.router)
     app.include_router(admin.router)
 
     @app.get("/api/health", tags=["System"])

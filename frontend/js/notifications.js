@@ -107,9 +107,96 @@ const NotificationsView = (() => {
     } catch (err) {
       showToast(err.message || "Could not load notification history.", "error");
     }
+    await loadReminders();
+  }
+
+  async function loadReminders() {
+    const listEl = document.getElementById("custom-reminders-list");
+    const countEl = document.getElementById("custom-reminders-count");
+    if (!listEl) return;
+    try {
+      const items = await API.get("/api/reminders");
+      const activeCnt = items.filter((r) => r.is_active).length;
+      if (countEl) countEl.textContent = `${activeCnt} active`;
+      if (!items.length) {
+        listEl.innerHTML = `<div class="empty-inline" style="padding:14px;">No custom reminders yet. Add an extra class or daily reminder above!</div>`;
+        return;
+      }
+      listEl.innerHTML = items
+        .map((r) => {
+          const schedLabel =
+            r.repeat_mode === "daily"
+              ? "Daily"
+              : r.repeat_mode === "weekly"
+              ? (r.weekdays || "").split(",").map((d) => d.slice(0, 3)).join(", ")
+              : r.reminder_date;
+          const leadLabel = r.lead_minutes > 0 ? `${r.lead_minutes}m before` : "Exact time";
+          return `
+            <div class="compact-item" style="display:flex;justify-content:space-between;align-items:center;gap:10px;opacity:${r.is_active ? 1 : 0.55};">
+              <div>
+                <strong>${escHtml(r.title)} <span class="badge badge-neutral" style="margin-left:4px;">${escHtml((r.category || "extra_class").replace("_", " "))}</span></strong>
+                <span style="display:block;font-size:0.8rem;color:var(--text-muted);">${escHtml(schedLabel)} · ${fmtTime12(r.reminder_time)} · ${leadLabel}${r.note ? ` · ${escHtml(r.note)}` : ""}</span>
+              </div>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <input type="checkbox" class="ios-switch" data-rem-toggle="${r.id}" ${r.is_active ? "checked" : ""} aria-label="Toggle reminder">
+                <button type="button" class="icon-btn icon-sm" data-rem-del="${r.id}" aria-label="Delete reminder">✕</button>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+      listEl.querySelectorAll("[data-rem-toggle]").forEach((cb) =>
+        cb.addEventListener("change", async () => {
+          await API.patch(`/api/reminders/${cb.dataset.remToggle}`, { is_active: cb.checked });
+          await loadReminders();
+        })
+      );
+      listEl.querySelectorAll("[data-rem-del]").forEach((btn) =>
+        btn.addEventListener("click", async () => {
+          await API.del(`/api/reminders/${btn.dataset.remDel}`);
+          showToast("Reminder deleted.", "success");
+          await loadReminders();
+        })
+      );
+    } catch (err) {
+      listEl.innerHTML = `<div class="empty-inline">${escHtml(err.message)}</div>`;
+    }
   }
 
   function init() {
+    const remDateEl = document.getElementById("rem-date");
+    if (remDateEl && !remDateEl.value) remDateEl.value = todayISTISO();
+    const remRepeatEl = document.getElementById("rem-repeat");
+    remRepeatEl?.addEventListener("change", () => {
+      const m = remRepeatEl.value;
+      document.getElementById("rem-date-wrap")?.classList.toggle("hidden", m !== "once");
+      document.getElementById("rem-weekdays-wrap")?.classList.toggle("hidden", m !== "weekly");
+    });
+    document.getElementById("custom-reminder-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const mode = document.getElementById("rem-repeat").value;
+      const wds = Array.from(document.querySelectorAll('input[name="rem-wd"]:checked')).map((c) => c.value).join(",");
+      try {
+        await API.post("/api/reminders", {
+          title: document.getElementById("rem-title").value.trim(),
+          category: document.getElementById("rem-category").value,
+          note: document.getElementById("rem-note").value.trim(),
+          repeat_mode: mode,
+          reminder_date: mode === "once" ? document.getElementById("rem-date").value : "",
+          weekdays: mode === "weekly" ? wds : "",
+          reminder_time: document.getElementById("rem-time").value,
+          lead_minutes: Number(document.getElementById("rem-lead").value || 0),
+          is_active: true,
+        });
+        document.getElementById("rem-title").value = "";
+        document.getElementById("rem-note").value = "";
+        showToast("Custom reminder created!", "success");
+        await loadReminders();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+
     document.getElementById("cfg-per-class").addEventListener("change", syncDependentFields);
     document.getElementById("cfg-tomorrow-preview").addEventListener("change", syncDependentFields);
     document.getElementById("cfg-time").addEventListener("change", () => {

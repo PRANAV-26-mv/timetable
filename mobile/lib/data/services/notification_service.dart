@@ -444,6 +444,127 @@ class NotificationService {
     );
   }
 
+  Future<int> scheduleCustomReminders(List<CustomReminderItem> reminders) async {
+    await init();
+    // Clear previous custom reminder slots (ID range 6000..6999)
+    final pending = await _plugin.pendingNotificationRequests();
+    for (final req in pending) {
+      if (req.id >= 6000 && req.id < 7000) {
+        await _plugin.cancel(id: req.id);
+      }
+    }
+
+    final exactAllowed = await _androidSystem.canScheduleExactAlarms();
+    final mode = exactAllowed
+        ? AndroidScheduleMode.exactAllowWhileIdle
+        : AndroidScheduleMode.inexactAllowWhileIdle;
+    final loc = tz.getLocation(_tzName);
+    final now = tz.TZDateTime.now(loc);
+
+    int scheduled = 0;
+    const wdMap = {
+      'monday': DateTime.monday,
+      'tuesday': DateTime.tuesday,
+      'wednesday': DateTime.wednesday,
+      'thursday': DateTime.thursday,
+      'friday': DateTime.friday,
+      'saturday': DateTime.saturday,
+      'sunday': DateTime.sunday,
+    };
+
+    for (final rem in reminders.where((r) => r.isActive)) {
+      final parts = rem.reminderTime.split(':');
+      if (parts.length != 2) continue;
+      final rh = int.tryParse(parts[0]) ?? 9;
+      final rm = int.tryParse(parts[1]) ?? 0;
+      final baseMinutes = rh * 60 + rm - rem.leadMinutes;
+      final fireH = ((baseMinutes ~/ 60) % 24 + 24) % 24;
+      final fireM = ((baseMinutes % 60) + 60) % 60;
+
+      final catLabel = rem.category.replaceAll('_', ' ').toUpperCase();
+      final title = '$catLabel · ${rem.title}';
+      final body = [
+        if (rem.leadMinutes > 0) 'Starts in ${rem.leadMinutes} min (${rem.reminderTime})' else 'Scheduled for ${rem.reminderTime}',
+        if (rem.note.isNotEmpty) rem.note,
+      ].join('\n');
+
+      final baseId = 6000 + ((rem.id % 120) * 8);
+
+      if (rem.repeatMode == 'daily') {
+        var next = tz.TZDateTime(loc, now.year, now.month, now.day, fireH, fireM);
+        if (!next.isAfter(now)) next = next.add(const Duration(days: 1));
+        await _plugin.zonedSchedule(
+          id: baseId,
+          title: title,
+          body: body,
+          scheduledDate: next,
+          notificationDetails: _classAlertDetails(
+            title: title,
+            subText: 'Daily Reminder',
+            body: body,
+            summaryText: 'Smart Timetable AI',
+          ),
+          androidScheduleMode: mode,
+          matchDateTimeComponents: DateTimeComponents.time,
+          payload: 'custom_reminder:${rem.id}',
+        );
+        scheduled++;
+      } else if (rem.repeatMode == 'weekly') {
+        final days = rem.weekdays.split(',').map((e) => e.trim().toLowerCase()).where((e) => wdMap.containsKey(e)).toList();
+        for (int i = 0; i < days.length && i < 7; i++) {
+          final targetWd = wdMap[days[i]]!;
+          var next = tz.TZDateTime(loc, now.year, now.month, now.day, fireH, fireM);
+          while (next.weekday != targetWd || !next.isAfter(now)) {
+            next = next.add(const Duration(days: 1));
+          }
+          await _plugin.zonedSchedule(
+            id: baseId + i,
+            title: title,
+            body: body,
+            scheduledDate: next,
+            notificationDetails: _classAlertDetails(
+              title: title,
+              subText: 'Weekly Reminder',
+              body: body,
+              summaryText: 'Smart Timetable AI',
+            ),
+            androidScheduleMode: mode,
+            matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
+            payload: 'custom_reminder:${rem.id}',
+          );
+          scheduled++;
+        }
+      } else {
+        // Specific date (once)
+        final dp = rem.reminderDate.split('-');
+        if (dp.length != 3) continue;
+        final dy = int.tryParse(dp[0]);
+        final dm = int.tryParse(dp[1]);
+        final dd = int.tryParse(dp[2]);
+        if (dy == null || dm == null || dd == null) continue;
+        final target = tz.TZDateTime(loc, dy, dm, dd, rh, rm).subtract(Duration(minutes: rem.leadMinutes));
+        if (target.isAfter(now.add(const Duration(seconds: 5)))) {
+          await _plugin.zonedSchedule(
+            id: baseId,
+            title: title,
+            body: body,
+            scheduledDate: target,
+            notificationDetails: _classAlertDetails(
+              title: title,
+              subText: rem.reminderDate,
+              body: body,
+              summaryText: 'Smart Timetable AI',
+            ),
+            androidScheduleMode: mode,
+            payload: 'custom_reminder:${rem.id}',
+          );
+          scheduled++;
+        }
+      }
+    }
+    return scheduled;
+  }
+
   Future<int> pendingCount() async {
     await init();
     final list = await _plugin.pendingNotificationRequests();

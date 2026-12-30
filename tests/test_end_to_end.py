@@ -726,3 +726,72 @@ def test_complete_end_to_end_workflow(client_and_db):
     assert client.get("/api/admin/timetables", headers=headers).status_code == 403
     assert client.get("/api/admin/notifications", headers=headers).status_code == 403
     assert client.post("/api/admin/run-scheduler-now", headers=headers).status_code == 403
+
+    # ── Stage 17: Custom Reminders (Extra Class — Specific Date, Daily, Weekly) ──
+    # Specific date without date must fail validation
+    assert client.post(
+        "/api/reminders",
+        headers=headers,
+        json={"title": "Extra DBMS Class", "repeat_mode": "once", "reminder_time": "16:30"},
+    ).status_code == 422
+
+    # Weekly without weekdays must fail validation
+    assert client.post(
+        "/api/reminders",
+        headers=headers,
+        json={"title": "Weekly Quiz", "repeat_mode": "weekly", "reminder_time": "10:00"},
+    ).status_code == 422
+
+    # Create one-time Extra Class reminder
+    r_once = client.post(
+        "/api/reminders",
+        headers=headers,
+        json={
+            "title": "Extra DBMS Class",
+            "category": "extra_class",
+            "note": "ME301 · Prof. Rao",
+            "repeat_mode": "once",
+            "reminder_date": "2026-12-31",
+            "reminder_time": "16:30",
+            "lead_minutes": 15,
+        },
+    )
+    assert r_once.status_code == 201, r_once.text
+    rem_id = r_once.json()["id"]
+
+    # Create Daily reminder
+    r_daily = client.post(
+        "/api/reminders",
+        headers=headers,
+        json={
+            "title": "Morning Revision",
+            "category": "general",
+            "repeat_mode": "daily",
+            "reminder_time": "06:30",
+            "lead_minutes": 0,
+        },
+    )
+    assert r_daily.status_code == 201
+
+    # Create Weekly reminder
+    r_weekly = client.post(
+        "/api/reminders",
+        headers=headers,
+        json={
+            "title": "Lab Viva Prep",
+            "category": "exam",
+            "repeat_mode": "weekly",
+            "weekdays": "Monday,Wednesday",
+            "reminder_time": "18:00",
+            "lead_minutes": 30,
+        },
+    )
+    assert r_weekly.status_code == 201
+
+    rem_list = client.get("/api/reminders", headers=headers).json()
+    assert len(rem_list) == 3
+
+    # Toggle off & delete
+    assert client.patch(f"/api/reminders/{rem_id}", headers=headers, json={"is_active": False}).json()["is_active"] is False
+    assert client.delete(f"/api/reminders/{rem_id}", headers=headers).status_code == 204
+    assert len(client.get("/api/reminders", headers=headers).json()) == 2

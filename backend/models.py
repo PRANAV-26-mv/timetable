@@ -54,6 +54,9 @@ class User(Base):
     class_overrides: Mapped[list[ClassOverride]] = relationship(
         "ClassOverride", back_populates="user", cascade="all, delete-orphan"
     )
+    custom_reminders: Mapped[list[CustomReminder]] = relationship(
+        "CustomReminder", back_populates="user", cascade="all, delete-orphan"
+    )
 
 
 class Timetable(Base):
@@ -221,3 +224,24 @@ class SystemControl(Base):
     key: Mapped[str] = mapped_column(String(80), unique=True, index=True, nullable=False)
     value: Mapped[str] = mapped_column(String(255), default="", nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+
+
+class CustomReminder(Base):
+    """User-defined reminders for extra classes, exams, assignments, etc. (once / daily / weekly)."""
+
+    __tablename__ = "custom_reminders"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    title: Mapped[str] = mapped_column(String(160), nullable=False)
+    category: Mapped[str] = mapped_column(String(32), default="extra_class", nullable=False)
+    note: Mapped[str] = mapped_column(String(240), default="", nullable=False)
+    repeat_mode: Mapped[str] = mapped_column(String(16), default="once", nullable=False)  # once | daily | weekly
+    reminder_date: Mapped[str] = mapped_column(String(10), default="", nullable=False)  # YYYY-MM-DD (for once)
+    weekdays: Mapped[str] = mapped_column(String(64), default="", nullable=False)  # CSV e.g. Monday,Wednesday
+    reminder_time: Mapped[str] = mapped_column(String(5), nullable=False)  # HH:MM (24h)
+    lead_minutes: Mapped[int] = mapped_column(Integer, default=0, nullable=False)  # 0 = exact time
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    user: Mapped[User] = relationship("User", back_populates="custom_reminders")

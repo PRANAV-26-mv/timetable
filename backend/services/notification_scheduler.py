@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from backend.config import get_settings
 from backend.database import SessionLocal
-from backend.models import NotificationSettings, User
+from backend.models import CustomReminder, NotificationSettings, User
 from backend.services.control_service import is_global_service_paused
 from backend.services.delivery_service import dispatch_schedule_notification
 from backend.services.schedule_service import resolve_schedule_for_date
@@ -20,7 +20,7 @@ from backend.services.whatsapp_service import (
     format_daily_schedule_message,
     format_tomorrow_preview_message,
 )
-from backend.utils.time_utils import IST, hhmm_to_minutes, now_in_tz
+from backend.utils.time_utils import IST, format_time_12h, hhmm_to_minutes, now_in_tz
 
 logger = logging.getLogger(__name__)
 
@@ -141,6 +141,65 @@ def run_scheduler_tick(db: Session | None = None) -> dict:
                     )
                     if res.any_success:
                         summary["previews_sent"] += 1
+
+                # 5. Custom Reminders (extra class, daily, specific date/time, weekly)
+                custom_rems = (
+                    session.execute(
+                        select(CustomReminder).where(
+                            CustomReminder.user_id == user.id,
+                            CustomReminder.is_active.is_(True),
+                        )
+                    )
+                    .scalars()
+                    .all()
+                )
+                today_weekday = now.strftime("%A")
+                for rem in custom_rems:
+                    target_min = hhmm_to_minutes(rem.reminder_time)
+                    if target_min < 0:
+                        continue
+                    fire_min = target_min - int(rem.lead_minutes or 0)
+                    if fire_min != now_min:
+                        continue
+                    matches = (
+                        rem.repeat_mode == "daily"
+                        or (rem.repeat_mode == "once" and rem.reminder_date == today_str)
+                        or (
+                            rem.repeat_mode == "weekly"
+                            and today_weekday in {d.strip() for d in (rem.weekdays or "").split(",") if d.strip()}
+                        )
+                    )
+                    if not matches:
+                        continue
+                    cat_label = rem.category.replace("_", " ").title()
+                    when_note = (
+                        f"Starts in {rem.lead_minutes} min ({format_time_12h(rem.reminder_time)})"
+                        if rem.lead_minutes > 0
+                        else f"Scheduled for {format_time_12h(rem.reminder_time)}"
+                    )
+                    wa_msg = (
+                        f"🔔 *{cat_label} Reminder*\n\n"
+                        f"📌 *{rem.title}*\n"
+                        f"⏰ {when_note}"
+                        + (f"\n📝 {rem.note}" if rem.note else "")
+                    )
+                    sms_msg = f"{cat_label} Reminder: {rem.title} - {when_note}" + (f" ({rem.note})" if rem.note else "")
+                    res = dispatch_schedule_notification(
+                        session,
+                        user,
+                        notif_cfg,
+                        whatsapp_message=wa_msg,
+                        sms_message=sms_msg,
+                        notification_type="custom_reminder",
+                        target_date=today_str,
+                        dedupe_prefix=f"custom_reminder:{rem.id}:{today_str}",
+                    )
+                    if res.any_success:
+                        summary["reminders_sent"] += 1
+                    # Auto-deactivate one-time reminders after firing
+                    if rem.repeat_mode == "once":
+                        rem.is_active = False
+                        session.commit()
             except Exception:
                 logger.exception("Scheduler tick error for user_id=%s", user.id)
                 summary["errors"] += 1

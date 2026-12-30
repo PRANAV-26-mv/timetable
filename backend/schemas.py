@@ -304,3 +304,48 @@ class AndroidNotificationAckRequest(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
     status: Literal["sent", "failed"] = "sent"
     error_message: str = Field(default="", max_length=500)
+
+
+# --- Custom Reminders (Extra Class / Daily / Specific Date & Time) ---
+ReminderCategory = Literal["extra_class", "exam", "assignment", "meeting", "general"]
+ReminderRepeatMode = Literal["once", "daily", "weekly"]
+
+
+class CustomReminderCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=160)
+    category: ReminderCategory = "extra_class"
+    note: str = Field(default="", max_length=240)
+    repeat_mode: ReminderRepeatMode = "once"
+    reminder_date: str = Field(default="", max_length=10)
+    weekdays: str = Field(default="", max_length=64)
+    reminder_time: str = Field(pattern=r"^\d{2}:\d{2}$")
+    lead_minutes: int = Field(default=0, ge=0, le=120)
+    is_active: bool = True
+
+
+class CustomReminderUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=160)
+    category: ReminderCategory | None = None
+    note: str | None = Field(default=None, max_length=240)
+    repeat_mode: ReminderRepeatMode | None = None
+    reminder_date: str | None = Field(default=None, max_length=10)
+    weekdays: str | None = Field(default=None, max_length=64)
+    reminder_time: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")
+    lead_minutes: int | None = Field(default=None, ge=0, le=120)
+    is_active: bool | None = None
+
+
+class CustomReminderResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    title: str
+    category: str
+    note: str
+    repeat_mode: str
+    reminder_date: str
+    weekdays: str
+    reminder_time: str
+    lead_minutes: int
+    is_active: bool
+    created_at: datetime
