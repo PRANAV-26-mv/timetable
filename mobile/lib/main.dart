@@ -13,13 +13,18 @@ import 'ui/features/splash/gvn_splash_screen.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialize timezone (Asia/Kolkata), notification channels, exact alarm plugin,
-  // and deferrable WorkManager periodic sync.
-  await NotificationService.instance.init();
-  await BackgroundSyncService.initializeAndRegister();
+  // Safe startup init so a transient plugin issue never freezes on launch
+  try {
+    await NotificationService.instance.init();
+  } catch (_) {}
+  try {
+    await BackgroundSyncService.initializeAndRegister();
+  } catch (_) {}
 
   final api = ApiService();
-  await api.init();
+  try {
+    await api.init();
+  } catch (_) {}
   final cache = LocalCacheService();
 
   runApp(SmartTimetableApp(api: api, cache: cache));
@@ -50,19 +55,20 @@ class _SmartTimetableAppState extends State<SmartTimetableApp> {
   }
 
   Future<void> _restoreSession() async {
-    final splashMin = Future<void>.delayed(const Duration(milliseconds: 1150));
-    if (widget.api.hasToken) {
-      final cachedUser = await widget.cache.loadUser();
-      if (cachedUser != null) {
-        _user = cachedUser;
-      } else {
-        try {
-          _user = await widget.api.fetchMe();
+    final splashMin = Future<void>.delayed(const Duration(milliseconds: 1100));
+    try {
+      if (widget.api.hasToken) {
+        final cachedUser = await widget.cache.loadUser();
+        if (cachedUser != null) {
+          _user = cachedUser;
+        } else {
+          // Bound startup network check so Render cold-start never traps user on splash
+          _user = await widget.api.fetchMe().timeout(const Duration(seconds: 3));
           await widget.cache.saveUser(_user!);
-        } catch (_) {
-          // Offline without cached user -> remain on auth screen
         }
       }
+    } catch (_) {
+      // Offline / slow server -> proceed cleanly to AuthScreen without hanging
     }
     await splashMin;
     if (mounted) setState(() => _checking = false);
@@ -78,7 +84,7 @@ class _SmartTimetableAppState extends State<SmartTimetableApp> {
         physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
       ),
       home: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 420),
+        duration: const Duration(milliseconds: 380),
         switchInCurve: Curves.easeOutCubic,
         switchOutCurve: Curves.easeInCubic,
         child: _checking

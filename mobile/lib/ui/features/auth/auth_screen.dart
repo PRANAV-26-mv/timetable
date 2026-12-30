@@ -216,18 +216,22 @@ class _AuthScreenState extends State<AuthScreen> {
                                 ),
                               ),
                               const SizedBox(width: 12),
-                              const Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Smart Timetable AI',
-                                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white),
-                                  ),
-                                  Text(
-                                    'Automated Daily Schedule Messenger',
-                                    style: TextStyle(fontSize: 11.5, color: Color(0xBBFFFFFF)),
-                                  ),
-                                ],
+                              const Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Smart Timetable AI',
+                                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    Text(
+                                      'Automated Daily Schedule Messenger',
+                                      style: TextStyle(fontSize: 11.5, color: Color(0xBBFFFFFF)),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
+                                ),
                               ),
                             ],
                           ),

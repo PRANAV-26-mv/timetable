@@ -141,6 +141,14 @@ def main() -> None:
 
     drawable_dir = RES_DIR / "drawable"
     drawable_dir.mkdir(parents=True, exist_ok=True)
+    # Export a real PNG for native launch_background.xml (<bitmap> cannot reference adaptive-icon XML!)
+    nodpi_dir = RES_DIR / "drawable-nodpi"
+    nodpi_dir.mkdir(parents=True, exist_ok=True)
+    launch_canvas = Image.new("RGBA", (320, 320), (0, 0, 0, 0))
+    draw_gvn_mark(launch_canvas, (16, 16, 288))
+    launch_canvas.save(nodpi_dir / "gvn_launch_logo.png", "PNG")
+    print("Wrote drawable-nodpi/gvn_launch_logo.png (320x320)")
+
     (drawable_dir / "ic_launcher_background.xml").write_text(
         """<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
