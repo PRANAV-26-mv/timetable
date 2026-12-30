@@ -8,6 +8,7 @@ import 'data/services/notification_service.dart';
 import 'ui/core/theme.dart';
 import 'ui/features/auth/auth_screen.dart';
 import 'ui/features/home/home_shell.dart';
+import 'ui/features/splash/gvn_splash_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -49,6 +50,7 @@ class _SmartTimetableAppState extends State<SmartTimetableApp> {
   }
 
   Future<void> _restoreSession() async {
+    final splashMin = Future<void>.delayed(const Duration(milliseconds: 1150));
     if (widget.api.hasToken) {
       final cachedUser = await widget.cache.loadUser();
       if (cachedUser != null) {
@@ -62,36 +64,42 @@ class _SmartTimetableAppState extends State<SmartTimetableApp> {
         }
       }
     }
+    await splashMin;
     if (mounted) setState(() => _checking = false);
   }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Smart Timetable AI',
+      title: 'Smart Timetable AI · GVN',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       scrollBehavior: const MaterialScrollBehavior().copyWith(
         physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
       ),
-      home: _checking
-          ? const Scaffold(
-              body: Center(child: CircularProgressIndicator()),
-            )
-          : _user == null
-              ? AuthScreen(
-                  api: widget.api,
-                  onAuthenticated: (u) async {
-                    await widget.cache.saveUser(u);
-                    if (mounted) setState(() => _user = u);
-                  },
-                )
-              : HomeShell(
-                  api: widget.api,
-                  cache: widget.cache,
-                  initialUser: _user!,
-                  onLoggedOut: () => setState(() => _user = null),
-                ),
+      home: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 420),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        child: _checking
+            ? const GvnSplashScreen(key: ValueKey('splash'))
+            : _user == null
+                ? AuthScreen(
+                    key: const ValueKey('auth'),
+                    api: widget.api,
+                    onAuthenticated: (u) async {
+                      await widget.cache.saveUser(u);
+                      if (mounted) setState(() => _user = u);
+                    },
+                  )
+                : HomeShell(
+                    key: const ValueKey('home'),
+                    api: widget.api,
+                    cache: widget.cache,
+                    initialUser: _user!,
+                    onLoggedOut: () => setState(() => _user = null),
+                  ),
+      ),
     );
   }
 }

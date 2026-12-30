@@ -116,7 +116,7 @@ Future<void> showVenueDetailSheet(
     builder: (ctx) => Container(
       constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.85),
       decoration: const BoxDecoration(
-        color: Color(0xFFF6F8FC),
+        color: AppTheme.bg,
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: SingleChildScrollView(
@@ -156,8 +156,8 @@ Future<void> showVenueDetailSheet(
                       if (cls.subjectCode.isNotEmpty)
                         StatusBadge(
                           label: cls.subjectCode,
-                          color: const Color(0xFFBFDBFE),
-                          background: const Color(0x223B82F6),
+                          color: const Color(0xFFFDE68A),
+                          background: const Color(0x26F5B942),
                         ),
                     ],
                   ),
@@ -397,7 +397,7 @@ class _VirtualCardModalState extends State<_VirtualCardModal> {
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
       decoration: const BoxDecoration(
-        color: Color(0xFFF3F6FB),
+        color: AppTheme.bg,
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: Column(
@@ -503,30 +503,43 @@ class _VirtualCardModalState extends State<_VirtualCardModal> {
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(24),
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF060B17), Color(0xFF0F2557), Color(0xFF1E40AF), Color(0xFF0B1220)],
-          ),
-          border: Border.all(color: const Color(0x40FFFFFF), width: 1.2),
+          gradient: AppTheme.cardGradientDark,
+          border: Border.all(color: const Color(0x4D99F6E4), width: 1.2),
           boxShadow: const [
-            BoxShadow(color: Color(0x3D0B1220), blurRadius: 28, offset: Offset(0, 14)),
+            BoxShadow(color: Color(0x40052320), blurRadius: 30, offset: Offset(0, 15)),
           ],
         ),
         child: Stack(
           children: [
-            // Subtle metallic diagonal sheen
+            // Subtle metallic emerald-gold aurora glow
             Positioned(
               top: -45,
               right: -35,
               child: Container(
-                width: 180,
-                height: 180,
+                width: 190,
+                height: 190,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: RadialGradient(
                     colors: [
-                      const Color(0xFF60A5FA).withValues(alpha: 0.35),
+                      const Color(0xFF2DD4BF).withValues(alpha: 0.36),
+                      Colors.transparent,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              bottom: -55,
+              left: -30,
+              child: Container(
+                width: 160,
+                height: 160,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      AppTheme.gold.withValues(alpha: 0.22),
                       Colors.transparent,
                     ],
                   ),
@@ -557,12 +570,12 @@ class _VirtualCardModalState extends State<_VirtualCardModal> {
                           ),
                           const SizedBox(width: 8),
                           const Text(
-                            'SMART TIMETABLE PASS',
+                            'GVN · TIMETABLE PASS',
                             style: TextStyle(
                               fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w800,
                               letterSpacing: 1.4,
-                              color: Color(0xCCFFFFFF),
+                              color: Color(0xFFE6FFFA),
                             ),
                           ),
                         ],
@@ -605,7 +618,7 @@ class _VirtualCardModalState extends State<_VirtualCardModal> {
                           fontSize: 10.5,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 1.1,
-                          color: Color(0xFF93C5FD),
+                          color: Color(0xFF5EEAD4),
                         ),
                       ),
                       const SizedBox(height: 3),
@@ -702,11 +715,11 @@ class _VirtualCardModalState extends State<_VirtualCardModal> {
           gradient: const LinearGradient(
             begin: Alignment.topRight,
             end: Alignment.bottomLeft,
-            colors: [Color(0xFF0B1220), Color(0xFF172554)],
+            colors: [Color(0xFF041C1A), Color(0xFF0A4B46)],
           ),
-          border: Border.all(color: const Color(0x40FFFFFF), width: 1.2),
+          border: Border.all(color: const Color(0x4D99F6E4), width: 1.2),
           boxShadow: const [
-            BoxShadow(color: Color(0x3D0B1220), blurRadius: 28, offset: Offset(0, 14)),
+            BoxShadow(color: Color(0x40052320), blurRadius: 30, offset: Offset(0, 15)),
           ],
         ),
         child: Column(
@@ -721,7 +734,7 @@ class _VirtualCardModalState extends State<_VirtualCardModal> {
                     fontSize: 10.5,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 1.2,
-                    color: Color(0xFF93C5FD),
+                    color: Color(0xFF5EEAD4),
                   ),
                 ),
                 Text(
@@ -752,7 +765,7 @@ class _VirtualCardModalState extends State<_VirtualCardModal> {
                               child: Text(
                                 c.startDisplay,
                                 style: const TextStyle(
-                                  color: Color(0xFF93C5FD),
+                                  color: Color(0xFF5EEAD4),
                                   fontWeight: FontWeight.w700,
                                   fontSize: 11.2,
                                 ),

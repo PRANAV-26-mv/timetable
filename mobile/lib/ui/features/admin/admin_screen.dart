@@ -113,6 +113,42 @@ class _AdminScreenState extends State<AdminScreen> {
     }
   }
 
+  Future<void> _applyTimetableToEmail(String email, {int? userId}) async {
+    final cleanEmail = email.trim();
+    if (cleanEmail.isEmpty) {
+      _snack('Enter or tap an email address first.');
+      return;
+    }
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Apply Your Timetable?'),
+        content: Text(
+          'This will copy your currently active timetable to:\n\n$cleanEmail\n\nTheir previous timetable will be kept as an archived version.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton.icon(
+            onPressed: () => Navigator.pop(ctx, true),
+            icon: const Icon(Icons.sync_rounded, size: 18),
+            label: const Text('Apply Now'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      final res = userId != null
+          ? await widget.api.adminApplyTimetableToUser(userId)
+          : await widget.api.adminApplyTimetableByEmail(cleanEmail);
+      if (userId == null) _emailCtrl.clear();
+      _snack('Applied ${res['filename']} (${res['class_count']} slots) to $cleanEmail!');
+      await _loadAll();
+    } catch (e) {
+      _snack(e.toString());
+    }
+  }
+
   Future<void> _resetUserPassword(int userId, String email) async {
     final ctrl = TextEditingController();
     final newPw = await showDialog<String>(
@@ -259,14 +295,14 @@ class _AdminScreenState extends State<AdminScreen> {
           ),
           const SizedBox(height: 12),
 
-          // Stop / Resume Service for a Particular Email
+          // Stop / Resume / Apply Timetable for a Particular Email
           GlassCard(
             padding: const EdgeInsets.all(14),
             borderRadius: 18,
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text('Control Service by Email', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
+                const Text('Control by Email', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
                 TextField(
                   controller: _emailCtrl,
@@ -275,6 +311,16 @@ class _AdminScreenState extends State<AdminScreen> {
                     hintText: 'student@college.edu',
                     prefixIcon: Icon(Icons.email_outlined, size: 19),
                   ),
+                ),
+                const SizedBox(height: 8),
+                FilledButton.icon(
+                  onPressed: () => _applyTimetableToEmail(_emailCtrl.text),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppTheme.accent,
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                  ),
+                  icon: const Icon(Icons.calendar_month_rounded, size: 18),
+                  label: const Text('Apply My Timetable to Email'),
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -403,7 +449,36 @@ class _AdminScreenState extends State<AdminScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(u['name'] as String? ?? 'User', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                        Text(email, style: const TextStyle(fontSize: 12.2, color: AppTheme.textMuted)),
+                        const SizedBox(height: 2),
+                        InkWell(
+                          borderRadius: BorderRadius.circular(6),
+                          onTap: isSelf ? null : () => _applyTimetableToEmail(email, userId: id),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 2),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    email,
+                                    style: TextStyle(
+                                      fontSize: 12.2,
+                                      fontWeight: isSelf ? FontWeight.w500 : FontWeight.w700,
+                                      color: isSelf ? AppTheme.textMuted : AppTheme.accent,
+                                      decoration: isSelf ? null : TextDecoration.underline,
+                                      decorationColor: AppTheme.accent,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                if (!isSelf) ...[
+                                  const SizedBox(width: 4),
+                                  const Icon(Icons.sync_rounded, size: 13, color: AppTheme.accent),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -420,11 +495,30 @@ class _AdminScreenState extends State<AdminScreen> {
                 '${(u['phone_number'] as String? ?? '').isNotEmpty ? u['phone_number'] : "No phone"} · ${u['delivery_mode'] ?? 'whatsapp_only'} · ${u['notification_time'] ?? '07:00'} · ${u['active_timetable'] ?? 'None'}',
                 style: const TextStyle(fontSize: 11.8, color: AppTheme.textSecondary),
               ),
+              if (!isSelf) ...[
+                const SizedBox(height: 4),
+                const Text(
+                  'Tap email above to apply your active timetable to this user.',
+                  style: TextStyle(fontSize: 10.6, color: AppTheme.textMuted, fontStyle: FontStyle.italic),
+                ),
+              ],
               const SizedBox(height: 10),
               Wrap(
                 spacing: 6,
                 runSpacing: 6,
                 children: [
+                  if (!isSelf)
+                    FilledButton.tonalIcon(
+                      onPressed: () => _applyTimetableToEmail(email, userId: id),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppTheme.accentSoft,
+                        foregroundColor: AppTheme.accent,
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        minimumSize: Size.zero,
+                      ),
+                      icon: const Icon(Icons.calendar_month_rounded, size: 14),
+                      label: const Text('Apply TT', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                    ),
                   OutlinedButton(
                     onPressed: () async {
                       try {

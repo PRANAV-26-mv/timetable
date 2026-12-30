@@ -41,6 +41,120 @@ class ServiceByEmailRequest(BaseModel):
     paused: bool
 
 
+class ApplyTimetableRequest(BaseModel):
+    source_timetable_id: int | None = None
+
+
+class ApplyTimetableByEmailRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=255)
+    source_timetable_id: int | None = None
+
+
+def _resolve_source_timetable(db: Session, admin: User, source_timetable_id: int | None) -> Timetable:
+    if source_timetable_id is not None:
+        source_tt = db.get(Timetable, source_timetable_id)
+        if not source_tt:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Source timetable #{source_timetable_id} not found.",
+            )
+        return source_tt
+
+    source_tt = (
+        db.execute(
+            select(Timetable)
+            .where(Timetable.user_id == admin.id, Timetable.is_active.is_(True))
+            .order_by(Timetable.version.desc(), Timetable.id.desc())
+        )
+        .scalars()
+        .first()
+    )
+    if not source_tt:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You don't have an active timetable yet. Upload your timetable first before applying it to others.",
+        )
+    return source_tt
+
+
+def _clone_timetable_to_user(db: Session, source_tt: Timetable, target: User, admin: User) -> dict:
+    source_classes = (
+        db.execute(select(TimetableClass).where(TimetableClass.timetable_id == source_tt.id))
+        .scalars()
+        .all()
+    )
+    if not source_classes:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Source timetable has no class slots to apply.",
+        )
+
+    if target.id == admin.id and source_tt.user_id == admin.id and source_tt.is_active:
+        return {
+            "id": target.id,
+            "email": target.email,
+            "timetable_id": source_tt.id,
+            "version": source_tt.version,
+            "filename": source_tt.filename,
+            "class_count": len(source_classes),
+            "status": "already_active",
+        }
+
+    max_ver = db.execute(
+        select(func.coalesce(func.max(Timetable.version), 0)).where(Timetable.user_id == target.id)
+    ).scalar_one()
+
+    existing_active = (
+        db.execute(
+            select(Timetable).where(Timetable.user_id == target.id, Timetable.is_active.is_(True))
+        )
+        .scalars()
+        .all()
+    )
+    for tt in existing_active:
+        tt.is_active = False
+
+    new_tt = Timetable(
+        user_id=target.id,
+        filename=source_tt.filename,
+        version=int(max_ver) + 1,
+        is_active=True,
+        extraction_method=source_tt.extraction_method or "admin_assigned",
+        notes=f"Applied by Super Admin ({admin.email}) from v{source_tt.version}",
+    )
+    db.add(new_tt)
+    db.flush()
+
+    for c in source_classes:
+        db.add(
+            TimetableClass(
+                timetable_id=new_tt.id,
+                day=c.day,
+                class_date=c.class_date or "",
+                subject=c.subject,
+                subject_code=c.subject_code or "",
+                start_time=c.start_time,
+                end_time=c.end_time,
+                classroom=c.classroom or "",
+                faculty=c.faculty or "",
+                class_type=c.class_type or "lecture",
+                is_free=bool(c.is_free),
+            )
+        )
+
+    db.commit()
+    db.refresh(new_tt)
+    return {
+        "id": target.id,
+        "email": target.email,
+        "timetable_id": new_tt.id,
+        "version": new_tt.version,
+        "filename": new_tt.filename,
+        "class_count": len(source_classes),
+        "status": "applied",
+    }
+
+
 @router.get("/overview")
 def admin_overview(
     _admin: User = Depends(require_super_admin),
@@ -112,6 +226,11 @@ def admin_list_users(
             select(Timetable).where(Timetable.user_id == u.id, Timetable.is_active.is_(True)).order_by(Timetable.version.desc())
         ).scalars().first()
         tt_count = db.execute(select(func.count(Timetable.id)).where(Timetable.user_id == u.id)).scalar_one()
+        class_count = (
+            db.execute(select(func.count(TimetableClass.id)).where(TimetableClass.timetable_id == active_tt.id)).scalar_one()
+            if active_tt
+            else 0
+        )
         out.append({
             "id": u.id,
             "name": u.name,
@@ -127,6 +246,7 @@ def admin_list_users(
             "whatsapp_enabled": bool(ns.whatsapp_enabled) if ns else False,
             "sms_enabled": bool(ns.sms_enabled) if ns else False,
             "timetable_count": int(tt_count),
+            "class_count": int(class_count),
             "active_timetable": f"v{active_tt.version} · {active_tt.filename}" if active_tt else "None",
         })
     return out
@@ -204,6 +324,38 @@ def admin_set_user_service_by_email(
         "email": target.email,
         "service_paused": bool(target.service_paused),
     }
+
+
+@router.post("/users/{user_id}/apply-timetable")
+def admin_apply_timetable_to_user(
+    user_id: int,
+    payload: ApplyTimetableRequest | None = None,
+    admin: User = Depends(require_super_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    target = db.get(User, user_id)
+    if not target:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+    source_id = payload.source_timetable_id if payload else None
+    source_tt = _resolve_source_timetable(db, admin, source_id)
+    return _clone_timetable_to_user(db, source_tt, target, admin)
+
+
+@router.post("/users/apply-timetable-by-email")
+def admin_apply_timetable_by_email(
+    payload: ApplyTimetableByEmailRequest,
+    admin: User = Depends(require_super_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    email_norm = payload.email.strip().lower()
+    target = db.execute(select(User).where(User.email == email_norm)).scalar_one_or_none()
+    if not target:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"No user found with email '{email_norm}'.",
+        )
+    source_tt = _resolve_source_timetable(db, admin, payload.source_timetable_id)
+    return _clone_timetable_to_user(db, source_tt, target, admin)
 
 
 @router.patch("/users/{user_id}/reset-password")

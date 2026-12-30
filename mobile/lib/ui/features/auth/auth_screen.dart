@@ -196,13 +196,24 @@ class _AuthScreenState extends State<AuthScreen> {
                           Row(
                             children: [
                               Container(
-                                width: 44,
-                                height: 44,
+                                width: 52,
+                                height: 52,
                                 decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(14),
+                                  borderRadius: BorderRadius.circular(16),
                                   color: const Color(0x28FFFFFF),
+                                  border: Border.all(color: const Color(0x99F5C76B), width: 1.4),
                                 ),
-                                child: const Icon(Icons.calendar_today_rounded, color: Colors.white, size: 22),
+                                child: const Center(
+                                  child: Text(
+                                    'GVN',
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 1.2,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
                               ),
                               const SizedBox(width: 12),
                               const Column(

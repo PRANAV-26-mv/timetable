@@ -1,17 +1,22 @@
 import 'package:flutter/material.dart';
 
+/// Emerald Aurora palette — calm, modern luxury aesthetic with deep forest-obsidian
+/// headers, luminous teal-emerald accents, warm champagne-gold highlights, and crisp alabaster cards.
 class AppTheme {
-  static const Color bg = Color(0xFFF3F6FB);
+  static const Color bg = Color(0xFFF3F7F6);
   static const Color surface = Color(0xFFFFFFFF);
   static const Color surfaceSolid = Color(0xFFFFFFFF);
-  static const Color midnight = Color(0xFF0B1220);
-  static const Color midnightEnd = Color(0xFF1E3A8A);
-  static const Color border = Color(0xFFE5EAF2);
-  static const Color textPrimary = Color(0xFF0F172A);
-  static const Color textSecondary = Color(0xFF475569);
-  static const Color textMuted = Color(0xFF64748B);
-  static const Color accent = Color(0xFF2563EB);
-  static const Color accentSoft = Color(0x182563EB);
+  static const Color midnight = Color(0xFF062422);
+  static const Color midnightEnd = Color(0xFF0D7E76);
+  static const Color border = Color(0xFFDCE6E3);
+  static const Color textPrimary = Color(0xFF0B1F1D);
+  static const Color textSecondary = Color(0xFF3E5653);
+  static const Color textMuted = Color(0xFF5F7874);
+  static const Color accent = Color(0xFF0D7E76);
+  static const Color accentBright = Color(0xFF14B8A6);
+  static const Color accentSoft = Color(0x1A0D7E76);
+  static const Color gold = Color(0xFFD99A26);
+  static const Color goldSoft = Color(0x20F5B942);
   static const Color green = Color(0xFF059669);
   static const Color greenSoft = Color(0x1A059669);
   static const Color amber = Color(0xFFB45309);
@@ -22,7 +27,19 @@ class AppTheme {
   static const LinearGradient heroGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF0B1220), Color(0xFF162B5E), Color(0xFF1D4ED8)],
+    colors: [Color(0xFF052320), Color(0xFF0A4B46), Color(0xFF0D7E76), Color(0xFF0F766E)],
+  );
+
+  static const LinearGradient cardGradientDark = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFF041C1A), Color(0xFF083A36), Color(0xFF0D6E66), Color(0xFF062623)],
+  );
+
+  static const LinearGradient navGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xEC062422), Color(0xEC0B3632)],
   );
 
   static ThemeData get lightTheme {
@@ -30,6 +47,8 @@ class AppTheme {
       seedColor: accent,
       brightness: Brightness.light,
       surface: surfaceSolid,
+      primary: accent,
+      secondary: gold,
     );
     return ThemeData(
       useMaterial3: true,
@@ -55,18 +74,18 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: const Color(0xFFF8FAFC),
+        fillColor: const Color(0xFFF6FAF9),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(15),
           borderSide: const BorderSide(color: border),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(15),
           borderSide: const BorderSide(color: border),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: accent, width: 1.6),
+          borderRadius: BorderRadius.circular(15),
+          borderSide: const BorderSide(color: accent, width: 1.7),
         ),
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       ),
@@ -76,7 +95,7 @@ class AppTheme {
           foregroundColor: Colors.white,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -89,22 +108,33 @@ class AppTheme {
           textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         ),
       ),
+      chipTheme: ChipThemeData(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        side: const BorderSide(color: border),
+        backgroundColor: surfaceSolid,
+      ),
       navigationBarTheme: NavigationBarThemeData(
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
-            fontSize: 11,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected ? Colors.white : const Color(0xFF94A3B8),
+            fontSize: 10.8,
+            fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+            color: selected ? Colors.white : const Color(0xFF9AC2BD),
           );
         }),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return IconThemeData(
             size: 21,
-            color: selected ? Colors.white : const Color(0xFF94A3B8),
+            color: selected ? Colors.white : const Color(0xFF9AC2BD),
           );
         }),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: midnight,
+        contentTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
     );
   }

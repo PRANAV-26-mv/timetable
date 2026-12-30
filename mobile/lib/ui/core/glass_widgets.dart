@@ -36,18 +36,18 @@ class GlassCard extends StatelessWidget {
     final box = Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: gradient != null ? null : (tintColor ?? (useBlur ? const Color(0xE60B1220) : AppTheme.surface)),
+        color: gradient != null ? null : (tintColor ?? (useBlur ? const Color(0xEC062422) : AppTheme.surface)),
         gradient: gradient,
         borderRadius: radius,
         border: Border.all(
-          color: borderColor ?? (gradient != null ? const Color(0x22FFFFFF) : AppTheme.border),
+          color: borderColor ?? (gradient != null ? const Color(0x28FFFFFF) : AppTheme.border),
           width: 1.0,
         ),
         boxShadow: [
           BoxShadow(
-            color: gradient != null ? const Color(0x280B1220) : const Color(0x0A0F172A),
-            blurRadius: gradient != null ? 24 : 16,
-            offset: Offset(0, gradient != null ? 10 : 4),
+            color: gradient != null ? const Color(0x30052320) : const Color(0x0D062422),
+            blurRadius: gradient != null ? 26 : 18,
+            offset: Offset(0, gradient != null ? 11 : 5),
           ),
         ],
       ),
@@ -116,7 +116,7 @@ class StatusBadge extends StatelessWidget {
   }
 }
 
-/// Clean modern pearl background with soft top radial accent wash.
+/// Crisp Emerald Aurora alabaster canvas with soft mint-pearl atmospheric top wash.
 class LiquidBackground extends StatelessWidget {
   const LiquidBackground({super.key, required this.child});
   final Widget child;
@@ -128,7 +128,7 @@ class LiquidBackground extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFFEEF3FA), Color(0xFFF5F7FB), Color(0xFFF3F6FB)],
+          colors: [Color(0xFFE5F2EF), Color(0xFFF3F7F6), Color(0xFFEFF5F4)],
         ),
       ),
       child: child,

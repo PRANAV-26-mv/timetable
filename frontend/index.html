@@ -724,8 +724,9 @@
         </div>
 
         <div class="glass-card" style="margin-bottom:18px;padding:16px 20px;">
-          <form id="admin-email-service-form" class="inline-form" style="grid-template-columns:1fr auto auto;">
-            <input type="email" id="admin-service-email" required placeholder="Enter user email to stop or resume service…">
+          <form id="admin-email-service-form" class="inline-form" style="grid-template-columns:1fr auto auto auto;">
+            <input type="email" id="admin-service-email" required placeholder="Enter user email to stop, resume, or apply your timetable…">
+            <button type="submit" data-email-action="apply-tt" class="btn btn-primary">Apply My Timetable</button>
             <button type="submit" data-email-action="pause" class="btn btn-danger">Stop for Email</button>
             <button type="submit" data-email-action="resume" class="btn btn-glass">Resume for Email</button>
           </form>

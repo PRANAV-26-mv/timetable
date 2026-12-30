@@ -1,0 +1,165 @@
+import 'package:flutter/material.dart';
+
+import '../../core/theme.dart';
+
+/// Premium animated **GVN** monogram entry splash shown when launching the APK.
+class GvnSplashScreen extends StatefulWidget {
+  const GvnSplashScreen({super.key, this.ready = false});
+
+  final bool ready;
+
+  @override
+  State<GvnSplashScreen> createState() => _GvnSplashScreenState();
+}
+
+class _GvnSplashScreenState extends State<GvnSplashScreen> with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _scale;
+  late final Animation<double> _fade;
+  late final Animation<double> _textSlide;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 950),
+    )..forward();
+    _scale = CurvedAnimation(parent: _ctrl, curve: Curves.easeOutBack);
+    _fade = CurvedAnimation(parent: _ctrl, curve: const Interval(0.0, 0.65, curve: Curves.easeOut));
+    _textSlide = CurvedAnimation(parent: _ctrl, curve: const Interval(0.35, 1.0, curve: Curves.easeOutCubic));
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Container(
+        decoration: const BoxDecoration(gradient: AppTheme.cardGradientDark),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            // Soft ambient emerald halo
+            Positioned(
+              top: -80,
+              right: -60,
+              child: Container(
+                width: 280,
+                height: 280,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      const Color(0xFF2DD4BF).withValues(alpha: 0.28),
+                      Colors.transparent,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              bottom: -90,
+              left: -70,
+              child: Container(
+                width: 280,
+                height: 280,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      AppTheme.gold.withValues(alpha: 0.22),
+                      Colors.transparent,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            FadeTransition(
+              opacity: _fade,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ScaleTransition(
+                    scale: _scale,
+                    child: Container(
+                      width: 126,
+                      height: 126,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(36),
+                        gradient: const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [Color(0xFF0A4B46), Color(0xFF0D7E76), Color(0xFF052320)],
+                        ),
+                        border: Border.all(color: const Color(0x99F5C76B), width: 2.0),
+                        boxShadow: const [
+                          BoxShadow(color: Color(0x55000000), blurRadius: 34, offset: Offset(0, 16)),
+                          BoxShadow(color: Color(0x382DD4BF), blurRadius: 28, spreadRadius: 2),
+                        ],
+                      ),
+                      child: const Center(
+                        child: Text(
+                          'GVN',
+                          style: TextStyle(
+                            fontSize: 40,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 3.0,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  SlideTransition(
+                    position: Tween<Offset>(begin: const Offset(0, 0.35), end: Offset.zero).animate(_textSlide),
+                    child: FadeTransition(
+                      opacity: _textSlide,
+                      child: const Column(
+                        children: [
+                          Text(
+                            'Smart Timetable AI',
+                            style: TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.4,
+                              color: Colors.white,
+                            ),
+                          ),
+                          SizedBox(height: 5),
+                          Text(
+                            'GVN SCHEDULE SUITE · IST',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 2.1,
+                              color: Color(0xFF5EEAD4),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 36),
+                  const SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.4,
+                      valueColor: AlwaysStoppedAnimation<Color>(Color(0xFFF5C76B)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

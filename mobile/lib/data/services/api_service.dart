@@ -367,6 +367,33 @@ class ApiService {
     return _handleResponse(resp) as Map<String, dynamic>;
   }
 
+  Future<Map<String, dynamic>> adminApplyTimetableToUser(int userId, {int? sourceTimetableId}) async {
+    final resp = await http
+        .post(
+          Uri.parse('$_baseUrl/api/admin/users/$userId/apply-timetable'),
+          headers: _headers(),
+          body: jsonEncode({
+            'source_timetable_id': ?sourceTimetableId,
+          }),
+        )
+        .timeout(const Duration(seconds: 20));
+    return _handleResponse(resp) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> adminApplyTimetableByEmail(String email, {int? sourceTimetableId}) async {
+    final resp = await http
+        .post(
+          Uri.parse('$_baseUrl/api/admin/users/apply-timetable-by-email'),
+          headers: _headers(),
+          body: jsonEncode({
+            'email': email.trim(),
+            'source_timetable_id': ?sourceTimetableId,
+          }),
+        )
+        .timeout(const Duration(seconds: 20));
+    return _handleResponse(resp) as Map<String, dynamic>;
+  }
+
   Future<void> adminResetUserPassword(int userId, String newPassword) async {
     final resp = await http
         .patch(

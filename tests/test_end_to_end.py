@@ -576,3 +576,57 @@ def test_complete_end_to_end_workflow(client_and_db):
     )
     assert e_resume.status_code == 200
     assert e_resume.json()["service_paused"] is False
+
+    # ── Stage 14: Super Admin applies same timetable to specific email ──
+    assert client.post(
+        "/api/admin/users/apply-timetable-by-email",
+        headers=headers,
+        json={"email": "ananya@college.edu"},
+    ).status_code == 403
+
+    # Upload an active timetable as Super Admin
+    admin_csv = (
+        "Day,Time,Code,Subject,Room,Faculty\n"
+        "Monday,09:00 AM - 10:00 AM,GVN101,AI Fundamentals,ME301,Dr. GVN\n"
+        "Tuesday,11:00 AM - 12:00 PM,GVN102,Cloud Systems,COMPUTER LAB 2,Prof. Kavya\n"
+    ).encode("utf-8")
+    adm_ex = client.post(
+        "/api/upload/extract",
+        headers=admin_headers,
+        files={"file": ("gvn_master.csv", admin_csv, "text/csv")},
+    )
+    assert adm_ex.status_code == 200
+    adm_confirm = client.post(
+        "/api/upload/confirm",
+        headers=admin_headers,
+        json={
+            "draft_token": adm_ex.json()["draft_token"],
+            "classes": adm_ex.json()["classes"],
+            "replace_existing": True,
+        },
+    )
+    assert adm_confirm.status_code == 201
+
+    # Apply Super Admin's timetable directly to student's email
+    apply_res = client.post(
+        "/api/admin/users/apply-timetable-by-email",
+        headers=admin_headers,
+        json={"email": "ananya@college.edu"},
+    )
+    assert apply_res.status_code == 200, apply_res.text
+    assert apply_res.json()["status"] == "applied"
+    assert apply_res.json()["class_count"] == 2
+    assert apply_res.json()["filename"] == "gvn_master.csv"
+
+    # Student's dashboard immediately reflects the cloned timetable
+    student_dash = client.get("/api/timetable/dashboard", headers=headers).json()
+    mon_subjs = [c["subject"] for c in student_dash["weekly"].get("Monday", [])]
+    assert "AI Fundamentals" in mon_subjs
+
+    # Unknown email returns 404
+    missing_apply = client.post(
+        "/api/admin/users/apply-timetable-by-email",
+        headers=admin_headers,
+        json={"email": "nobody@college.edu"},
+    )
+    assert missing_apply.status_code == 404

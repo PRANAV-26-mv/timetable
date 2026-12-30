@@ -288,9 +288,10 @@ class TodayScreen extends StatelessWidget {
 
             // Premium Virtual Card shortcut strip
             GlassCard(
-              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
               borderRadius: 18,
-              tintColor: const Color(0xFF0F172A),
+              gradient: AppTheme.cardGradientDark,
+              borderColor: const Color(0x4099F6E4),
               onTap: user != null
                   ? () => showVirtualCardSheet(
                         context,
@@ -301,19 +302,19 @@ class TodayScreen extends StatelessWidget {
                   : null,
               child: const Row(
                 children: [
-                  Icon(Icons.badge_rounded, color: Color(0xFF93C5FD), size: 22),
+                  Icon(Icons.badge_rounded, color: Color(0xFFF5C76B), size: 22),
                   SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Open Virtual Timetable Card',
+                          'Open GVN Virtual Card',
                           style: TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w700),
                         ),
                         Text(
                           'Tap to view your 3D flippable schedule pass',
-                          style: TextStyle(color: Color(0xAAFFFFFF), fontSize: 11.2),
+                          style: TextStyle(color: Color(0xBB99F6E4), fontSize: 11.2),
                         ),
                       ],
                     ),
@@ -469,7 +470,7 @@ class _ClassTimelineCard extends StatelessWidget {
             width: 4,
             height: 46,
             decoration: BoxDecoration(
-              color: isLab ? AppTheme.accent : AppTheme.green,
+              color: isLab ? AppTheme.gold : AppTheme.accent,
               borderRadius: BorderRadius.circular(4),
             ),
           ),
@@ -502,8 +503,8 @@ class _ClassTimelineCard extends StatelessWidget {
           const SizedBox(width: 6),
           StatusBadge(
             label: cls.classType.toUpperCase(),
-            color: isLab ? AppTheme.accent : AppTheme.textSecondary,
-            background: isLab ? AppTheme.accentSoft : const Color(0x100F172A),
+            color: isLab ? AppTheme.amber : AppTheme.accent,
+            background: isLab ? AppTheme.goldSoft : AppTheme.accentSoft,
           ),
         ],
       ),

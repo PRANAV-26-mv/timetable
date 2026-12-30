@@ -310,8 +310,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
           borderRadius: 28,
           useBlur: true,
-          tintColor: const Color(0xEB0B1220),
-          borderColor: const Color(0x28FFFFFF),
+          tintColor: const Color(0xEE062422),
+          borderColor: const Color(0x3699F6E4),
           child: NavigationBar(
             height: 62,
             backgroundColor: Colors.transparent,

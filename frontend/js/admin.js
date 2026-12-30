@@ -67,7 +67,7 @@ const AdminView = (() => {
         const isSelf = me && me.id === u.id;
         return `
           <tr>
-            <td><strong>${escHtml(u.name)}</strong><div class="muted-text" style="font-size:0.78rem;">${escHtml(u.email)}</div></td>
+            <td><strong>${escHtml(u.name)}</strong><div><button type="button" class="link-btn" style="background:none;border:none;padding:0;color:var(--accent);cursor:pointer;font-size:0.78rem;text-align:left;" data-apply-tt="${u.id}" data-apply-email="${escHtml(u.email)}" title="Click to apply your active timetable to ${escHtml(u.email)}">${escHtml(u.email)} ↗</button></div></td>
             <td>${escHtml(u.phone_number || "—")} ${u.phone_verified ? `<span class="badge badge-green">Verified</span>` : ""}</td>
             <td><span class="badge badge-neutral">${escHtml(u.delivery_mode)}</span> <span class="muted-text" style="font-size:0.78rem;">${escHtml(u.notification_time)}</span></td>
             <td style="font-size:0.8rem;">${escHtml(u.active_timetable)}</td>
@@ -77,6 +77,7 @@ const AdminView = (() => {
             </td>
             <td>
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                ${isSelf ? "" : `<button type="button" class="btn btn-primary" style="padding:5px 10px;font-size:0.75rem;" data-apply-tt="${u.id}" data-apply-email="${escHtml(u.email)}">Apply TT</button>`}
                 <button type="button" class="btn btn-glass" style="padding:5px 10px;font-size:0.75rem;" data-reset-pw="${u.id}" data-reset-email="${escHtml(u.email)}">Reset PW</button>
                 <button type="button" class="btn ${u.service_paused ? "btn-primary" : "btn-danger"}" style="padding:5px 10px;font-size:0.75rem;" data-toggle-svc="${u.id}" data-pause-svc="${!u.service_paused}">${u.service_paused ? "Resume" : "Stop"}</button>
                 ${
@@ -91,6 +92,20 @@ const AdminView = (() => {
         `;
       })
       .join("");
+
+    tbody.querySelectorAll("[data-apply-tt]").forEach((btn) =>
+      btn.addEventListener("click", async () => {
+        const email = btn.dataset.applyEmail;
+        if (!confirm(`Apply your active timetable to ${email}? Their previous timetable will be archived.`)) return;
+        try {
+          const res = await API.post(`/api/admin/users/${btn.dataset.applyTt}/apply-timetable`, {});
+          showToast(`Applied ${res.filename} (${res.class_count} slots) to ${email}!`, "success");
+          await loadAll();
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      })
+    );
 
     tbody.querySelectorAll("[data-reset-pw]").forEach((btn) =>
       btn.addEventListener("click", async () => {
@@ -233,12 +248,19 @@ const AdminView = (() => {
     document.getElementById("admin-email-service-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       const email = document.getElementById("admin-service-email").value.trim();
-      const pause = e.submitter?.dataset.emailAction !== "resume";
+      const action = e.submitter?.dataset.emailAction || "pause";
       if (!email) return;
       try {
-        await API.post("/api/admin/users/service-by-email", { email, paused: pause });
-        document.getElementById("admin-service-email").value = "";
-        showToast(pause ? `Service STOPPED for ${email}.` : `Service RESUMED for ${email}.`, "success");
+        if (action === "apply-tt") {
+          const res = await API.post("/api/admin/users/apply-timetable-by-email", { email });
+          document.getElementById("admin-service-email").value = "";
+          showToast(`Applied ${res.filename} (${res.class_count} slots) to ${email}!`, "success");
+        } else {
+          const pause = action !== "resume";
+          await API.post("/api/admin/users/service-by-email", { email, paused: pause });
+          document.getElementById("admin-service-email").value = "";
+          showToast(pause ? `Service STOPPED for ${email}.` : `Service RESUMED for ${email}.`, "success");
+        }
         await loadAll();
       } catch (err) {
         showToast(err.message, "error");

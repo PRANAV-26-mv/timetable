@@ -26,7 +26,7 @@ class NotificationService {
   static const String _tzName = 'Asia/Kolkata';
   static const String _groupDaily = 'com.smarttimetable.DAILY';
   static const String _groupReminders = 'com.smarttimetable.REMINDERS';
-  static const Color _brandColor = Color(0xFF2563EB);
+  static const Color _brandColor = Color(0xFF0D7E76);
 
   static const int _dailyBaseId = 1000;
   static const int _firstClassBaseId = 3000;
