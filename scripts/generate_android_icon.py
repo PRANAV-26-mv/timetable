@@ -1,12 +1,12 @@
-"""Generate high-resolution Smart Timetable AI — GVN Android launcher icons (legacy + adaptive).
+﻿"""Generate high-resolution Smart Timetable AI Android launcher icons (legacy + adaptive).
 
-Emerald Aurora palette: deep forest-obsidian (#052320) to luminous teal (#0D7E76)
-with a champagne-gold framed monogram reading 'GVN'.
+Renders crisp anti-aliased icons matching frontend/assets/favicon.svg:
+deep slate-to-royal-blue gradient with a clean white glass calendar mark.
 """
 from __future__ import annotations
 
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
 RES_DIR = ROOT / "mobile" / "android" / "app" / "src" / "main" / "res"
@@ -28,29 +28,11 @@ ADAPTIVE_FG_SIZES = {
 }
 
 
-def load_bold_font(px_size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
-    candidates = [
-        r"C:\Windows\Fonts\segoeuib.ttf",
-        r"C:\Windows\Fonts\arialbd.ttf",
-        r"C:\Windows\Fonts\calibrib.ttf",
-        r"C:\Windows\Fonts\DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-    ]
-    for path in candidates:
-        p = Path(path)
-        if p.exists():
-            try:
-                return ImageFont.truetype(str(p), px_size)
-            except OSError:
-                continue
-    return ImageFont.load_default()
-
-
 def make_gradient(size: int) -> Image.Image:
     base = Image.new("RGBA", (size, size))
     px = base.load()
-    c1 = (5, 35, 32)      # #052320 deep emerald obsidian
-    c2 = (13, 126, 118)   # #0D7E76 emerald aurora teal
+    c1 = (15, 23, 42)     # #0f172a
+    c2 = (37, 99, 235)    # #2563eb
     denom = max(1, (size - 1) * 2)
     for y in range(size):
         for x in range(size):
@@ -62,58 +44,70 @@ def make_gradient(size: int) -> Image.Image:
     return base
 
 
-def draw_gvn_mark(canvas: Image.Image, scale_box: tuple[float, float, float]) -> None:
-    bx, by, bs = scale_box
+def draw_calendar_mark(canvas: Image.Image, scale_box: tuple[float, float, float, float]) -> None:
+    """Draw the Smart Timetable calendar emblem inside scale_box (left, top, size, stroke_scale)."""
+    bx, by, bs, sw_mul = scale_box
     draw = ImageDraw.Draw(canvas, "RGBA")
 
-    # Inner rounded glass frame with champagne-gold outline
-    pad = bs * 0.12
+    def sx(v: float) -> float:
+        return bx + (v / 64.0) * bs
+
+    def sy(v: float) -> float:
+        return by + (v / 64.0) * bs
+
+    def sw(v: float) -> int:
+        return max(1, round((v / 64.0) * bs * sw_mul))
+
+    # Glass calendar body fill + crisp white border
     draw.rounded_rectangle(
-        [bx + pad, by + pad, bx + bs - pad, by + bs - pad],
-        radius=bs * 0.22,
-        fill=(255, 255, 255, 24),
-        outline=(245, 199, 107, 215),  # #F5C76B champagne gold
-        width=max(2, round(bs * 0.032)),
+        [sx(14), sy(16), sx(50), sy(50)],
+        radius=sx(7) - sx(0),
+        fill=(255, 255, 255, 42),
+        outline=(255, 255, 255, 240),
+        width=sw(2.8),
     )
+    # Header bar inside calendar
+    draw.line([sx(14), sy(27.5), sx(50), sy(27.5)], fill=(255, 255, 255, 235), width=sw(2.6))
 
-    # Bold centered "GVN" monogram
-    font_size = max(12, round(bs * 0.30))
-    font = load_bold_font(font_size)
-    text = "GVN"
-    bbox = draw.textbbox((0, 0), text, font=font)
-    tw = bbox[2] - bbox[0]
-    th = bbox[3] - bbox[1]
-    tx = bx + (bs - tw) / 2 - bbox[0]
-    ty = by + (bs - th) / 2 - bbox[1] - bs * 0.02
+    # Calendar rings (top tabs)
+    for rx in (23, 41):
+        draw.line([sx(rx), sy(11.5), sx(rx), sy(20.5)], fill=(255, 255, 255, 255), width=sw(3.2))
+        r_cap = sw(1.6)
+        draw.ellipse([sx(rx) - r_cap, sy(11.5) - r_cap, sx(rx) + r_cap, sy(11.5) + r_cap], fill=(255, 255, 255, 255))
+        draw.ellipse([sx(rx) - r_cap, sy(20.5) - r_cap, sx(rx) + r_cap, sy(20.5) + r_cap], fill=(255, 255, 255, 255))
 
-    # Soft shadow for crisp depth
-    off = max(1, round(bs * 0.014))
-    draw.text((tx, ty + off), text, font=font, fill=(2, 20, 18, 165))
-    draw.text((tx, ty), text, font=font, fill=(255, 255, 255, 255))
-
-    # Minimal gold underline accent pill beneath GVN
-    bar_w = bs * 0.34
-    bar_h = max(2, bs * 0.036)
-    bar_x = bx + (bs - bar_w) / 2
-    bar_y = by + bs * 0.72
-    draw.rounded_rectangle(
-        [bar_x, bar_y, bar_x + bar_w, bar_y + bar_h],
-        radius=bar_h / 2,
-        fill=(245, 199, 107, 235),
-    )
+    # Subtle timetable slots inside calendar
+    dot_r = (3.0 / 64.0) * bs
+    draw.ellipse([sx(24.5) - dot_r, sy(35.8) - dot_r, sx(24.5) + dot_r, sy(35.8) + dot_r], fill=(255, 255, 255, 255))
+    draw.rounded_rectangle([sx(30.5), sy(33.2), sx(43.5), sy(38.4)], radius=(2.6 / 64.0) * bs, fill=(255, 255, 255, 235))
+    draw.rounded_rectangle([sx(21.5), sy(41.8), sx(39.0), sy(45.8)], radius=(2.0 / 64.0) * bs, fill=(255, 255, 255, 175))
 
 
 def render_legacy_icon(target_size: int) -> Image.Image:
+    # Supersample 4x for razor-sharp anti-aliasing
     hi = target_size * 4
     grad = make_gradient(hi)
     mask = Image.new("L", (hi, hi), 0)
-    ImageDraw.Draw(mask).rounded_rectangle([0, 0, hi - 1, hi - 1], radius=int(hi * 0.22), fill=255)
+    mdraw = ImageDraw.Draw(mask)
+    mdraw.rounded_rectangle([0, 0, hi - 1, hi - 1], radius=int(hi * 0.22), fill=255)
 
     out = Image.new("RGBA", (hi, hi), (0, 0, 0, 0))
     out.paste(grad, (0, 0), mask)
 
+    # Slight soft inner highlight rim on its own transparent overlay
+    rim_layer = Image.new("RGBA", (hi, hi), (0, 0, 0, 0))
+    rim = ImageDraw.Draw(rim_layer, "RGBA")
+    rim.rounded_rectangle(
+        [hi * 0.015, hi * 0.015, hi * 0.985, hi * 0.985],
+        radius=int(hi * 0.21),
+        outline=(255, 255, 255, 75),
+        width=max(2, int(hi * 0.014)),
+    )
+    out = Image.alpha_composite(out, rim_layer)
+
+    # Draw calendar emblem on a transparent layer and alpha-composite for crisp translucency
     fg = Image.new("RGBA", (hi, hi), (0, 0, 0, 0))
-    draw_gvn_mark(fg, (0, 0, hi))
+    draw_calendar_mark(fg, (0, 0, hi, 1.0))
     out = Image.alpha_composite(out, fg)
     return out.resize((target_size, target_size), Image.Resampling.LANCZOS)
 
@@ -121,8 +115,9 @@ def render_legacy_icon(target_size: int) -> Image.Image:
 def render_adaptive_fg(target_size: int) -> Image.Image:
     hi = target_size * 2
     canvas = Image.new("RGBA", (hi, hi), (0, 0, 0, 0))
+    # Keep emblem comfortably inside Android's 66/108 adaptive safe zone
     pad = hi * 0.16
-    draw_gvn_mark(canvas, (pad, pad, hi - pad * 2))
+    draw_calendar_mark(canvas, (pad, pad, hi - pad * 2, 1.0))
     return canvas.resize((target_size, target_size), Image.Resampling.LANCZOS)
 
 
@@ -139,16 +134,9 @@ def main() -> None:
         render_adaptive_fg(sz).save(out_dir / "ic_launcher_foreground.png", "PNG")
         print(f"Wrote {folder}/ic_launcher_foreground.png ({sz}x{sz})")
 
+    # Adaptive background gradient drawable (API 26+)
     drawable_dir = RES_DIR / "drawable"
     drawable_dir.mkdir(parents=True, exist_ok=True)
-    # Export a real PNG for native launch_background.xml (<bitmap> cannot reference adaptive-icon XML!)
-    nodpi_dir = RES_DIR / "drawable-nodpi"
-    nodpi_dir.mkdir(parents=True, exist_ok=True)
-    launch_canvas = Image.new("RGBA", (320, 320), (0, 0, 0, 0))
-    draw_gvn_mark(launch_canvas, (16, 16, 288))
-    launch_canvas.save(nodpi_dir / "gvn_launch_logo.png", "PNG")
-    print("Wrote drawable-nodpi/gvn_launch_logo.png (320x320)")
-
     (drawable_dir / "ic_launcher_background.xml").write_text(
         """<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
@@ -165,8 +153,8 @@ def main() -> None:
                 android:startY="0"
                 android:endX="108"
                 android:endY="108">
-                <item android:offset="0" android:color="#FF052320" />
-                <item android:offset="1" android:color="#FF0D7E76" />
+                <item android:offset="0" android:color="#FF0F172A" />
+                <item android:offset="1" android:color="#FF2563EB" />
             </gradient>
         </aapt:attr>
     </path>
@@ -186,7 +174,7 @@ def main() -> None:
 """,
         encoding="utf-8",
     )
-    print("Wrote GVN Emerald Aurora adaptive icon XML")
+    print("Wrote adaptive icon XML (mipmap-anydpi-v26/ic_launcher.xml)")
 
 
 if __name__ == "__main__":
