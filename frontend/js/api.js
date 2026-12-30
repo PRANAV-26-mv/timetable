@@ -79,8 +79,17 @@ const API = (() => {
         (res.status === 502 || res.status === 503 || res.status === 504
           ? "Server is waking up or timed out. Please retry in a few seconds."
           : `Request failed (${res.status})`);
-      const err = new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
+      const msgStr = typeof msg === "string" ? msg : JSON.stringify(msg);
+      const isPaused =
+        res.status === 403 &&
+        (res.headers.get("X-Service-Paused") === "true" || /stopped by the super admin/i.test(msgStr));
+      const err = new Error(msgStr);
       err.status = res.status;
+      err.servicePaused = isPaused;
+      if (isPaused && path !== "/api/auth/login" && typeof window.onServicePausedLogout === "function") {
+        setToken("");
+        window.onServicePausedLogout(msgStr);
+      }
       throw err;
     }
     return data;

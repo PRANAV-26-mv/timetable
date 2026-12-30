@@ -47,6 +47,7 @@ class SmartTimetableApp extends StatefulWidget {
 class _SmartTimetableAppState extends State<SmartTimetableApp> {
   bool _checking = true;
   UserProfile? _user;
+  String? _logoutNotice;
 
   @override
   void initState() {
@@ -66,6 +67,14 @@ class _SmartTimetableAppState extends State<SmartTimetableApp> {
           _user = await widget.api.fetchMe().timeout(const Duration(seconds: 3));
           await widget.cache.saveUser(_user!);
         }
+      }
+    } on ApiException catch (e) {
+      if (e.isServicePaused) {
+        await widget.api.setToken(null);
+        await widget.cache.clearAll();
+        await NotificationService.instance.cancelAllScheduled();
+        _user = null;
+        _logoutNotice = e.message;
       }
     } catch (_) {
       // Offline / slow server -> proceed cleanly to AuthScreen without hanging
@@ -93,9 +102,15 @@ class _SmartTimetableAppState extends State<SmartTimetableApp> {
                 ? AuthScreen(
                     key: const ValueKey('auth'),
                     api: widget.api,
+                    initialNotice: _logoutNotice,
                     onAuthenticated: (u) async {
                       await widget.cache.saveUser(u);
-                      if (mounted) setState(() => _user = u);
+                      if (mounted) {
+                        setState(() {
+                          _user = u;
+                          _logoutNotice = null;
+                        });
+                      }
                     },
                   )
                 : HomeShell(
@@ -103,7 +118,10 @@ class _SmartTimetableAppState extends State<SmartTimetableApp> {
                     api: widget.api,
                     cache: widget.cache,
                     initialUser: _user!,
-                    onLoggedOut: () => setState(() => _user = null),
+                    onLoggedOut: ({String? notice}) => setState(() {
+                      _user = null;
+                      _logoutNotice = notice;
+                    }),
                   ),
       ),
     );

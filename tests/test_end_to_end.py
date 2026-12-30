@@ -571,9 +571,29 @@ def test_complete_end_to_end_workflow(client_and_db):
     )
     assert e_stop.status_code == 200
     assert e_stop.json()["service_paused"] is True
-    assert client.get("/api/auth/me", headers=headers).json()["service_paused"] is True
-    assert client.post("/api/notifications/test", headers=headers, json={"channel": "whatsapp"}).json()["status"] == "skipped"
-    assert client.post("/api/notifications/send-daily-now", headers=headers).json()["status"] == "skipped"
+    # Existing session is immediately forced out with 403 + X-Service-Paused header
+    me_paused = client.get("/api/auth/me", headers=headers)
+    assert me_paused.status_code == 403
+    assert me_paused.headers.get("x-service-paused") == "true"
+    assert "stopped by the Super Admin" in me_paused.json()["detail"]
+    # Login attempt while stopped is blocked with clear 403 indication
+    login_paused = client.post("/api/auth/login", json={"email": "ananya@college.edu", "password": "AdminResetPass1"})
+    assert login_paused.status_code == 403
+    assert login_paused.headers.get("x-service-paused") == "true"
+    # Super Admin cannot accidentally lock out their own account
+    assert client.post(
+        "/api/admin/users/service-by-email",
+        headers=admin_headers,
+        json={"email": "pranavmvelu9659@gmail.com", "paused": True},
+    ).status_code == 400
+    # Scheduler/send blocked while stopped (verified directly via dispatch)
+    with TestSession() as db:
+        from backend.models import NotificationSettings as NSModel2, User as UserModel2
+        from backend.services.delivery_service import dispatch_schedule_notification as disp_fn
+        u2 = db.query(UserModel2).filter_by(email="ananya@college.edu").one()
+        cfg2 = db.query(NSModel2).filter_by(user_id=u2.id).one()
+        blocked = disp_fn(db, u2, cfg2, whatsapp_message="x", sms_message="y", bypass_enabled_check=True)
+        assert blocked.whatsapp_status == "skipped"
 
     e_resume = client.patch(
         f"/api/admin/users/{student_id}/service",
@@ -582,6 +602,8 @@ def test_complete_end_to_end_workflow(client_and_db):
     )
     assert e_resume.status_code == 200
     assert e_resume.json()["service_paused"] is False
+    # After resume, login and /me succeed normally again!
+    assert client.get("/api/auth/me", headers=headers).status_code == 200
 
     # ── Stage 14: Super Admin applies same timetable to specific email ──
     assert client.post(

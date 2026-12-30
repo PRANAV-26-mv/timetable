@@ -8,9 +8,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/timetable_models.dart';
 
 class ApiException implements Exception {
-  ApiException(this.message, {this.statusCode});
+  ApiException(this.message, {this.statusCode, this.isServicePaused = false});
   final String message;
   final int? statusCode;
+  final bool isServicePaused;
 
   @override
   String toString() => message;
@@ -74,9 +75,13 @@ class ApiService {
       return body;
     }
     final detail = body is Map<String, dynamic> ? (body['detail'] ?? body['message']) : body;
+    final msg = detail?.toString() ?? 'Server error (${resp.statusCode})';
+    final pausedHeader = resp.headers['x-service-paused']?.toLowerCase() == 'true';
+    final isPaused = resp.statusCode == 403 && (pausedHeader || msg.toLowerCase().contains('stopped by the super admin'));
     throw ApiException(
-      detail?.toString() ?? 'Server error (${resp.statusCode})',
+      msg,
       statusCode: resp.statusCode,
+      isServicePaused: isPaused,
     );
   }
 

@@ -287,12 +287,14 @@ def admin_set_global_service(
 def admin_set_user_service(
     user_id: int,
     payload: ServiceControlRequest,
-    _admin: User = Depends(require_super_admin),
+    admin: User = Depends(require_super_admin),
     db: Session = Depends(get_db),
 ) -> dict:
     target = db.get(User, user_id)
     if not target:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+    if target.id == admin.id and payload.paused:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="You cannot stop your own active Super Admin account.")
     target.service_paused = payload.paused
     db.commit()
     db.refresh(target)
@@ -306,7 +308,7 @@ def admin_set_user_service(
 @router.post("/users/service-by-email")
 def admin_set_user_service_by_email(
     payload: ServiceByEmailRequest,
-    _admin: User = Depends(require_super_admin),
+    admin: User = Depends(require_super_admin),
     db: Session = Depends(get_db),
 ) -> dict:
     email_norm = payload.email.strip().lower()
@@ -316,6 +318,8 @@ def admin_set_user_service_by_email(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"No user found with email '{email_norm}'.",
         )
+    if target.id == admin.id and payload.paused:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="You cannot stop your own active Super Admin account.")
     target.service_paused = payload.paused
     db.commit()
     db.refresh(target)

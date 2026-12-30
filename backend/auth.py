@@ -67,6 +67,12 @@ def get_current_user(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User account not found.",
         )
+    if getattr(user, "service_paused", False) and not user.is_super_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Your service has been stopped by the Super Admin. Please contact your administrator to resume access.",
+            headers={"X-Service-Paused": "true"},
+        )
     return user
 
 

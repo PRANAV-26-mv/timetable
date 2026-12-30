@@ -10,10 +10,12 @@ class AuthScreen extends StatefulWidget {
     super.key,
     required this.api,
     required this.onAuthenticated,
+    this.initialNotice,
   });
 
   final ApiService api;
   final Future<void> Function(UserProfile user) onAuthenticated;
+  final String? initialNotice;
 
   @override
   State<AuthScreen> createState() => _AuthScreenState();
@@ -23,6 +25,21 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _isRegister = false;
   bool _loading = false;
   String? _error;
+  String? _pausedNotice;
+
+  @override
+  void initState() {
+    super.initState();
+    _pausedNotice = widget.initialNotice;
+  }
+
+  @override
+  void didUpdateWidget(covariant AuthScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialNotice != oldWidget.initialNotice && widget.initialNotice != null) {
+      _pausedNotice = widget.initialNotice;
+    }
+  }
 
   final _nameCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
@@ -56,6 +73,15 @@ class _AuthScreenState extends State<AuthScreen> {
               password: _passCtrl.text,
             );
       await widget.onAuthenticated(user);
+    } on ApiException catch (e) {
+      setState(() {
+        if (e.isServicePaused) {
+          _pausedNotice = e.message;
+          _error = null;
+        } else {
+          _error = e.message;
+        }
+      });
     } catch (e) {
       setState(() => _error = e.toString());
     } finally {
@@ -261,6 +287,40 @@ class _AuthScreenState extends State<AuthScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          if (_pausedNotice != null && _pausedNotice!.isNotEmpty) ...[
+                            Container(
+                              padding: const EdgeInsets.all(13),
+                              margin: const EdgeInsets.only(bottom: 14),
+                              decoration: BoxDecoration(
+                                color: AppTheme.redSoft,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: const Color(0x55DC2626), width: 1.2),
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Icon(Icons.block_rounded, color: AppTheme.red, size: 20),
+                                  const SizedBox(width: 9),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        const Text(
+                                          'Service Stopped by Admin',
+                                          style: TextStyle(color: AppTheme.red, fontWeight: FontWeight.w800, fontSize: 13),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          _pausedNotice!,
+                                          style: const TextStyle(color: AppTheme.red, fontSize: 12.2, height: 1.35),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                           SegmentedButton<bool>(
                             segments: const [
                               ButtonSegment(value: false, label: Text('Sign In')),

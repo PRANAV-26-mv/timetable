@@ -84,6 +84,12 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> AuthResponse:
         user.is_super_admin = True
         db.commit()
         db.refresh(user)
+    if getattr(user, "service_paused", False) and not user.is_super_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Your service has been stopped by the Super Admin. Please contact your administrator to resume access.",
+            headers={"X-Service-Paused": "true"},
+        )
     token = create_access_token(user.id)
     return AuthResponse(access_token=token, user=_user_response(db, user))
 

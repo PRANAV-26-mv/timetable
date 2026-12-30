@@ -20,10 +20,33 @@ const App = (() => {
     }
   }
 
-  function showAuthScreen(show) {
+  function showAuthPausedBanner(message) {
+    const el = document.getElementById("auth-paused-banner");
+    if (!el) return;
+    if (message) {
+      el.textContent = `⛔ ${message}`;
+      el.classList.remove("hidden");
+    } else {
+      el.textContent = "";
+      el.classList.add("hidden");
+    }
+  }
+
+  function showAuthScreen(show, pausedMessage = null) {
     document.getElementById("auth-screen").classList.toggle("hidden", !show);
     document.getElementById("app-shell").classList.toggle("hidden", show);
+    if (show) {
+      if (pausedMessage) showAuthPausedBanner(pausedMessage);
+    } else {
+      showAuthPausedBanner("");
+    }
   }
+
+  window.onServicePausedLogout = (msg) => {
+    currentUser = null;
+    showAuthScreen(true, msg || "Your service has been stopped by the Super Admin. Please contact your administrator.");
+    document.getElementById("tab-login")?.click();
+  };
 
   function toggleMobileSidebar(open) {
     const sb = document.getElementById("sidebar");
@@ -154,6 +177,9 @@ const App = (() => {
         loadHealth();
         showToast("Welcome back!", "success");
       } catch (err) {
+        if (err.servicePaused) {
+          showAuthPausedBanner(err.message);
+        }
         showToast(err.message || "Sign in failed.", "error");
       } finally {
         btn.disabled = false;

@@ -27,7 +27,7 @@ class HomeShell extends StatefulWidget {
   final ApiService api;
   final LocalCacheService cache;
   final UserProfile initialUser;
-  final VoidCallback onLoggedOut;
+  final void Function({String? notice}) onLoggedOut;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -165,7 +165,16 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       final oldHash = await widget.cache.getLastScheduleHash();
       final flagged = await widget.cache.consumeNeedsReschedule();
 
-      // If global service OR this user's account is stopped by Admin, cancel all local alarms immediately
+      // If this user's service was stopped by Super Admin (and they aren't a super admin),
+      // immediately cancel alarms and force logout with a login-page indication!
+      if (freshUser.servicePaused && !freshUser.isSuperAdmin) {
+        await _logout(
+          notice: 'Your service has been stopped by the Super Admin. Please contact your administrator to resume access.',
+        );
+        return;
+      }
+
+      // If global service is stopped, cancel all local alarms immediately
       int count;
       if (freshUser.globalServicePaused || freshUser.servicePaused) {
         await NotificationService.instance.cancelAllScheduled();
@@ -187,6 +196,18 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           _dashboard = freshDash;
           _settings = freshSettings;
           _isOffline = false;
+          _scheduledAlarmCount = count;
+        });
+      }
+    } on ApiException catch (e) {
+      if (e.isServicePaused) {
+        await _logout(notice: e.message);
+        return;
+      }
+      final count = await NotificationService.instance.pendingCount();
+      if (mounted) {
+        setState(() {
+          _isOffline = true;
           _scheduledAlarmCount = count;
         });
       }
@@ -222,11 +243,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _logout() async {
+  Future<void> _logout({String? notice}) async {
     await NotificationService.instance.cancelAllScheduled();
     await widget.api.setToken(null);
     await widget.cache.clearAll();
-    widget.onLoggedOut();
+    widget.onLoggedOut(notice: notice);
   }
 
   @override

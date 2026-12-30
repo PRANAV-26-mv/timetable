@@ -28,6 +28,12 @@ void callbackDispatcher() {
       try {
         final me = await api.fetchMe();
         await cache.saveUser(me);
+        if (me.servicePaused && !me.isSuperAdmin) {
+          await NotificationService.instance.cancelAllScheduled();
+          await api.setToken(null);
+          await cache.clearAll();
+          return true;
+        }
         if (me.globalServicePaused || me.servicePaused) {
           await NotificationService.instance.cancelAllScheduled();
           await cache.setLastScheduleHash('PAUSED');
@@ -48,6 +54,12 @@ void callbackDispatcher() {
             settings: settings,
             cache: cache,
           );
+        }
+      } on ApiException catch (e) {
+        if (e.isServicePaused) {
+          await NotificationService.instance.cancelAllScheduled();
+          await api.setToken(null);
+          await cache.clearAll();
         }
       } catch (_) {
         if (needsReschedule) {
