@@ -310,7 +310,7 @@ def admin_set_user_service_by_email(
     db: Session = Depends(get_db),
 ) -> dict:
     email_norm = payload.email.strip().lower()
-    target = db.execute(select(User).where(User.email == email_norm)).scalar_one_or_none()
+    target = db.execute(select(User).where(func.lower(func.trim(User.email)) == email_norm)).scalar_one_or_none()
     if not target:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -348,7 +348,7 @@ def admin_apply_timetable_by_email(
     db: Session = Depends(get_db),
 ) -> dict:
     email_norm = payload.email.strip().lower()
-    target = db.execute(select(User).where(User.email == email_norm)).scalar_one_or_none()
+    target = db.execute(select(User).where(func.lower(func.trim(User.email)) == email_norm)).scalar_one_or_none()
     if not target:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

@@ -165,10 +165,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       final oldHash = await widget.cache.getLastScheduleHash();
       final flagged = await widget.cache.consumeNeedsReschedule();
 
-      // If admin paused this user's service, cancel local alarms cleanly
+      // If global service OR this user's account is stopped by Admin, cancel all local alarms immediately
       int count;
-      if (freshUser.servicePaused) {
+      if (freshUser.globalServicePaused || freshUser.servicePaused) {
         await NotificationService.instance.cancelAllScheduled();
+        await widget.cache.setLastScheduleHash('PAUSED');
         count = 0;
       } else if (flagged || newHash != oldHash) {
         count = await NotificationService.instance.rescheduleFromDashboard(
@@ -263,7 +264,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         onLogout: _logout,
       ),
       HistoryScreen(api: widget.api),
-      if (_user.isSuperAdmin) AdminScreen(api: widget.api, currentUser: _user),
+      if (_user.isSuperAdmin)
+        AdminScreen(
+          api: widget.api,
+          currentUser: _user,
+          onServiceStateChanged: _syncFromBackend,
+        ),
     ];
 
     final destinations = <NavigationDestination>[

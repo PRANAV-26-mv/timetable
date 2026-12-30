@@ -20,10 +20,17 @@ from backend.schemas import (
     UserProfileUpdate,
     UserResponse,
 )
+from backend.services.control_service import is_global_service_paused
 from backend.services.sms_service import send_and_record_sms
 from backend.utils.validators import is_valid_e164, normalize_phone_number
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
+
+
+def _user_response(db: Session, user: User) -> UserResponse:
+    resp = UserResponse.model_validate(user)
+    resp.global_service_paused = is_global_service_paused(db)
+    return resp
 
 
 @router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
@@ -61,7 +68,7 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> AuthRes
     db.refresh(user)
 
     token = create_access_token(user.id)
-    return AuthResponse(access_token=token, user=UserResponse.model_validate(user))
+    return AuthResponse(access_token=token, user=_user_response(db, user))
 
 
 @router.post("/login", response_model=AuthResponse)
@@ -78,12 +85,15 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> AuthResponse:
         db.commit()
         db.refresh(user)
     token = create_access_token(user.id)
-    return AuthResponse(access_token=token, user=UserResponse.model_validate(user))
+    return AuthResponse(access_token=token, user=_user_response(db, user))
 
 
 @router.get("/me", response_model=UserResponse)
-def get_me(current_user: User = Depends(get_current_user)) -> UserResponse:
-    return UserResponse.model_validate(current_user)
+def get_me(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> UserResponse:
+    return _user_response(db, current_user)
 
 
 @router.patch("/me", response_model=UserResponse)
@@ -113,7 +123,7 @@ def update_me(
 
     db.commit()
     db.refresh(current_user)
-    return UserResponse.model_validate(current_user)
+    return _user_response(db, current_user)
 
 
 @router.post("/forgot-password/request")

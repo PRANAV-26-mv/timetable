@@ -548,26 +548,32 @@ def test_complete_end_to_end_workflow(client_and_db):
     assert g_stop.status_code == 200
     assert g_stop.json()["global_service_paused"] is True
     assert client.get("/api/health").json()["global_service_paused"] is True
+    assert client.get("/api/auth/me", headers=headers).json()["global_service_paused"] is True
 
-    # Scheduler tick respects global pause
+    # Global pause blocks scheduler tick AND manual test / send-daily-now
     with TestSession() as db:
         paused_tick = run_scheduler_tick(db)
         assert paused_tick.get("global_service_paused") is True
+    assert client.post("/api/notifications/test", headers=headers, json={"channel": "whatsapp"}).json()["status"] == "skipped"
+    assert client.post("/api/notifications/send-daily-now", headers=headers).json()["status"] == "skipped"
 
     # Resume global service
     g_resume = client.post("/api/admin/service-control", headers=admin_headers, json={"paused": False})
     assert g_resume.status_code == 200
     assert g_resume.json()["global_service_paused"] is False
+    assert client.get("/api/auth/me", headers=headers).json()["global_service_paused"] is False
 
-    # Stop and resume service for a particular email
+    # Stop and resume service for a particular email (case-insensitive + trimmed!)
     e_stop = client.post(
         "/api/admin/users/service-by-email",
         headers=admin_headers,
-        json={"email": "ananya@college.edu", "paused": True},
+        json={"email": "  ANANYA@COLLEGE.EDU  ", "paused": True},
     )
     assert e_stop.status_code == 200
     assert e_stop.json()["service_paused"] is True
     assert client.get("/api/auth/me", headers=headers).json()["service_paused"] is True
+    assert client.post("/api/notifications/test", headers=headers, json={"channel": "whatsapp"}).json()["status"] == "skipped"
+    assert client.post("/api/notifications/send-daily-now", headers=headers).json()["status"] == "skipped"
 
     e_resume = client.patch(
         f"/api/admin/users/{student_id}/service",

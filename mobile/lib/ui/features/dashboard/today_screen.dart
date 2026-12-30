@@ -29,7 +29,9 @@ class TodayScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final firstName = (user?.name ?? 'Student').split(' ').first;
     final hasTimetable = dashboard != null && dashboard!.timetableVersion > 0;
-    final isPaused = user?.servicePaused == true;
+    final isGlobalPaused = user?.globalServicePaused == true;
+    final isUserPaused = user?.servicePaused == true;
+    final isPaused = isGlobalPaused || isUserPaused;
 
     return RefreshIndicator(
       onRefresh: onRefresh,
@@ -111,14 +113,16 @@ class TodayScreen extends StatelessWidget {
                 tintColor: AppTheme.redSoft,
                 borderColor: const Color(0x33DC2626),
                 borderRadius: 14,
-                child: const Row(
+                child: Row(
                   children: [
-                    Icon(Icons.pause_circle_rounded, size: 19, color: AppTheme.red),
-                    SizedBox(width: 8),
+                    const Icon(Icons.pause_circle_rounded, size: 19, color: AppTheme.red),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Notification service is paused for your account by Admin.',
-                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppTheme.red),
+                        isGlobalPaused
+                            ? 'Global service is STOPPED by Super Admin — all notifications & alarms paused.'
+                            : 'Notification service is STOPPED for your account by Super Admin.',
+                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppTheme.red),
                       ),
                     ),
                   ],

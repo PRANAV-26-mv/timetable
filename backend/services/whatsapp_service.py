@@ -247,6 +247,14 @@ def send_and_record_notification(
     (or record as 'simulated' when WHATSAPP_TEST_MODE=true).
     """
     settings = get_settings()
+
+    # Always enforce Super Admin global & per-email service pause
+    from backend.services.control_service import is_global_service_paused
+    if is_global_service_paused(db):
+        return SendResult(status="skipped", error="Global service is stopped by Super Admin.", message=message)
+    if getattr(user, "service_paused", False):
+        return SendResult(status="skipped", error="Notification service is stopped for this email by Super Admin.", message=message)
+
     notif_settings = db.execute(
         select(NotificationSettings).where(NotificationSettings.user_id == user.id)
     ).scalar_one_or_none()

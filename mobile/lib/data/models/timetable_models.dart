@@ -9,6 +9,7 @@ class UserProfile {
     required this.whatsappConsent,
     this.isSuperAdmin = false,
     this.servicePaused = false,
+    this.globalServicePaused = false,
   });
 
   final int id;
@@ -20,6 +21,9 @@ class UserProfile {
   final bool whatsappConsent;
   final bool isSuperAdmin;
   final bool servicePaused;
+  final bool globalServicePaused;
+
+  bool get isServiceStopped => servicePaused || globalServicePaused;
 
   factory UserProfile.fromJson(Map<String, dynamic> json) => UserProfile(
         id: (json['id'] as num?)?.toInt() ?? 0,
@@ -31,6 +35,7 @@ class UserProfile {
         whatsappConsent: json['whatsapp_consent'] as bool? ?? false,
         isSuperAdmin: json['is_super_admin'] as bool? ?? false,
         servicePaused: json['service_paused'] as bool? ?? false,
+        globalServicePaused: json['global_service_paused'] as bool? ?? false,
       );
 
   Map<String, dynamic> toJson() => {
@@ -43,6 +48,7 @@ class UserProfile {
         'whatsapp_consent': whatsappConsent,
         'is_super_admin': isSuperAdmin,
         'service_paused': servicePaused,
+        'global_service_paused': globalServicePaused,
       };
 }
 

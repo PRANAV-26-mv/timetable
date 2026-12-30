@@ -54,17 +54,17 @@ def dispatch_schedule_notification(
     """
     result = DispatchResult()
 
-    if not bypass_enabled_check:
-        if is_global_service_paused(db):
-            result.whatsapp_status = "skipped"
-            result.sms_status = "skipped"
-            result.errors.append("Global service is paused by Super Admin.")
-            return result
-        if getattr(user, "service_paused", False):
-            result.whatsapp_status = "skipped"
-            result.sms_status = "skipped"
-            result.errors.append("Notification service is paused for this account by Super Admin.")
-            return result
+    # Always enforce global & per-user Super Admin service pauses (even on manual Send/Test!)
+    if is_global_service_paused(db):
+        result.whatsapp_status = "skipped"
+        result.sms_status = "skipped"
+        result.errors.append("Global service is stopped by Super Admin.")
+        return result
+    if getattr(user, "service_paused", False):
+        result.whatsapp_status = "skipped"
+        result.sms_status = "skipped"
+        result.errors.append("Notification service is stopped for this email by Super Admin.")
+        return result
 
     if bypass_enabled_check:
         send_wa = (cfg.delivery_mode in {"whatsapp_only", "both"}) or (not cfg.sms_enabled and cfg.whatsapp_enabled)

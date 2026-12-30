@@ -11,10 +11,12 @@ class AdminScreen extends StatefulWidget {
     super.key,
     required this.api,
     required this.currentUser,
+    this.onServiceStateChanged,
   });
 
   final ApiService api;
   final UserProfile currentUser;
+  final Future<void> Function()? onServiceStateChanged;
 
   @override
   State<AdminScreen> createState() => _AdminScreenState();
@@ -89,9 +91,10 @@ class _AdminScreenState extends State<AdminScreen> {
     try {
       final res = await widget.api.setGlobalServicePaused(!_globalPaused);
       _snack(res['global_service_paused'] == true
-          ? 'Global service STOPPED.'
+          ? 'Global service STOPPED — cloud sends & APK alarms paused.'
           : 'Global service RESUMED.');
       await _loadAll();
+      await widget.onServiceStateChanged?.call();
     } catch (e) {
       _snack(e.toString());
     }
@@ -108,6 +111,7 @@ class _AdminScreenState extends State<AdminScreen> {
       _emailCtrl.clear();
       _snack(paused ? 'Service STOPPED for $email' : 'Service RESUMED for $email');
       await _loadAll();
+      await widget.onServiceStateChanged?.call();
     } catch (e) {
       _snack(e.toString());
     }
@@ -525,6 +529,7 @@ class _AdminScreenState extends State<AdminScreen> {
                         await widget.api.setUserServicePaused(id, !isPaused);
                         _snack(isPaused ? 'Resumed $email' : 'Stopped $email');
                         await _loadAll();
+                        await widget.onServiceStateChanged?.call();
                       } catch (e) {
                         _snack(e.toString());
                       }

@@ -26,6 +26,14 @@ void callbackDispatcher() {
       final oldHash = await cache.getLastScheduleHash();
 
       try {
+        final me = await api.fetchMe();
+        await cache.saveUser(me);
+        if (me.globalServicePaused || me.servicePaused) {
+          await NotificationService.instance.cancelAllScheduled();
+          await cache.setLastScheduleHash('PAUSED');
+          return true;
+        }
+
         final dashboard = await api.fetchDashboard();
         final settings = await api.fetchSettings();
         await cache.saveDashboard(dashboard.rawJson);

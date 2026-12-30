@@ -133,6 +133,14 @@ def send_and_record_sms(
     """Send SMS via configured cloud provider (or simulate safely when SMS_TEST_MODE=true)."""
     env = get_settings()
 
+    # Enforce Super Admin pause for schedule/notification SMS (allow security OTP / password reset)
+    if notification_type not in {"password_reset", "phone_otp"}:
+        from backend.services.control_service import is_global_service_paused
+        if is_global_service_paused(db):
+            return SMSSendResult(status="skipped", error="Global service is stopped by Super Admin.", message=message)
+        if getattr(user, "service_paused", False):
+            return SMSSendResult(status="skipped", error="Notification service is stopped for this email by Super Admin.", message=message)
+
     if dedupe_key:
         existing = db.execute(
             select(NotificationHistory).where(
