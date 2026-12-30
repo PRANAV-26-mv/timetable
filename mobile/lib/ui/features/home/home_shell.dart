@@ -285,7 +285,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         onLogout: _logout,
       ),
       HistoryScreen(api: widget.api),
-      if (_user.isSuperAdmin)
+      if (_user.canShareTimetable)
         AdminScreen(
           api: widget.api,
           currentUser: _user,
@@ -299,8 +299,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       const NavigationDestination(icon: Icon(Icons.upload_file_outlined), selectedIcon: Icon(Icons.upload_file_rounded), label: 'Upload'),
       const NavigationDestination(icon: Icon(Icons.tune_outlined), selectedIcon: Icon(Icons.tune_rounded), label: 'Settings'),
       const NavigationDestination(icon: Icon(Icons.history_outlined), selectedIcon: Icon(Icons.history_rounded), label: 'History'),
-      if (_user.isSuperAdmin)
-        const NavigationDestination(icon: Icon(Icons.admin_panel_settings_outlined), selectedIcon: Icon(Icons.admin_panel_settings_rounded), label: 'Admin'),
+      if (_user.canShareTimetable)
+        NavigationDestination(
+          icon: Icon(_user.isSuperAdmin ? Icons.admin_panel_settings_outlined : Icons.share_outlined),
+          selectedIcon: Icon(_user.isSuperAdmin ? Icons.admin_panel_settings_rounded : Icons.share_rounded),
+          label: _user.isSuperAdmin ? 'Admin' : 'Share',
+        ),
     ];
 
     final safeIndex = _tabIndex.clamp(0, pages.length - 1);

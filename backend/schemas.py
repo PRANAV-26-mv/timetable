@@ -52,6 +52,7 @@ class UserResponse(BaseModel):
     whatsapp_consent: bool
     whatsapp_consent_at: datetime | None = None
     is_super_admin: bool = False
+    is_admin: bool = False
     service_paused: bool = False
     global_service_paused: bool = False
     created_at: datetime

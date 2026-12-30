@@ -673,3 +673,56 @@ def test_complete_end_to_end_workflow(client_and_db):
     date_res = client.get("/api/timetable/date?date=2026-12-07", headers=headers)
     assert date_res.status_code == 200
     assert any(c["subject"] == "AI Fundamentals" for c in date_res.json()["classes"])
+
+    # ── Stage 16: Strict 3-tier RBAC — Admin = Share Timetable ONLY; Super Admin = ALL access ──
+    # Create a third student to receive Admin's shared timetable
+    s2_reg = client.post(
+        "/api/auth/register",
+        json={"name": "Kiran S", "email": "kiran@college.edu", "password": "Password123", "phone_number": "+919876543299"},
+    )
+    assert s2_reg.status_code == 201
+    s2_id = s2_reg.json()["user"]["id"]
+
+    # Super Admin promotes Ananya to Admin (share-only, NEVER super_admin!)
+    promote = client.patch(
+        f"/api/admin/users/{student_id}/role",
+        headers=admin_headers,
+        json={"is_admin": True},
+    )
+    assert promote.status_code == 200
+    assert promote.json()["is_admin"] is True
+    assert promote.json()["is_super_admin"] is False
+
+    # Admin CAN access share-users & share their own timetable to Kiran
+    share_list = client.get("/api/admin/share-users", headers=headers)
+    assert share_list.status_code == 200
+    assert any(u["email"] == "kiran@college.edu" for u in share_list.json())
+    assert all(u["email"] != "pranavmvelu9659@gmail.com" for u in share_list.json())
+
+    share_ok = client.post(
+        f"/api/admin/users/{s2_id}/apply-timetable",
+        headers=headers,
+        json={},
+    )
+    assert share_ok.status_code == 200
+    assert share_ok.json()["status"] == "applied"
+
+    # Admin CANNOT overwrite Super Admin's timetable
+    assert client.post(
+        "/api/admin/users/apply-timetable-by-email",
+        headers=headers,
+        json={"email": "pranavmvelu9659@gmail.com"},
+    ).status_code == 403
+
+    # Admin CANNOT access ANY Super Admin endpoint (all 403!)
+    assert client.get("/api/admin/overview", headers=headers).status_code == 403
+    assert client.get("/api/admin/users", headers=headers).status_code == 403
+    assert client.post("/api/admin/service-control", headers=headers, json={"paused": True}).status_code == 403
+    assert client.patch(f"/api/admin/users/{s2_id}/service", headers=headers, json={"paused": True}).status_code == 403
+    assert client.post("/api/admin/users/service-by-email", headers=headers, json={"email": "kiran@college.edu", "paused": True}).status_code == 403
+    assert client.patch(f"/api/admin/users/{s2_id}/reset-password", headers=headers, json={"new_password": "HackPass1"}).status_code == 403
+    assert client.patch(f"/api/admin/users/{s2_id}/role", headers=headers, json={"is_admin": True}).status_code == 403
+    assert client.delete(f"/api/admin/users/{s2_id}", headers=headers).status_code == 403
+    assert client.get("/api/admin/timetables", headers=headers).status_code == 403
+    assert client.get("/api/admin/notifications", headers=headers).status_code == 403
+    assert client.post("/api/admin/run-scheduler-now", headers=headers).status_code == 403

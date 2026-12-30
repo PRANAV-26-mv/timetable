@@ -85,6 +85,15 @@ def require_super_admin(current_user: User = Depends(get_current_user)) -> User:
     return current_user
 
 
+def require_admin_or_super(current_user: User = Depends(get_current_user)) -> User:
+    if not (current_user.is_super_admin or current_user.is_admin):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin or Super Admin access required.",
+        )
+    return current_user
+
+
 # --- Credential encryption helpers (for user-supplied Meta access tokens) ---
 def _derive_fernet_key() -> bytes:
     settings = get_settings()

@@ -418,12 +418,21 @@ class ApiService {
     _handleResponse(resp);
   }
 
+  Future<List<Map<String, dynamic>>> fetchShareUsers({String search = ''}) async {
+    final q = Uri.encodeQueryComponent(search.trim());
+    final resp = await http
+        .get(Uri.parse('$_baseUrl/api/admin/share-users?search=$q'), headers: _headers())
+        .timeout(const Duration(seconds: 15));
+    final list = _handleResponse(resp) as List<dynamic>;
+    return list.cast<Map<String, dynamic>>();
+  }
+
   Future<void> adminUpdateUserRole(int userId, bool makeAdmin) async {
     final resp = await http
         .patch(
           Uri.parse('$_baseUrl/api/admin/users/$userId/role'),
           headers: _headers(),
-          body: jsonEncode({'is_super_admin': makeAdmin}),
+          body: jsonEncode({'is_admin': makeAdmin}),
         )
         .timeout(const Duration(seconds: 15));
     _handleResponse(resp);

@@ -57,12 +57,24 @@ class _AdminScreenState extends State<AdminScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
+  bool get _isSuper => widget.currentUser.isSuperAdmin;
+
   Future<void> _loadAll() async {
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
+      if (!_isSuper) {
+        // Regular Admins can ONLY view share directory and share their own timetable
+        final shareList = await widget.api.fetchShareUsers(search: _searchCtrl.text);
+        if (mounted) {
+          setState(() {
+            _users = shareList;
+          });
+        }
+        return;
+      }
       final results = await Future.wait([
         widget.api.fetchAdminOverview(),
         widget.api.fetchAdminUsers(search: _searchCtrl.text),
@@ -196,6 +208,9 @@ class _AdminScreenState extends State<AdminScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!_isSuper) {
+      return _buildShareOnlyView();
+    }
     return RefreshIndicator(
       onRefresh: _loadAll,
       child: ListView(
@@ -417,6 +432,132 @@ class _AdminScreenState extends State<AdminScreen> {
     );
   }
 
+  Widget _buildShareOnlyView() {
+    return RefreshIndicator(
+      onRefresh: _loadAll,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 118),
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'ADMIN · SHARE ONLY',
+                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: AppTheme.textMuted),
+                  ),
+                  Text('Share Timetable', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w800, letterSpacing: -0.6)),
+                ],
+              ),
+              IconButton.filledTonal(onPressed: _loadAll, icon: const Icon(Icons.refresh_rounded)),
+            ],
+          ),
+          const SizedBox(height: 14),
+          GlassCard(
+            gradient: AppTheme.heroGradient,
+            padding: const EdgeInsets.all(18),
+            borderRadius: 22,
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Share Your Active Timetable',
+                  style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800),
+                ),
+                SizedBox(height: 5),
+                Text(
+                  'As an Admin, you can share your timetable with students. Service stop, password reset, roles, and logs are reserved for the Super Admin.',
+                  style: TextStyle(color: Color(0xCCFFFFFF), fontSize: 12.4, height: 1.38),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          GlassCard(
+            padding: const EdgeInsets.all(14),
+            borderRadius: 18,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text('Share by Email', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _emailCtrl,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: const InputDecoration(
+                    hintText: 'student@college.edu',
+                    prefixIcon: Icon(Icons.email_outlined, size: 19),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                FilledButton.icon(
+                  onPressed: () => _applyTimetableToEmail(_emailCtrl.text),
+                  style: FilledButton.styleFrom(backgroundColor: AppTheme.accent, padding: const EdgeInsets.symmetric(vertical: 11)),
+                  icon: const Icon(Icons.share_rounded, size: 18),
+                  label: const Text('Share My Timetable'),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            controller: _searchCtrl,
+            onSubmitted: (_) => _loadAll(),
+            decoration: InputDecoration(
+              hintText: 'Search student by name or email…',
+              prefixIcon: const Icon(Icons.search_rounded),
+              suffixIcon: IconButton(icon: const Icon(Icons.arrow_forward_rounded), onPressed: _loadAll),
+            ),
+          ),
+          const SizedBox(height: 10),
+          if (_error != null)
+            GlassCard(tintColor: AppTheme.redSoft, child: Text(_error!, style: const TextStyle(color: AppTheme.red)))
+          else if (_loading)
+            const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
+          else if (_users.isEmpty)
+            const GlassCard(child: Text('No users available to share with.', style: TextStyle(color: AppTheme.textSecondary)))
+          else
+            ..._users.map((u) {
+              final id = (u['id'] as num).toInt();
+              final email = u['email'] as String? ?? '';
+              return GlassCard(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(14),
+                borderRadius: 18,
+                onTap: () => _applyTimetableToEmail(email, userId: id),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(u['name'] as String? ?? 'Student', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                          Text(email, style: const TextStyle(fontSize: 12.2, color: AppTheme.accent, fontWeight: FontWeight.w600)),
+                        ],
+                      ),
+                    ),
+                    FilledButton.tonalIcon(
+                      onPressed: () => _applyTimetableToEmail(email, userId: id),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppTheme.accentSoft,
+                        foregroundColor: AppTheme.accent,
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        minimumSize: Size.zero,
+                      ),
+                      icon: const Icon(Icons.share_rounded, size: 14),
+                      label: const Text('Share', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                    ),
+                  ],
+                ),
+              );
+            }),
+        ],
+      ),
+    );
+  }
+
   List<Widget> _buildUsersSection() {
     return [
       Padding(
@@ -437,7 +578,8 @@ class _AdminScreenState extends State<AdminScreen> {
         final id = (u['id'] as num).toInt();
         final email = u['email'] as String? ?? '';
         final isSelf = id == widget.currentUser.id;
-        final isAdmin = u['is_super_admin'] == true;
+        final isSuperAdmin = u['is_super_admin'] == true;
+        final isAdmin = u['is_admin'] == true;
         final isPaused = u['service_paused'] == true;
         return GlassCard(
           margin: const EdgeInsets.only(bottom: 10),
@@ -486,8 +628,10 @@ class _AdminScreenState extends State<AdminScreen> {
                       ],
                     ),
                   ),
-                  if (isAdmin)
-                    const StatusBadge(label: 'ADMIN', color: AppTheme.accent, background: AppTheme.accentSoft),
+                  if (isSuperAdmin)
+                    const StatusBadge(label: 'SUPER ADMIN', color: AppTheme.accent, background: AppTheme.accentSoft)
+                  else if (isAdmin)
+                    const StatusBadge(label: 'ADMIN', color: AppTheme.green, background: AppTheme.greenSoft),
                   if (isPaused) ...[
                     const SizedBox(width: 4),
                     const StatusBadge(label: 'PAUSED', color: AppTheme.red, background: AppTheme.redSoft),
@@ -549,12 +693,12 @@ class _AdminScreenState extends State<AdminScreen> {
                     ),
                     child: const Text('Reset PW', style: TextStyle(fontSize: 12)),
                   ),
-                  if (!isSelf) ...[
+                  if (!isSelf && !isSuperAdmin) ...[
                     OutlinedButton(
                       onPressed: () async {
                         try {
                           await widget.api.adminUpdateUserRole(id, !isAdmin);
-                          _snack('Role updated for $email');
+                          _snack(isAdmin ? 'Removed Admin access for $email' : 'Made $email an Admin (share timetable only)');
                           await _loadAll();
                         } catch (e) {
                           _snack(e.toString());
@@ -564,7 +708,7 @@ class _AdminScreenState extends State<AdminScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                         minimumSize: Size.zero,
                       ),
-                      child: Text(isAdmin ? 'Demote' : 'Make Admin', style: const TextStyle(fontSize: 12)),
+                      child: Text(isAdmin ? 'Remove Admin' : 'Make Admin', style: const TextStyle(fontSize: 12)),
                     ),
                     OutlinedButton(
                       onPressed: () async {

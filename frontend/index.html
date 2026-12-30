@@ -756,14 +756,14 @@
         </div>
       </section>
 
-      <!-- ── VIEW 8: SUPER ADMIN PANEL ─────────────── -->
+      <!-- ── VIEW 8: SUPER ADMIN / SHARE TIMETABLE PANEL ─── -->
       <section id="view-admin" class="view" aria-labelledby="admin-heading">
         <div class="page-header">
           <div>
-            <p class="page-eyebrow">System Administration</p>
+            <p class="page-eyebrow" id="admin-eyebrow">System Administration</p>
             <h1 id="admin-heading">Super Admin Panel</h1>
           </div>
-          <div class="header-actions">
+          <div class="header-actions" id="admin-super-controls">
             <span id="admin-global-service-badge" class="badge badge-green">Service Active</span>
             <button type="button" id="admin-toggle-global-btn" class="btn btn-danger">Stop Service</button>
             <button type="button" id="admin-run-scheduler-btn" class="btn btn-glass">Run Scheduler Tick Now</button>
@@ -771,6 +771,27 @@
           </div>
         </div>
 
+        <!-- Admin-Only (Limited) Share Timetable View -->
+        <div id="admin-share-only-pane" class="hidden">
+          <div class="glass-card" style="margin-bottom:18px;padding:18px 20px;">
+            <h3 style="margin-bottom:6px;">Share Your Active Timetable</h3>
+            <p class="muted-text" style="margin-bottom:12px;">As an Admin, you can share your active timetable with other students. Only the Super Admin has service stop, password reset, user management, and log controls.</p>
+            <form id="share-only-email-form" class="inline-form" style="grid-template-columns:1fr auto;">
+              <input type="email" id="share-only-email" required placeholder="Enter student email to share your timetable…">
+              <button type="submit" class="btn btn-primary">Share My Timetable</button>
+            </form>
+          </div>
+          <div class="glass-card">
+            <div class="card-header-inline" style="flex-wrap:wrap;">
+              <h3>Click a Student Email to Share</h3>
+              <input type="text" id="share-only-search" placeholder="Search name or email…" style="max-width:260px;">
+            </div>
+            <div id="share-only-list" class="compact-list"></div>
+          </div>
+        </div>
+
+        <!-- Full Super Admin Controls Wrapper -->
+        <div id="admin-super-body">
         <div class="glass-card" style="margin-bottom:18px;padding:16px 20px;">
           <form id="admin-email-service-form" class="inline-form" style="grid-template-columns:1fr auto auto auto;">
             <input type="email" id="admin-service-email" required placeholder="Enter user email to stop, resume, or apply your timetable…">
@@ -876,6 +897,7 @@
           <h3 style="margin-bottom:12px;">System Diagnostics</h3>
           <div id="admin-system-list" class="status-kv-list"></div>
         </div>
+        </div><!-- /#admin-super-body -->
       </section>
     </main>
   </div>

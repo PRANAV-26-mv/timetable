@@ -16,7 +16,12 @@ const App = (() => {
     document.getElementById("prof-consent").checked = Boolean(user.whatsapp_consent);
     const adminNav = document.getElementById("nav-super-admin");
     if (adminNav) {
-      adminNav.classList.toggle("hidden", !user.is_super_admin);
+      const canOpen = Boolean(user.is_super_admin || user.is_admin);
+      adminNav.classList.toggle("hidden", !canOpen);
+      const labelSpan = adminNav.querySelector("span");
+      if (labelSpan) {
+        labelSpan.textContent = user.is_super_admin ? "Super Admin" : "Share Timetable";
+      }
     }
   }
 

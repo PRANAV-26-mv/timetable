@@ -8,6 +8,7 @@ class UserProfile {
     required this.timezone,
     required this.whatsappConsent,
     this.isSuperAdmin = false,
+    this.isAdmin = false,
     this.servicePaused = false,
     this.globalServicePaused = false,
   });
@@ -20,10 +21,12 @@ class UserProfile {
   final String timezone;
   final bool whatsappConsent;
   final bool isSuperAdmin;
+  final bool isAdmin;
   final bool servicePaused;
   final bool globalServicePaused;
 
   bool get isServiceStopped => servicePaused || globalServicePaused;
+  bool get canShareTimetable => isSuperAdmin || isAdmin;
 
   factory UserProfile.fromJson(Map<String, dynamic> json) => UserProfile(
         id: (json['id'] as num?)?.toInt() ?? 0,
@@ -34,6 +37,7 @@ class UserProfile {
         timezone: json['timezone'] as String? ?? 'Asia/Kolkata',
         whatsappConsent: json['whatsapp_consent'] as bool? ?? false,
         isSuperAdmin: json['is_super_admin'] as bool? ?? false,
+        isAdmin: json['is_admin'] as bool? ?? false,
         servicePaused: json['service_paused'] as bool? ?? false,
         globalServicePaused: json['global_service_paused'] as bool? ?? false,
       );
@@ -47,6 +51,7 @@ class UserProfile {
         'timezone': timezone,
         'whatsapp_consent': whatsappConsent,
         'is_super_admin': isSuperAdmin,
+        'is_admin': isAdmin,
         'service_paused': servicePaused,
         'global_service_paused': globalServicePaused,
       };

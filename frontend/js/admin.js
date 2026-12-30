@@ -72,18 +72,24 @@ const AdminView = (() => {
             <td><span class="badge badge-neutral">${escHtml(u.delivery_mode)}</span> <span class="muted-text" style="font-size:0.78rem;">${escHtml(u.notification_time)}</span></td>
             <td style="font-size:0.8rem;">${escHtml(u.active_timetable)}</td>
             <td>
-              ${u.is_super_admin ? `<span class="badge badge-blue">Super Admin</span>` : `<span class="badge badge-neutral">Student</span>`}
+              ${
+                u.is_super_admin
+                  ? `<span class="badge badge-blue">Super Admin</span>`
+                  : u.is_admin
+                  ? `<span class="badge badge-green">Admin (Share Only)</span>`
+                  : `<span class="badge badge-neutral">Student</span>`
+              }
               ${u.service_paused ? `<span class="badge badge-red" style="margin-top:4px;">Paused</span>` : ""}
             </td>
             <td>
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
                 ${isSelf ? "" : `<button type="button" class="btn btn-primary" style="padding:5px 10px;font-size:0.75rem;" data-apply-tt="${u.id}" data-apply-email="${escHtml(u.email)}">Apply TT</button>`}
                 <button type="button" class="btn btn-glass" style="padding:5px 10px;font-size:0.75rem;" data-reset-pw="${u.id}" data-reset-email="${escHtml(u.email)}">Reset PW</button>
-                <button type="button" class="btn ${u.service_paused ? "btn-primary" : "btn-danger"}" style="padding:5px 10px;font-size:0.75rem;" data-toggle-svc="${u.id}" data-pause-svc="${!u.service_paused}">${u.service_paused ? "Resume" : "Stop"}</button>
                 ${
-                  isSelf
+                  isSelf || u.is_super_admin
                     ? ""
-                    : `<button type="button" class="btn btn-glass" style="padding:5px 10px;font-size:0.75rem;" data-toggle-role="${u.id}" data-make-admin="${!u.is_super_admin}">${u.is_super_admin ? "Demote" : "Make Admin"}</button>
+                    : `<button type="button" class="btn ${u.service_paused ? "btn-primary" : "btn-danger"}" style="padding:5px 10px;font-size:0.75rem;" data-toggle-svc="${u.id}" data-pause-svc="${!u.service_paused}">${u.service_paused ? "Resume" : "Stop"}</button>
+                       <button type="button" class="btn btn-glass" style="padding:5px 10px;font-size:0.75rem;" data-toggle-role="${u.id}" data-make-admin="${!u.is_admin}">${u.is_admin ? "Remove Admin" : "Make Admin"}</button>
                        <button type="button" class="btn btn-danger" style="padding:5px 10px;font-size:0.75rem;" data-delete-user="${u.id}">Delete</button>`
                 }
               </div>
@@ -141,9 +147,9 @@ const AdminView = (() => {
       btn.addEventListener("click", async () => {
         try {
           await API.patch(`/api/admin/users/${btn.dataset.toggleRole}/role`, {
-            is_super_admin: btn.dataset.makeAdmin === "true",
+            is_admin: btn.dataset.makeAdmin === "true",
           });
-          showToast("User role updated.", "success");
+          showToast("Admin (share-only) role updated.", "success");
           await loadAll();
         } catch (err) {
           showToast(err.message, "error");
@@ -223,7 +229,59 @@ const AdminView = (() => {
     );
   }
 
+  async function loadShareOnlyUsers() {
+    const q = (document.getElementById("share-only-search")?.value || "").trim();
+    const listEl = document.getElementById("share-only-list");
+    if (!listEl) return;
+    try {
+      const users = await API.get(`/api/admin/share-users?search=${encodeURIComponent(q)}`);
+      if (!users.length) {
+        listEl.innerHTML = `<div class="empty-inline" style="padding:18px;">No matching users found.</div>`;
+        return;
+      }
+      listEl.innerHTML = users
+        .map(
+          (u) => `
+          <div class="compact-item" style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+            <div>
+              <strong>${escHtml(u.name)}</strong>
+              <span class="muted-text" style="display:block;font-size:0.8rem;">${escHtml(u.email)}</span>
+            </div>
+            <button type="button" class="btn btn-primary" style="padding:6px 12px;font-size:0.78rem;" data-share-uid="${u.id}" data-share-email="${escHtml(u.email)}">Share TT</button>
+          </div>
+        `
+        )
+        .join("");
+      listEl.querySelectorAll("[data-share-uid]").forEach((btn) =>
+        btn.addEventListener("click", async () => {
+          const email = btn.dataset.shareEmail;
+          if (!confirm(`Share your active timetable with ${email}?`)) return;
+          try {
+            const res = await API.post(`/api/admin/users/${btn.dataset.shareUid}/apply-timetable`, {});
+            showToast(`Shared ${res.filename} (${res.class_count} slots) with ${email}!`, "success");
+          } catch (err) {
+            showToast(err.message, "error");
+          }
+        })
+      );
+    } catch (err) {
+      listEl.innerHTML = `<div class="empty-inline">${escHtml(err.message)}</div>`;
+    }
+  }
+
   async function loadAll() {
+    const me = App.getUser();
+    const isSuper = Boolean(me && me.is_super_admin);
+    document.getElementById("admin-eyebrow").textContent = isSuper ? "System Administration" : "Admin Timetable Sharing";
+    document.getElementById("admin-heading").textContent = isSuper ? "Super Admin Panel" : "Share Timetable";
+    document.getElementById("admin-super-controls").classList.toggle("hidden", !isSuper);
+    document.getElementById("admin-super-body").classList.toggle("hidden", !isSuper);
+    document.getElementById("admin-share-only-pane").classList.toggle("hidden", isSuper);
+
+    if (!isSuper) {
+      await loadShareOnlyUsers();
+      return;
+    }
     try {
       await Promise.all([loadOverview(), loadUsers(), loadTimetables(), loadNotifications()]);
     } catch (err) {
@@ -232,6 +290,19 @@ const AdminView = (() => {
   }
 
   function init() {
+    document.getElementById("share-only-search")?.addEventListener("input", () => loadShareOnlyUsers());
+    document.getElementById("share-only-email-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = document.getElementById("share-only-email").value.trim();
+      if (!email) return;
+      try {
+        const res = await API.post("/api/admin/users/apply-timetable-by-email", { email });
+        document.getElementById("share-only-email").value = "";
+        showToast(`Shared ${res.filename} (${res.class_count} slots) with ${email}!`, "success");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
     document.querySelectorAll("#admin-tabs .day-pill").forEach((btn) =>
       btn.addEventListener("click", () => switchTab(btn.dataset.adminTab))
     );

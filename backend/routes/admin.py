@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from backend.auth import hash_password, require_super_admin
+from backend.auth import hash_password, require_admin_or_super, require_super_admin
 from backend.config import get_settings
 from backend.database import DATABASE_URL, get_db
 from backend.models import (
@@ -25,7 +25,8 @@ router = APIRouter(prefix="/api/admin", tags=["Super Admin"])
 
 
 class RoleUpdateRequest(BaseModel):
-    is_super_admin: bool
+    is_admin: bool = False
+    is_super_admin: bool | None = None  # Kept for backward compatibility; always maps to Admin role only
 
 
 class AdminResetPasswordRequest(BaseModel):
@@ -50,7 +51,7 @@ class ApplyTimetableByEmailRequest(BaseModel):
     source_timetable_id: int | None = None
 
 
-def _resolve_source_timetable(db: Session, admin: User, source_timetable_id: int | None) -> Timetable:
+def _resolve_source_timetable(db: Session, actor: User, source_timetable_id: int | None) -> Timetable:
     if source_timetable_id is not None:
         source_tt = db.get(Timetable, source_timetable_id)
         if not source_tt:
@@ -58,12 +59,18 @@ def _resolve_source_timetable(db: Session, admin: User, source_timetable_id: int
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Source timetable #{source_timetable_id} not found.",
             )
+        # Non-super-admin (Admin) can only share their OWN timetable
+        if not actor.is_super_admin and source_tt.user_id != actor.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Admins can only share their own active timetable.",
+            )
         return source_tt
 
     source_tt = (
         db.execute(
             select(Timetable)
-            .where(Timetable.user_id == admin.id, Timetable.is_active.is_(True))
+            .where(Timetable.user_id == actor.id, Timetable.is_active.is_(True))
             .order_by(Timetable.version.desc(), Timetable.id.desc())
         )
         .scalars()
@@ -72,12 +79,19 @@ def _resolve_source_timetable(db: Session, admin: User, source_timetable_id: int
     if not source_tt:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="You don't have an active timetable yet. Upload your timetable first before applying it to others.",
+            detail="You don't have an active timetable yet. Upload your timetable first before sharing it with others.",
         )
     return source_tt
 
 
-def _clone_timetable_to_user(db: Session, source_tt: Timetable, target: User, admin: User) -> dict:
+def _clone_timetable_to_user(db: Session, source_tt: Timetable, target: User, actor: User) -> dict:
+    # Protect Super Admin's own timetable from being overwritten by a regular Admin
+    if target.is_super_admin and not actor.is_super_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admins cannot overwrite a Super Admin's timetable.",
+        )
+
     source_classes = (
         db.execute(select(TimetableClass).where(TimetableClass.timetable_id == source_tt.id))
         .scalars()
@@ -89,7 +103,7 @@ def _clone_timetable_to_user(db: Session, source_tt: Timetable, target: User, ad
             detail="Source timetable has no class slots to apply.",
         )
 
-    if target.id == admin.id and source_tt.user_id == admin.id and source_tt.is_active:
+    if target.id == actor.id and source_tt.user_id == actor.id and source_tt.is_active:
         return {
             "id": target.id,
             "email": target.email,
@@ -114,13 +128,14 @@ def _clone_timetable_to_user(db: Session, source_tt: Timetable, target: User, ad
     for tt in existing_active:
         tt.is_active = False
 
+    role_label = "Super Admin" if actor.is_super_admin else "Admin"
     new_tt = Timetable(
         user_id=target.id,
         filename=source_tt.filename,
         version=int(max_ver) + 1,
         is_active=True,
         extraction_method=source_tt.extraction_method or "admin_assigned",
-        notes=f"Applied by Super Admin ({admin.email}) from v{source_tt.version}",
+        notes=f"Shared by {role_label} ({actor.email}) from v{source_tt.version}",
     )
     db.add(new_tt)
     db.flush()
@@ -239,6 +254,7 @@ def admin_list_users(
             "phone_verified": bool(u.phone_verified),
             "whatsapp_consent": bool(u.whatsapp_consent),
             "is_super_admin": bool(u.is_super_admin),
+            "is_admin": bool(u.is_admin),
             "service_paused": bool(u.service_paused),
             "created_at": u.created_at.isoformat() if u.created_at else "",
             "delivery_mode": ns.delivery_mode if ns else "whatsapp_only",
@@ -248,6 +264,29 @@ def admin_list_users(
             "timetable_count": int(tt_count),
             "class_count": int(class_count),
             "active_timetable": f"v{active_tt.version} · {active_tt.filename}" if active_tt else "None",
+        })
+    return out
+
+
+@router.get("/share-users")
+def admin_list_share_users(
+    search: str = Query(default=""),
+    actor: User = Depends(require_admin_or_super),
+    db: Session = Depends(get_db),
+) -> list[dict]:
+    """Minimal user directory for Admins who are ONLY allowed to share their own timetable."""
+    users = db.execute(select(User).order_by(User.name.asc(), User.id.asc())).scalars().all()
+    q = search.strip().lower()
+    out: list[dict] = []
+    for u in users:
+        if u.id == actor.id or u.is_super_admin:
+            continue
+        if q and q not in u.name.lower() and q not in u.email.lower():
+            continue
+        out.append({
+            "id": u.id,
+            "name": u.name,
+            "email": u.email,
         })
     return out
 
@@ -262,12 +301,22 @@ def admin_update_role(
     target = db.get(User, user_id)
     if not target:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
-    if target.id == admin.id and not payload.is_super_admin:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="You cannot remove your own super admin role.")
-    target.is_super_admin = payload.is_super_admin
+    if target.id == admin.id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="You cannot modify your own Super Admin role.")
+    if target.is_super_admin:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Configured Super Admin accounts cannot be downgraded here.")
+    # Promoting via panel ONLY grants limited Admin (timetable sharing), NEVER Super Admin!
+    make_admin = bool(payload.is_admin or payload.is_super_admin)
+    target.is_admin = make_admin
+    target.is_super_admin = False
     db.commit()
     db.refresh(target)
-    return {"id": target.id, "email": target.email, "is_super_admin": bool(target.is_super_admin)}
+    return {
+        "id": target.id,
+        "email": target.email,
+        "is_admin": bool(target.is_admin),
+        "is_super_admin": bool(target.is_super_admin),
+    }
 
 
 @router.post("/service-control")
@@ -334,21 +383,21 @@ def admin_set_user_service_by_email(
 def admin_apply_timetable_to_user(
     user_id: int,
     payload: ApplyTimetableRequest | None = None,
-    admin: User = Depends(require_super_admin),
+    actor: User = Depends(require_admin_or_super),
     db: Session = Depends(get_db),
 ) -> dict:
     target = db.get(User, user_id)
     if not target:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
     source_id = payload.source_timetable_id if payload else None
-    source_tt = _resolve_source_timetable(db, admin, source_id)
-    return _clone_timetable_to_user(db, source_tt, target, admin)
+    source_tt = _resolve_source_timetable(db, actor, source_id)
+    return _clone_timetable_to_user(db, source_tt, target, actor)
 
 
 @router.post("/users/apply-timetable-by-email")
 def admin_apply_timetable_by_email(
     payload: ApplyTimetableByEmailRequest,
-    admin: User = Depends(require_super_admin),
+    actor: User = Depends(require_admin_or_super),
     db: Session = Depends(get_db),
 ) -> dict:
     email_norm = payload.email.strip().lower()
@@ -358,8 +407,8 @@ def admin_apply_timetable_by_email(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"No user found with email '{email_norm}'.",
         )
-    source_tt = _resolve_source_timetable(db, admin, payload.source_timetable_id)
-    return _clone_timetable_to_user(db, source_tt, target, admin)
+    source_tt = _resolve_source_timetable(db, actor, payload.source_timetable_id)
+    return _clone_timetable_to_user(db, source_tt, target, actor)
 
 
 @router.patch("/users/{user_id}/reset-password")
