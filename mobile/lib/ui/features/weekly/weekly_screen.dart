@@ -4,6 +4,7 @@ import '../../../data/models/timetable_models.dart';
 import '../../../data/services/api_service.dart';
 import '../../core/glass_widgets.dart';
 import '../../core/theme.dart';
+import '../../core/venue_detail_sheet.dart';
 
 class WeeklyScreen extends StatefulWidget {
   const WeeklyScreen({
@@ -259,7 +260,13 @@ class _WeeklyScreenState extends State<WeeklyScreen> {
               padding: const EdgeInsets.all(15),
               borderRadius: 18,
               tintColor: isFree ? const Color(0x99F1F5F9) : AppTheme.surface,
-              onTap: () => _openEditor(existing: c),
+              onTap: () => isFree
+                  ? _openEditor(existing: c)
+                  : showVenueDetailSheet(
+                      context,
+                      c,
+                      onEdit: () => _openEditor(existing: c),
+                    ),
               child: Row(
                 children: [
                   SizedBox(

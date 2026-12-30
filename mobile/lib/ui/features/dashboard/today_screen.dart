@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../data/models/timetable_models.dart';
 import '../../core/glass_widgets.dart';
 import '../../core/theme.dart';
+import '../../core/venue_detail_sheet.dart';
 
 class TodayScreen extends StatelessWidget {
   const TodayScreen({
@@ -65,6 +66,28 @@ class TodayScreen extends StatelessWidget {
                   ],
                 ),
               ),
+              Container(
+                decoration: BoxDecoration(
+                  color: AppTheme.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppTheme.border),
+                ),
+                child: IconButton(
+                  tooltip: 'Virtual Timetable Card',
+                  onPressed: () {
+                    if (user != null) {
+                      showVirtualCardSheet(
+                        context,
+                        user: user!,
+                        dashboard: dashboard,
+                        scheduledAlarmCount: scheduledAlarmCount,
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.credit_card_rounded, color: AppTheme.midnight),
+                ),
+              ),
+              const SizedBox(width: 8),
               Container(
                 decoration: BoxDecoration(
                   color: AppTheme.surface,
@@ -165,11 +188,21 @@ class TodayScreen extends StatelessWidget {
               ),
             ),
           ] else ...[
-            // Midnight Obsidian -> Electric Sapphire Hero Card
+            // Midnight Obsidian -> Electric Sapphire Hero Card (tap for venue details!)
             GlassCard(
               gradient: AppTheme.heroGradient,
               padding: const EdgeInsets.all(22),
               borderRadius: 26,
+              onTap: dashboard!.nextClass != null
+                  ? () => showVenueDetailSheet(context, dashboard!.nextClass!)
+                  : (user != null
+                      ? () => showVirtualCardSheet(
+                            context,
+                            user: user!,
+                            dashboard: dashboard,
+                            scheduledAlarmCount: scheduledAlarmCount,
+                          )
+                      : null),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -252,6 +285,44 @@ class TodayScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 20),
+
+            // Premium Virtual Card shortcut strip
+            GlassCard(
+              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+              borderRadius: 18,
+              tintColor: const Color(0xFF0F172A),
+              onTap: user != null
+                  ? () => showVirtualCardSheet(
+                        context,
+                        user: user!,
+                        dashboard: dashboard,
+                        scheduledAlarmCount: scheduledAlarmCount,
+                      )
+                  : null,
+              child: const Row(
+                children: [
+                  Icon(Icons.badge_rounded, color: Color(0xFF93C5FD), size: 22),
+                  SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Open Virtual Timetable Card',
+                          style: TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w700),
+                        ),
+                        Text(
+                          'Tap to view your 3D flippable schedule pass',
+                          style: TextStyle(color: Color(0xAAFFFFFF), fontSize: 11.2),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.chevron_right_rounded, color: Color(0xCCFFFFFF)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
 
             // Today's Schedule List
             Row(
@@ -391,6 +462,7 @@ class _ClassTimelineCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(15),
       borderRadius: 18,
+      onTap: () => showVenueDetailSheet(context, cls),
       child: Row(
         children: [
           Container(
