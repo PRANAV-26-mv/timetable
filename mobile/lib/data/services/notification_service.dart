@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
@@ -9,9 +11,10 @@ import 'local_cache_service.dart';
 /// Manages exact-time Android local notifications using AlarmManager
 /// (`AndroidScheduleMode.exactAllowWhileIdle`) with `Asia/Kolkata` timezone awareness.
 ///
-/// Works when the app is open, backgrounded, completely closed, screen-locked,
-/// and restores alarms automatically after device reboot via
-/// `ScheduledNotificationBootReceiver`.
+/// Uses rich native Android layouts:
+/// - `InboxStyleInformation` for the daily morning schedule (one clean row per class)
+/// - `BigTextStyleInformation` with structured metadata for class-start & advance alerts
+/// - Brand sapphire accent color, subText pills, and organized group keys
 class NotificationService {
   NotificationService._();
   static final NotificationService instance = NotificationService._();
@@ -21,6 +24,9 @@ class NotificationService {
   static const String _reminderChannelId = 'class_reminders_ist';
   static const String _reminderChannelName = 'Upcoming Class Reminders';
   static const String _tzName = 'Asia/Kolkata';
+  static const String _groupDaily = 'com.smarttimetable.DAILY';
+  static const String _groupReminders = 'com.smarttimetable.REMINDERS';
+  static const Color _brandColor = Color(0xFF2563EB);
 
   static const int _dailyBaseId = 1000;
   static const int _firstClassBaseId = 3000;
@@ -58,7 +64,7 @@ class NotificationService {
         const AndroidNotificationChannel(
           _reminderChannelId,
           _reminderChannelName,
-          description: 'Alerts before your first class and individual lectures/labs.',
+          description: 'Alerts before your first class and right as each class starts.',
           importance: Importance.high,
           playSound: true,
           enableVibration: true,
@@ -69,52 +75,106 @@ class NotificationService {
     _initialized = true;
   }
 
-  NotificationDetails _dailyDetails(String body) => NotificationDetails(
-        android: AndroidNotificationDetails(
-          _dailyChannelId,
-          _dailyChannelName,
-          channelDescription: 'Morning summary of your complete daily college timetable in IST.',
-          importance: Importance.max,
-          priority: Priority.max,
-          visibility: NotificationVisibility.public,
-          styleInformation: BigTextStyleInformation(body),
-          category: AndroidNotificationCategory.alarm,
-          playSound: true,
-          enableVibration: true,
-        ),
-      );
+  /// Compact room/faculty text so multi-section strings stay neatly aligned in notifications.
+  String _compactRoom(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return 'As assigned';
+    final parts = trimmed.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+    if (parts.length <= 2) return parts.join(', ');
+    return '${parts.take(2).join(', ')} +${parts.length - 2}';
+  }
 
-  NotificationDetails _reminderDetails(String body) => NotificationDetails(
-        android: AndroidNotificationDetails(
-          _reminderChannelId,
-          _reminderChannelName,
-          channelDescription: 'Alerts before individual classes.',
-          importance: Importance.high,
-          priority: Priority.high,
-          visibility: NotificationVisibility.public,
-          styleInformation: BigTextStyleInformation(body),
-          category: AndroidNotificationCategory.reminder,
-          playSound: true,
-          enableVibration: true,
+  String _compactTime(String start, String end) =>
+      '${start.replaceAll(':00 ', ' ').trim()}–${end.replaceAll(':00 ', ' ').trim()}';
+
+  List<String> _buildDailyLines(List<ClassSession> classes) {
+    final active = classes.where((c) => !c.isFree && c.classType != 'break').toList()
+      ..sort((a, b) => a.startTime.compareTo(b.startTime));
+    if (active.isEmpty) {
+      return ['No scheduled classes today — enjoy your day!'];
+    }
+    return active.map((c) {
+      final time = _compactTime(c.startDisplay, c.endDisplay);
+      final room = _compactRoom(c.classroom);
+      final tag = c.classType.toLowerCase() == 'lab' ? ' [Lab]' : '';
+      return '$time  •  ${c.subject}$tag  ($room)';
+    }).toList();
+  }
+
+  NotificationDetails _dailyInboxDetails({
+    required String title,
+    required String subText,
+    required List<String> lines,
+    required String summaryText,
+  }) {
+    return NotificationDetails(
+      android: AndroidNotificationDetails(
+        _dailyChannelId,
+        _dailyChannelName,
+        channelDescription: 'Morning summary of your complete daily college timetable in IST.',
+        importance: Importance.max,
+        priority: Priority.max,
+        visibility: NotificationVisibility.public,
+        category: AndroidNotificationCategory.alarm,
+        color: _brandColor,
+        subText: subText,
+        groupKey: _groupDaily,
+        showWhen: true,
+        playSound: true,
+        enableVibration: true,
+        styleInformation: InboxStyleInformation(
+          lines,
+          contentTitle: title,
+          summaryText: summaryText,
         ),
-      );
+      ),
+    );
+  }
+
+  NotificationDetails _classAlertDetails({
+    required String title,
+    required String subText,
+    required String body,
+    required String summaryText,
+  }) {
+    return NotificationDetails(
+      android: AndroidNotificationDetails(
+        _reminderChannelId,
+        _reminderChannelName,
+        channelDescription: 'Alerts before individual classes and when each class starts.',
+        importance: Importance.high,
+        priority: Priority.high,
+        visibility: NotificationVisibility.public,
+        category: AndroidNotificationCategory.reminder,
+        color: _brandColor,
+        subText: subText,
+        groupKey: _groupReminders,
+        showWhen: true,
+        playSound: true,
+        enableVibration: true,
+        styleInformation: BigTextStyleInformation(
+          body,
+          contentTitle: title,
+          summaryText: summaryText,
+        ),
+      ),
+    );
+  }
+
+  String _buildClassBody(ClassSession cls) {
+    final room = _compactRoom(cls.classroom);
+    final lines = <String>[
+      'Time: ${cls.startDisplay} – ${cls.endDisplay}',
+      'Room: $room',
+      if (cls.subjectCode.isNotEmpty) 'Code: ${cls.subjectCode}',
+      if (cls.faculty.isNotEmpty) 'Faculty: ${cls.faculty}',
+    ];
+    return lines.join('\n');
+  }
 
   String _weekdayName(int weekday) {
     const names = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
     return names[(weekday - 1).clamp(0, 6)];
-  }
-
-  String _buildDailyBody(String dayName, List<ClassSession> classes) {
-    final active = classes.where((c) => !c.isFree && c.classType != 'break').toList();
-    if (active.isEmpty) {
-      return 'You have no scheduled classes today ($dayName). Enjoy your day!';
-    }
-    final lines = <String>['$dayName · ${active.length} class${active.length == 1 ? '' : 'es'}:'];
-    for (final c in active) {
-      final room = c.classroom.isNotEmpty ? c.classroom : 'As assigned';
-      lines.add('${c.startDisplay}–${c.endDisplay} · ${c.subject} ($room)');
-    }
-    return lines.join('\n');
   }
 
   Future<void> cancelAllScheduled() async {
@@ -123,12 +183,10 @@ class NotificationService {
   }
 
   /// Deterministically cancels & reschedules the next 7 days of exact IST alarms:
-  /// - Daily morning complete timetable notification (default 7:00 AM IST)
+  /// - Daily morning InboxStyle timetable (one neatly aligned row per class)
   /// - Optional 30-min reminder before first class
-  /// - Optional per-class reminders (`perClassReminderMinutes` before each class)
-  ///
-  /// Uses exact AlarmManager (`exactAllowWhileIdle`) when permitted; gracefully falls
-  /// back to `inexactAllowWhileIdle` only if Android exact alarm permission is denied.
+  /// - Optional N-min advance reminder before each class
+  /// - Exact "Class Starting Now" alert for every class
   Future<int> rescheduleFromDashboard({
     required DashboardData dashboard,
     required NotificationSettingsModel settings,
@@ -165,7 +223,6 @@ class NotificationService {
       final targetDate = DateTime(now.year, now.month, now.day).add(Duration(days: dayOffset));
       final dayName = _weekdayName(targetDate.weekday);
 
-      // Prefer resolved `today` / `tomorrow` schedules (includes holidays & overrides)
       List<ClassSession> dayClasses;
       bool isHoliday = false;
       String holidayTitle = '';
@@ -186,7 +243,7 @@ class NotificationService {
           .toList()
         ..sort((a, b) => a.startTime.compareTo(b.startTime));
 
-      // 1. Daily morning complete schedule notification
+      // 1. Daily morning complete schedule (rich InboxStyle layout)
       final morningTime = tz.TZDateTime(
         location,
         targetDate.year,
@@ -198,20 +255,34 @@ class NotificationService {
       if (morningTime.isAfter(now.add(const Duration(seconds: 5)))) {
         final dedupeKey = 'daily:${targetDate.toIso8601String().substring(0, 10)}';
         if (scheduledKeys.add(dedupeKey)) {
-          final body = isHoliday
-              ? 'Today ($dayName) is a holiday${holidayTitle.isNotEmpty ? ': $holidayTitle' : ''}. No scheduled classes.'
-              : _buildDailyBody(dayName, realClasses);
+          final lines = isHoliday
+              ? ['Holiday${holidayTitle.isNotEmpty ? ': $holidayTitle' : ''} — no classes today.']
+              : _buildDailyLines(realClasses);
           final title = isHoliday
-              ? 'Holiday Today — No Classes'
+              ? 'Holiday Today · $dayName'
               : realClasses.isEmpty
-                  ? 'Good Morning! No Classes Today'
-                  : 'Good Morning! Today’s Schedule ($dayName)';
+                  ? 'Good Morning · No Classes'
+                  : 'Good Morning · ${realClasses.length} Class${realClasses.length == 1 ? '' : 'es'}';
+          final summaryText = isHoliday
+              ? 'Smart Timetable AI'
+              : realClasses.isEmpty
+                  ? '$dayName · Free Day'
+                  : '$dayName · First class ${realClasses.first.startDisplay}';
+          final shortBody = isHoliday || realClasses.isEmpty
+              ? lines.first
+              : 'First: ${realClasses.first.subject} at ${realClasses.first.startDisplay} (expand for all)';
+
           await _plugin.zonedSchedule(
             id: _dailyBaseId + dayOffset,
             title: title,
-            body: body,
+            body: shortBody,
             scheduledDate: morningTime,
-            notificationDetails: _dailyDetails(body),
+            notificationDetails: _dailyInboxDetails(
+              title: title,
+              subText: '$dayName · IST',
+              lines: lines,
+              summaryText: summaryText,
+            ),
             androidScheduleMode: mode,
             payload: dedupeKey,
           );
@@ -237,14 +308,19 @@ class NotificationService {
             sm,
           ).subtract(const Duration(minutes: 30));
           if (alertTime.isAfter(now.add(const Duration(seconds: 5)))) {
-            final room = first.classroom.isNotEmpty ? first.classroom : 'As assigned';
-            final body = '${first.subject} starts at ${first.startDisplay} · Room: $room';
+            final title = 'First Class in 30 min';
+            final body = '${first.subject}\n${_buildClassBody(first)}';
             await _plugin.zonedSchedule(
               id: _firstClassBaseId + dayOffset,
-              title: 'First Class in 30 min',
+              title: title,
               body: body,
               scheduledDate: alertTime,
-              notificationDetails: _reminderDetails(body),
+              notificationDetails: _classAlertDetails(
+                title: title,
+                subText: first.startDisplay,
+                body: body,
+                summaryText: '$dayName · First Class',
+              ),
               androidScheduleMode: mode,
               payload: 'first:${targetDate.toIso8601String().substring(0, 10)}',
             );
@@ -253,7 +329,7 @@ class NotificationService {
         }
       }
 
-      // 3. Individual class reminders (advance alert when enabled)
+      // 3. Individual class advance reminders
       if (settings.perClassReminderEnabled) {
         final lead = settings.perClassReminderMinutes.clamp(5, 60);
         for (var idx = 0; idx < realClasses.length && idx < 20; idx++) {
@@ -271,14 +347,19 @@ class NotificationService {
             sm,
           ).subtract(Duration(minutes: lead));
           if (alertTime.isAfter(now.add(const Duration(seconds: 5)))) {
-            final room = cls.classroom.isNotEmpty ? cls.classroom : 'As assigned';
-            final body = '${cls.startDisplay}–${cls.endDisplay} · Room: $room';
+            final title = 'In $lead min · ${cls.subject}';
+            final body = _buildClassBody(cls);
             await _plugin.zonedSchedule(
               id: _classReminderBaseId + (dayOffset * 100) + idx,
-              title: '${cls.subject} in $lead min',
+              title: title,
               body: body,
               scheduledDate: alertTime,
-              notificationDetails: _reminderDetails(body),
+              notificationDetails: _classAlertDetails(
+                title: title,
+                subText: 'Upcoming · $dayName',
+                body: body,
+                summaryText: 'Room ${_compactRoom(cls.classroom)}',
+              ),
               androidScheduleMode: mode,
               payload: 'cls:${cls.id}:${targetDate.toIso8601String().substring(0, 10)}',
             );
@@ -287,7 +368,7 @@ class NotificationService {
         }
       }
 
-      // 4. Exact "Class Starting Now" notification for each class (always active when Android notifications are ON)
+      // 4. Exact "Class Starting Now" notification for every class
       for (var idx = 0; idx < realClasses.length && idx < 20; idx++) {
         final cls = realClasses[idx];
         final parts = cls.startTime.split(':');
@@ -303,15 +384,19 @@ class NotificationService {
           sm,
         );
         if (startDt.isAfter(now.add(const Duration(seconds: 5)))) {
-          final room = cls.classroom.isNotEmpty ? cls.classroom : 'As assigned';
-          final fac = cls.faculty.isNotEmpty ? '\nFaculty: ${cls.faculty}' : '';
-          final body = '${cls.startDisplay}–${cls.endDisplay} · Room: $room$fac';
+          final title = 'Starting Now · ${cls.subject}';
+          final body = _buildClassBody(cls);
           await _plugin.zonedSchedule(
             id: _classStartBaseId + (dayOffset * 100) + idx,
-            title: 'Class Starting Now: ${cls.subject}',
+            title: title,
             body: body,
             scheduledDate: startDt,
-            notificationDetails: _reminderDetails(body),
+            notificationDetails: _classAlertDetails(
+              title: title,
+              subText: 'Live · ${cls.classType.toUpperCase()}',
+              body: body,
+              summaryText: 'Room ${_compactRoom(cls.classroom)}',
+            ),
             androidScheduleMode: mode,
             payload: 'start:${cls.id}:${targetDate.toIso8601String().substring(0, 10)}',
           );
@@ -331,14 +416,30 @@ class NotificationService {
 
   Future<void> showInstantTestNotification(DashboardData? dashboard) async {
     await init();
-    final body = dashboard != null
-        ? _buildDailyBody(dashboard.today.dayName, dashboard.today.classes)
-        : 'Smart Timetable AI local notification test succeeded. Exact alarms are ready!';
+    final dayName = dashboard?.today.dayName.isNotEmpty == true ? dashboard!.today.dayName : 'Today';
+    final lines = dashboard != null && dashboard.today.classes.isNotEmpty
+        ? _buildDailyLines(dashboard.today.classes)
+        : [
+            '8:45 AM–10:25 AM  •  Mathematics  (Room 204)',
+            '10:40 AM–12:40 PM  •  Data Structures II [Lab]  (IT Lab 1)',
+            '1:40 PM–3:10 PM  •  Web Technology  (ME301)',
+          ];
+    final realCount = dashboard != null && dashboard.today.classes.isNotEmpty
+        ? dashboard.today.classes.where((c) => !c.isFree && c.classType != 'break').length
+        : lines.length;
+    final title = 'Good Morning · $realCount Class${realCount == 1 ? '' : 'es'}';
+    final shortBody = 'Previewing rich schedule layout (expand to view all)';
+
     await _plugin.show(
       id: _testNotificationId,
-      title: 'Smart Timetable AI · Test Alert',
-      body: body,
-      notificationDetails: _dailyDetails(body),
+      title: title,
+      body: shortBody,
+      notificationDetails: _dailyInboxDetails(
+        title: title,
+        subText: '$dayName · Test',
+        lines: lines,
+        summaryText: '$dayName · Smart Timetable AI',
+      ),
       payload: 'test_local',
     );
   }
