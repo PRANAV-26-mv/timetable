@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../data/models/timetable_models.dart';
 import '../../../data/services/api_service.dart';
@@ -24,6 +25,16 @@ class WeeklyScreen extends StatefulWidget {
 
 class _WeeklyScreenState extends State<WeeklyScreen> {
   String _selectedDay = 'Monday';
+  bool _monthlyMode = false;
+
+  late int _calYear;
+  late int _calMonth;
+  String _selectedDateIso = '';
+  bool _loadingMonth = false;
+  bool _loadingDate = false;
+  String? _monthError;
+  MonthCalendarData? _monthData;
+  DaySchedule? _selectedDateSchedule;
 
   @override
   void initState() {
@@ -31,6 +42,88 @@ class _WeeklyScreenState extends State<WeeklyScreen> {
     final todayName = widget.dashboard?.today.dayName ?? '';
     if (kCollegeDays.contains(todayName)) {
       _selectedDay = todayName;
+    }
+    final now = DateTime.now();
+    _calYear = now.year;
+    _calMonth = now.month;
+    final todayIso = widget.dashboard?.today.date ?? '';
+    _selectedDateIso = todayIso.isNotEmpty
+        ? todayIso
+        : '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _loadMonth(int year, int month, {String? focusDate}) async {
+    setState(() {
+      _calYear = year;
+      _calMonth = month;
+      _loadingMonth = true;
+      _monthError = null;
+    });
+    try {
+      final data = await widget.api.fetchMonthCalendar(year, month);
+      final target = focusDate ??
+          (data.todayIso.startsWith('${year.toString().padLeft(4, '0')}-${month.toString().padLeft(2, '0')}')
+              ? data.todayIso
+              : '${year.toString().padLeft(4, '0')}-${month.toString().padLeft(2, '0')}-01');
+      if (mounted) {
+        setState(() {
+          _monthData = data;
+          _selectedDateIso = target;
+          _loadingMonth = false;
+        });
+      }
+      await _loadDateSchedule(target);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _monthError = e.toString();
+          _loadingMonth = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _loadDateSchedule(String dateIso) async {
+    setState(() {
+      _selectedDateIso = dateIso;
+      _loadingDate = true;
+    });
+    try {
+      final sched = await widget.api.fetchScheduleForDate(dateIso);
+      if (mounted) {
+        setState(() {
+          _selectedDateSchedule = sched;
+          _loadingDate = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loadingDate = false);
+    }
+  }
+
+  void _stepMonth(int delta) {
+    var y = _calYear;
+    var m = _calMonth + delta;
+    if (m < 1) {
+      m = 12;
+      y -= 1;
+    } else if (m > 12) {
+      m = 1;
+      y += 1;
+    }
+    _loadMonth(y, m);
+  }
+
+  void _jumpToday() {
+    final iso = _monthData?.todayIso ?? '';
+    if (iso.length == 10) {
+      final p = iso.split('-');
+      _loadMonth(int.parse(p[0]), int.parse(p[1]), focusDate: iso);
+    } else {
+      final now = DateTime.now();
+      final fallback =
+          '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+      _loadMonth(now.year, now.month, focusDate: fallback);
     }
   }
 
@@ -187,6 +280,9 @@ class _WeeklyScreenState extends State<WeeklyScreen> {
         }
       }
       await widget.onTimetableChanged();
+      if (_monthlyMode) {
+        await _loadMonth(_calYear, _calMonth, focusDate: _selectedDateIso);
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Timetable updated & local alarms rescheduled.')),
@@ -201,17 +297,29 @@ class _WeeklyScreenState extends State<WeeklyScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final sessions = widget.dashboard?.weekly[_selectedDay] ?? [];
-
     return ListView(
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 110),
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 118),
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text(
-              'Weekly Timetable',
-              style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800, letterSpacing: -0.5),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _monthlyMode ? 'MONTHLY CALENDAR' : 'WEEKLY SCHEDULE',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.0,
+                    color: AppTheme.textMuted,
+                  ),
+                ),
+                const Text(
+                  'Timetable',
+                  style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.6),
+                ),
+              ],
             ),
             IconButton.filledTonal(
               tooltip: 'Add Class',
@@ -221,84 +329,395 @@ class _WeeklyScreenState extends State<WeeklyScreen> {
           ],
         ),
         const SizedBox(height: 12),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: kCollegeDays.map((day) {
-              final selected = day == _selectedDay;
-              return Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: ChoiceChip(
-                  label: Text(day.substring(0, 3)),
-                  selected: selected,
-                  onSelected: (_) => setState(() => _selectedDay = day),
-                  selectedColor: AppTheme.textPrimary,
-                  labelStyle: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: selected ? Colors.white : AppTheme.textSecondary,
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
+
+        // Weekly / Monthly Segmented Toggle
+        SegmentedButton<bool>(
+          segments: const [
+            ButtonSegment(value: false, icon: Icon(Icons.view_week_rounded, size: 17), label: Text('Weekly')),
+            ButtonSegment(value: true, icon: Icon(Icons.calendar_month_rounded, size: 17), label: Text('Monthly')),
+          ],
+          selected: {_monthlyMode},
+          onSelectionChanged: (s) {
+            final goMonthly = s.first;
+            HapticFeedback.selectionClick();
+            setState(() => _monthlyMode = goMonthly);
+            if (goMonthly && _monthData == null) {
+              _loadMonth(_calYear, _calMonth, focusDate: _selectedDateIso);
+            }
+          },
         ),
         const SizedBox(height: 14),
-        if (sessions.isEmpty)
-          GlassCard(
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 20),
-                child: Text('No classes scheduled on $_selectedDay.', style: const TextStyle(color: AppTheme.textSecondary)),
-              ),
-            ),
-          )
-        else
-          ...sessions.map((c) {
-            final isFree = c.isFree || c.classType == 'break';
-            return GlassCard(
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.all(15),
-              borderRadius: 18,
-              tintColor: isFree ? const Color(0x99F1F5F9) : AppTheme.surface,
-              onTap: () => isFree
-                  ? _openEditor(existing: c)
-                  : showVenueDetailSheet(
-                      context,
-                      c,
-                      onEdit: () => _openEditor(existing: c),
-                    ),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 82,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(c.startDisplay, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppTheme.accent)),
-                        Text(c.endDisplay, style: const TextStyle(fontSize: 11.5, color: AppTheme.textMuted)),
-                      ],
-                    ),
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(c.subject, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                        const SizedBox(height: 2),
-                        Text(
-                          isFree
-                              ? c.classType.toUpperCase()
-                              : '${c.classroom.isNotEmpty ? c.classroom : "As assigned"}${c.faculty.isNotEmpty ? " · ${c.faculty}" : ""}',
-                          style: const TextStyle(fontSize: 12.5, color: AppTheme.textMuted),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Icon(Icons.edit_outlined, size: 18, color: AppTheme.textMuted),
-                ],
+
+        if (!_monthlyMode) ..._buildWeeklyView() else ..._buildMonthlyView(),
+      ],
+    );
+  }
+
+  List<Widget> _buildWeeklyView() {
+    final sessions = widget.dashboard?.weekly[_selectedDay] ?? [];
+    return [
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: kCollegeDays.map((day) {
+            final selected = day == _selectedDay;
+            return Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ChoiceChip(
+                label: Text(day.substring(0, 3)),
+                selected: selected,
+                onSelected: (_) => setState(() => _selectedDay = day),
+                selectedColor: AppTheme.midnight,
+                labelStyle: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: selected ? Colors.white : AppTheme.textSecondary,
+                ),
               ),
             );
-          }),
+          }).toList(),
+        ),
+      ),
+      const SizedBox(height: 14),
+      if (sessions.isEmpty)
+        GlassCard(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 20),
+              child: Text('No classes scheduled on $_selectedDay.', style: const TextStyle(color: AppTheme.textSecondary)),
+            ),
+          ),
+        )
+      else
+        ...sessions.map((c) => _buildSlotCard(c)),
+    ];
+  }
+
+  List<Widget> _buildMonthlyView() {
+    if (_loadingMonth) {
+      return const [
+        Padding(
+          padding: EdgeInsets.all(42),
+          child: Center(child: CircularProgressIndicator()),
+        ),
+      ];
+    }
+    if (_monthError != null) {
+      return [
+        GlassCard(
+          tintColor: AppTheme.redSoft,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(_monthError!, style: const TextStyle(color: AppTheme.red)),
+              const SizedBox(height: 10),
+              OutlinedButton(onPressed: () => _loadMonth(_calYear, _calMonth), child: const Text('Retry')),
+            ],
+          ),
+        ),
+      ];
+    }
+    final data = _monthData;
+    if (data == null) {
+      return const [SizedBox.shrink()];
+    }
+
+    const weekdays = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+    final totalCells = data.firstWeekday + data.days.length;
+    final rowsCount = (totalCells / 7).ceil();
+    final sched = _selectedDateSchedule;
+
+    return [
+      // Emerald Aurora Month Header + Interactive Grid
+      GlassCard(
+        padding: const EdgeInsets.all(14),
+        borderRadius: 22,
+        child: Column(
+          children: [
+            Row(
+              children: [
+                IconButton.filledTonal(
+                  onPressed: () => _stepMonth(-1),
+                  icon: const Icon(Icons.chevron_left_rounded),
+                ),
+                Expanded(
+                  child: Column(
+                    children: [
+                      Text(
+                        '${data.monthName} ${data.year}',
+                        style: const TextStyle(fontSize: 17.5, fontWeight: FontWeight.w800, letterSpacing: -0.3),
+                      ),
+                      Text(
+                        data.hasDatedTimetable ? 'Tap any date · Day-Order' : 'Tap any date to view schedule',
+                        style: const TextStyle(fontSize: 11, color: AppTheme.textMuted),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton.filledTonal(
+                  onPressed: () => _stepMonth(1),
+                  icon: const Icon(Icons.chevron_right_rounded),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: _jumpToday,
+                icon: const Icon(Icons.today_rounded, size: 16),
+                label: const Text('Jump to Today', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+              ),
+            ),
+            // Weekday Headers
+            Row(
+              children: weekdays
+                  .map(
+                    (w) => Expanded(
+                      child: Center(
+                        child: Text(
+                          w,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.textMuted,
+                          ),
+                        ),
+                      ),
+                    ),
+                  )
+                  .toList(),
+            ),
+            const SizedBox(height: 6),
+            // 7-Column Calendar Rows
+            for (int r = 0; r < rowsCount; r++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  children: List.generate(7, (c) {
+                    final idx = r * 7 + c - data.firstWeekday;
+                    if (idx < 0 || idx >= data.days.length) {
+                      return const Expanded(child: SizedBox(height: 48));
+                    }
+                    final d = data.days[idx];
+                    final isSelected = d.date == _selectedDateIso;
+                    final isToday = d.date == data.todayIso;
+                    final bg = isSelected
+                        ? AppTheme.midnight
+                        : d.isHoliday
+                            ? AppTheme.amberSoft
+                            : d.isSpecialWorkingDay
+                                ? AppTheme.greenSoft
+                                : (d.totalClasses > 0 ? AppTheme.accentSoft : Colors.transparent);
+                    final borderColor = isSelected
+                        ? AppTheme.midnight
+                        : isToday
+                            ? AppTheme.gold
+                            : Colors.transparent;
+                    return Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(12),
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            _loadDateSchedule(d.date);
+                          },
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 160),
+                            height: 48,
+                            decoration: BoxDecoration(
+                              color: bg,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: borderColor,
+                                width: isToday && !isSelected ? 1.8 : 1.0,
+                              ),
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  '${d.day}',
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: isSelected || isToday ? FontWeight.w800 : FontWeight.w600,
+                                    color: isSelected
+                                        ? Colors.white
+                                        : d.isHoliday
+                                            ? AppTheme.amber
+                                            : AppTheme.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                if (d.isHoliday)
+                                  Container(
+                                    width: 5,
+                                    height: 5,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: isSelected ? AppTheme.gold : AppTheme.amber,
+                                    ),
+                                  )
+                                else if (d.totalClasses > 0)
+                                  Text(
+                                    '${d.totalClasses}',
+                                    style: TextStyle(
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: isSelected ? const Color(0xFF5EEAD4) : AppTheme.accent,
+                                    ),
+                                  )
+                                else
+                                  const SizedBox(height: 11),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+                ),
+              ),
+            const SizedBox(height: 4),
+            const Wrap(
+              spacing: 12,
+              runSpacing: 4,
+              alignment: WrapAlignment.center,
+              children: [
+                _LegendDot(color: AppTheme.accent, label: 'Classes'),
+                _LegendDot(color: AppTheme.amber, label: 'Holiday'),
+                _LegendDot(color: AppTheme.green, label: 'Special Day'),
+                _LegendDot(color: AppTheme.gold, label: 'Today'),
+              ],
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 16),
+
+      // Selected Date Schedule Output
+      Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  sched != null ? '${sched.dayName} · ${sched.date}' : _selectedDateIso,
+                  style: const TextStyle(fontSize: 17.5, fontWeight: FontWeight.w800),
+                ),
+                if (sched != null)
+                  Text(
+                    sched.isHoliday && !sched.isSpecialWorkingDay
+                        ? 'Holiday: ${sched.holidayTitle.isNotEmpty ? sched.holidayTitle : "No classes"}'
+                        : sched.isSpecialWorkingDay
+                            ? 'Following ${sched.effectiveDay} timetable'
+                            : 'Schedule: ${sched.effectiveDay}',
+                    style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                  ),
+              ],
+            ),
+          ),
+          if (sched != null)
+            StatusBadge(
+              label: '${sched.totalClasses} class${sched.totalClasses == 1 ? '' : 'es'}',
+              color: AppTheme.accent,
+              background: AppTheme.accentSoft,
+            ),
+        ],
+      ),
+      const SizedBox(height: 10),
+
+      if (_loadingDate)
+        const Padding(
+          padding: EdgeInsets.all(24),
+          child: Center(child: CircularProgressIndicator()),
+        )
+      else if (sched == null)
+        const GlassCard(child: Text('Tap any date above to view its classes.', style: TextStyle(color: AppTheme.textSecondary)))
+      else if (sched.isHoliday && !sched.isSpecialWorkingDay)
+        GlassCard(
+          tintColor: AppTheme.amberSoft,
+          borderColor: const Color(0x33D97706),
+          child: Text(
+            'Holiday: ${sched.holidayTitle.isNotEmpty ? sched.holidayTitle : "No classes scheduled on this date."}',
+            style: const TextStyle(fontWeight: FontWeight.w700, color: AppTheme.amber),
+          ),
+        )
+      else if (sched.classes.isEmpty)
+        GlassCard(
+          child: Text(
+            'No scheduled classes on ${sched.date}.',
+            style: const TextStyle(color: AppTheme.textSecondary),
+          ),
+        )
+      else
+        ...sched.classes.map((c) => _buildSlotCard(c)),
+    ];
+  }
+
+  Widget _buildSlotCard(ClassSession c) {
+    final isFree = c.isFree || c.classType == 'break';
+    return GlassCard(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(15),
+      borderRadius: 18,
+      tintColor: isFree ? const Color(0x99F1F5F9) : AppTheme.surface,
+      onTap: () => isFree
+          ? _openEditor(existing: c)
+          : showVenueDetailSheet(
+              context,
+              c,
+              onEdit: c.id > 0 ? () => _openEditor(existing: c) : null,
+            ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 82,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(c.startDisplay, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppTheme.accent)),
+                Text(c.endDisplay, style: const TextStyle(fontSize: 11.5, color: AppTheme.textMuted)),
+              ],
+            ),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(c.subject, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 2),
+                Text(
+                  isFree
+                      ? c.classType.toUpperCase()
+                      : '${c.classroom.isNotEmpty ? c.classroom : "As assigned"}${c.faculty.isNotEmpty ? " · ${c.faculty}" : ""}',
+                  style: const TextStyle(fontSize: 12.5, color: AppTheme.textMuted),
+                ),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right_rounded, size: 19, color: AppTheme.textMuted),
+        ],
+      ),
+    );
+  }
+}
+
+class _LegendDot extends StatelessWidget {
+  const _LegendDot({required this.color, required this.label});
+  final Color color;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(width: 7, height: 7, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        const SizedBox(width: 4),
+        Text(label, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: AppTheme.textMuted)),
       ],
     );
   }

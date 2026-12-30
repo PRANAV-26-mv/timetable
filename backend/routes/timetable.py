@@ -32,6 +32,7 @@ from backend.schemas import (
 )
 from backend.services.schedule_service import (
     build_dashboard_payload,
+    build_month_calendar,
     get_active_timetable,
     get_subject_wise_schedule,
     resolve_schedule_for_date,
@@ -111,6 +112,19 @@ def get_weekly_timetable(
         "timetable_filename": payload["stats"]["timetable_filename"],
         "weekly": payload["weekly"],
     }
+
+
+@router.get("/month")
+def get_monthly_timetable(
+    year: int = Query(default=0, ge=0, le=2100),
+    month: int = Query(default=0, ge=0, le=12),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    now = now_in_tz(current_user.timezone)
+    y = year if year >= 2000 else now.year
+    m = month if 1 <= month <= 12 else now.month
+    return build_month_calendar(db, current_user, y, m)
 
 
 @router.get("/subjects")

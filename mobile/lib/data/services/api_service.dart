@@ -175,6 +175,14 @@ class ApiService {
     return DaySchedule.fromJson(data);
   }
 
+  Future<MonthCalendarData> fetchMonthCalendar(int year, int month) async {
+    final resp = await http
+        .get(Uri.parse('$_baseUrl/api/timetable/month?year=$year&month=$month'), headers: _headers())
+        .timeout(const Duration(seconds: 15));
+    final data = _handleResponse(resp) as Map<String, dynamic>;
+    return MonthCalendarData.fromJson(data);
+  }
+
   Future<ExtractionDraft> uploadPdfForExtraction(File file) async {
     final req = http.MultipartRequest('POST', Uri.parse('$_baseUrl/api/upload/extract'));
     req.headers.addAll(_headers(json: false));

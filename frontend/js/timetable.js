@@ -2,6 +2,11 @@
 const TimetableView = (() => {
   let weeklyData = {};
   let activeDayFilter = "ALL";
+  let viewMode = "weekly"; // weekly | monthly
+  let calYear = new Date().getFullYear();
+  let calMonth = new Date().getMonth() + 1; // 1..12
+  let selectedDate = "";
+  let monthData = null;
   const COLLEGE_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
   function flattenClasses() {
@@ -252,6 +257,142 @@ const TimetableView = (() => {
     document.getElementById("manage-overrides").classList.toggle("hidden", tab !== "overrides");
   }
 
+  function switchMode(mode) {
+    viewMode = mode;
+    document.querySelectorAll("#timetable-mode-pills .day-pill").forEach((b) =>
+      b.classList.toggle("active", b.dataset.ttMode === mode)
+    );
+    document.getElementById("timetable-weekly-pane").classList.toggle("hidden", mode !== "weekly");
+    document.getElementById("timetable-monthly-pane").classList.toggle("hidden", mode !== "monthly");
+    if (mode === "monthly") {
+      loadMonth(calYear, calMonth, selectedDate || todayISTISO());
+    }
+  }
+
+  async function loadMonth(year, month, focusDate = "") {
+    calYear = year;
+    calMonth = month;
+    try {
+      monthData = await API.get(`/api/timetable/month?year=${year}&month=${month}`);
+      document.getElementById("month-cal-title").textContent = `${monthData.month_name} ${monthData.year}`;
+      const sub = monthData.has_dated_timetable
+        ? "Day-Order calendar dates · Click any date to jump to its schedule"
+        : "Click any date to inspect its classes, holidays & overrides";
+      document.getElementById("month-cal-sub").textContent = sub;
+
+      if (!focusDate) {
+        focusDate = monthData.today_iso.startsWith(`${year}-${String(month).padStart(2, "0")}`)
+          ? monthData.today_iso
+          : `${year}-${String(month).padStart(2, "0")}-01`;
+      }
+      selectedDate = focusDate;
+      renderMonthGrid();
+      await loadDateSchedule(focusDate, false);
+    } catch (err) {
+      showToast(err.message || "Could not load monthly timetable.", "error");
+    }
+  }
+
+  function renderMonthGrid() {
+    const grid = document.getElementById("month-cal-grid");
+    if (!monthData) return;
+    const blanks = Array.from({ length: monthData.first_weekday || 0 }, () => `<div class="month-cell-empty"></div>`);
+    const cells = (monthData.days || []).map((d) => {
+      const classes = ["month-day-btn"];
+      if (d.date === monthData.today_iso) classes.push("is-today");
+      if (d.date === selectedDate) classes.push("is-selected");
+      if (d.is_holiday) classes.push("is-holiday");
+      if (d.is_special_working_day) classes.push("is-special");
+
+      let pill = "";
+      if (d.is_holiday) {
+        pill = `<span class="month-day-pill is-hol">Holiday</span>`;
+      } else if (d.is_special_working_day) {
+        pill = `<span class="month-day-pill is-sp">${d.total_classes} cls</span>`;
+      } else if (d.total_classes > 0) {
+        pill = `<span class="month-day-pill">${d.total_classes} cls</span>`;
+      } else {
+        pill = `<span class="month-day-pill is-zero">—</span>`;
+      }
+
+      return `
+        <button type="button" class="${classes.join(" ")}" data-cal-date="${d.date}" aria-label="${d.date}, ${d.day_name}, ${d.is_holiday ? "Holiday" : `${d.total_classes} classes`}">
+          <div class="month-day-top">
+            <span class="month-day-num">${d.day}</span>
+            ${d.has_overrides ? `<span class="month-ov-dot" title="Date override applied"></span>` : ""}
+          </div>
+          ${pill}
+        </button>
+      `;
+    });
+
+    grid.innerHTML = [...blanks, ...cells].join("");
+    grid.querySelectorAll("[data-cal-date]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        selectedDate = btn.dataset.calDate;
+        renderMonthGrid();
+        await loadDateSchedule(selectedDate, true);
+      });
+    });
+  }
+
+  async function loadDateSchedule(dateIso, scrollToCard = false) {
+    const titleEl = document.getElementById("month-selected-title");
+    const subEl = document.getElementById("month-selected-sub");
+    const badgeEl = document.getElementById("month-selected-badge");
+    const bannerEl = document.getElementById("month-selected-banner");
+    const listEl = document.getElementById("month-selected-list");
+
+    listEl.innerHTML = `<div class="empty-inline">Loading ${escHtml(dateIso)}…</div>`;
+    try {
+      const sched = await API.get(`/api/timetable/date?date=${encodeURIComponent(dateIso)}`);
+      titleEl.textContent = `${sched.day_name} · ${sched.date}`;
+      subEl.textContent = sched.is_special_working_day
+        ? `Special working day — following ${sched.effective_day} timetable`
+        : sched.is_holiday
+        ? `Holiday: ${sched.holiday_title || "No classes"}`
+        : `Effective schedule: ${sched.effective_day}`;
+      badgeEl.textContent = `${sched.total_classes} class${sched.total_classes === 1 ? "" : "es"}`;
+
+      if (sched.is_holiday && !sched.is_special_working_day) {
+        bannerEl.textContent = `🎉 Holiday: ${sched.holiday_title || "College closed"}`;
+        bannerEl.classList.remove("hidden");
+      } else if (sched.is_special_working_day) {
+        bannerEl.textContent = `📌 Special Working Day: Follows ${sched.effective_day} timetable${sched.special_note ? ` (${sched.special_note})` : ""}`;
+        bannerEl.classList.remove("hidden");
+      } else {
+        bannerEl.classList.add("hidden");
+      }
+
+      const items = sched.classes || [];
+      if (!items.length) {
+        listEl.innerHTML = `<div class="empty-inline">No classes scheduled on ${escHtml(sched.date)}.</div>`;
+      } else {
+        listEl.innerHTML = items
+          .map(
+            (c) => `
+            <div class="timeline-item ${c.class_type === "lab" ? "is-lab" : ""}">
+              <div class="timeline-time">${escHtml(c.start_display)}<span>${escHtml(c.end_display)}</span></div>
+              <div class="timeline-body">
+                <strong>${escHtml(c.subject)}${c.subject_code ? ` <span class="muted-text" style="font-weight:400;">(${escHtml(c.subject_code)})</span>` : ""}</strong>
+                <div class="timeline-meta">${c.classroom ? `🏫 ${escHtml(c.classroom)}` : "Room: As assigned"}${c.faculty ? ` · ${escHtml(c.faculty)}` : ""}</div>
+                ${c.note ? `<div class="muted-text" style="font-size:0.78rem;">Note: ${escHtml(c.note)}</div>` : ""}
+              </div>
+              <span class="badge ${c.class_type === "lab" ? "badge-blue" : "badge-neutral"}">${escHtml(c.class_type || "lecture")}</span>
+            </div>
+          `
+          )
+          .join("");
+      }
+
+      if (scrollToCard) {
+        document.getElementById("month-selected-card").scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    } catch (err) {
+      listEl.innerHTML = `<div class="empty-inline">${escHtml(err.message)}</div>`;
+    }
+  }
+
   async function load() {
     try {
       const res = await API.get("/api/timetable/weekly");
@@ -260,12 +401,36 @@ const TimetableView = (() => {
         ? `Version v${res.timetable_version} · ${res.timetable_filename}`
         : "No active timetable";
       renderGrid();
+      if (viewMode === "monthly") {
+        await loadMonth(calYear, calMonth, selectedDate || todayISTISO());
+      }
     } catch (err) {
       showToast(err.message || "Could not load weekly timetable.", "error");
     }
   }
 
   function init() {
+    document.querySelectorAll("#timetable-mode-pills .day-pill").forEach((pill) => {
+      pill.addEventListener("click", () => switchMode(pill.dataset.ttMode));
+    });
+    document.getElementById("month-prev-btn").addEventListener("click", () => {
+      let y = calYear;
+      let m = calMonth - 1;
+      if (m < 1) { m = 12; y -= 1; }
+      loadMonth(y, m);
+    });
+    document.getElementById("month-next-btn").addEventListener("click", () => {
+      let y = calYear;
+      let m = calMonth + 1;
+      if (m > 12) { m = 1; y += 1; }
+      loadMonth(y, m);
+    });
+    document.getElementById("month-today-btn").addEventListener("click", () => {
+      const today = todayISTISO();
+      const [y, m] = today.split("-").map(Number);
+      loadMonth(y, m, today);
+    });
+
     document.querySelectorAll("#weekly-day-pills .day-pill").forEach((pill) => {
       pill.addEventListener("click", () => {
         activeDayFilter = pill.dataset.day;

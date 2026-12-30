@@ -421,27 +421,74 @@
         <div class="page-header">
           <div>
             <p class="page-eyebrow" id="weekly-version-label">Active Timetable</p>
-            <h1 id="weekly-heading">Weekly Timetable</h1>
+            <h1 id="weekly-heading">Weekly &amp; Monthly Timetable</h1>
           </div>
           <div class="header-actions">
+            <div class="day-pills" id="timetable-mode-pills" style="margin:0;" role="tablist" aria-label="View mode">
+              <button type="button" class="day-pill active" data-tt-mode="weekly">Weekly</button>
+              <button type="button" class="day-pill" data-tt-mode="monthly">Monthly</button>
+            </div>
             <button type="button" id="open-add-class-btn" class="btn btn-glass">+ Add Class</button>
             <button type="button" id="open-manage-btn" class="btn btn-glass">Holidays &amp; Changes</button>
             <button type="button" id="open-versions-btn" class="btn btn-primary">Versions</button>
           </div>
         </div>
 
-        <!-- Day Filter Pills (responsive) -->
-        <div class="day-pills" id="weekly-day-pills" role="tablist" aria-label="Filter day">
-          <button type="button" class="day-pill active" data-day="ALL">All Days</button>
-          <button type="button" class="day-pill" data-day="Monday">Mon</button>
-          <button type="button" class="day-pill" data-day="Tuesday">Tue</button>
-          <button type="button" class="day-pill" data-day="Wednesday">Wed</button>
-          <button type="button" class="day-pill" data-day="Thursday">Thu</button>
-          <button type="button" class="day-pill" data-day="Friday">Fri</button>
-          <button type="button" class="day-pill" data-day="Saturday">Sat</button>
+        <!-- Weekly Pane -->
+        <div id="timetable-weekly-pane">
+          <div class="day-pills" id="weekly-day-pills" role="tablist" aria-label="Filter day">
+            <button type="button" class="day-pill active" data-day="ALL">All Days</button>
+            <button type="button" class="day-pill" data-day="Monday">Mon</button>
+            <button type="button" class="day-pill" data-day="Tuesday">Tue</button>
+            <button type="button" class="day-pill" data-day="Wednesday">Wed</button>
+            <button type="button" class="day-pill" data-day="Thursday">Thu</button>
+            <button type="button" class="day-pill" data-day="Friday">Fri</button>
+            <button type="button" class="day-pill" data-day="Saturday">Sat</button>
+          </div>
+
+          <div id="weekly-grid" class="weekly-grid"></div>
         </div>
 
-        <div id="weekly-grid" class="weekly-grid"></div>
+        <!-- Monthly Calendar Pane -->
+        <div id="timetable-monthly-pane" class="hidden">
+          <div class="glass-card month-calendar-card">
+            <div class="month-cal-header">
+              <div class="month-cal-title-wrap">
+                <h2 id="month-cal-title">Month Year</h2>
+                <span class="muted-text" id="month-cal-sub">Click any date to open its schedule</span>
+              </div>
+              <div class="header-actions" style="gap:8px;">
+                <button type="button" id="month-prev-btn" class="icon-btn" aria-label="Previous month">‹</button>
+                <button type="button" id="month-today-btn" class="btn btn-glass" style="padding:7px 14px;font-size:0.84rem;">Today</button>
+                <button type="button" id="month-next-btn" class="icon-btn" aria-label="Next month">›</button>
+              </div>
+            </div>
+
+            <div class="month-weekdays" aria-hidden="true">
+              <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+            </div>
+            <div id="month-cal-grid" class="month-cal-grid"></div>
+
+            <div class="month-legend">
+              <span><i class="legend-dot is-class"></i>Classes</span>
+              <span><i class="legend-dot is-holiday"></i>Holiday</span>
+              <span><i class="legend-dot is-special"></i>Special Working Day</span>
+              <span><i class="legend-dot is-override"></i>Override</span>
+            </div>
+          </div>
+
+          <div id="month-selected-card" class="glass-card section-spacer">
+            <div class="card-header-inline">
+              <div>
+                <h3 id="month-selected-title">Selected Date</h3>
+                <p class="muted-text" id="month-selected-sub">Tap a date in the calendar above</p>
+              </div>
+              <span class="badge badge-blue" id="month-selected-badge">0 classes</span>
+            </div>
+            <div id="month-selected-banner" class="info-banner hidden"></div>
+            <div id="month-selected-list" class="timeline-list"></div>
+          </div>
+        </div>
       </section>
 
       <!-- ── VIEW 5: NOTIFICATION SETTINGS ─────────── -->

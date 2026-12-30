@@ -630,3 +630,18 @@ def test_complete_end_to_end_workflow(client_and_db):
         json={"email": "nobody@college.edu"},
     )
     assert missing_apply.status_code == 404
+
+    # ── Stage 15: Monthly Timetable Calendar API & Date Lookup ──
+    month_res = client.get("/api/timetable/month?year=2026&month=12", headers=headers)
+    assert month_res.status_code == 200, month_res.text
+    m_data = month_res.json()
+    assert m_data["month"] == 12
+    assert m_data["days_in_month"] == 31
+    assert len(m_data["days"]) == 31
+    # Check Monday 2026-12-07 has the cloned AI Fundamentals class
+    dec7 = next(d for d in m_data["days"] if d["date"] == "2026-12-07")
+    assert dec7["day_name"] == "Monday"
+    assert dec7["total_classes"] >= 1
+    date_res = client.get("/api/timetable/date?date=2026-12-07", headers=headers)
+    assert date_res.status_code == 200
+    assert any(c["subject"] == "AI Fundamentals" for c in date_res.json()["classes"])

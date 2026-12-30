@@ -434,3 +434,74 @@ class NotificationHistoryItem {
         metaMessageId: json['meta_message_id'] as String? ?? '',
       );
 }
+
+class MonthDaySummary {
+  const MonthDaySummary({
+    required this.date,
+    required this.day,
+    required this.dayName,
+    required this.effectiveDay,
+    required this.totalClasses,
+    required this.isHoliday,
+    required this.holidayTitle,
+    required this.isSpecialWorkingDay,
+    required this.hasOverrides,
+  });
+
+  final String date;
+  final int day;
+  final String dayName;
+  final String effectiveDay;
+  final int totalClasses;
+  final bool isHoliday;
+  final String holidayTitle;
+  final bool isSpecialWorkingDay;
+  final bool hasOverrides;
+
+  factory MonthDaySummary.fromJson(Map<String, dynamic> json) => MonthDaySummary(
+        date: json['date'] as String? ?? '',
+        day: (json['day'] as num?)?.toInt() ?? 1,
+        dayName: json['day_name'] as String? ?? '',
+        effectiveDay: json['effective_day'] as String? ?? '',
+        totalClasses: (json['total_classes'] as num?)?.toInt() ?? 0,
+        isHoliday: json['is_holiday'] as bool? ?? false,
+        holidayTitle: json['holiday_title'] as String? ?? '',
+        isSpecialWorkingDay: json['is_special_working_day'] as bool? ?? false,
+        hasOverrides: json['has_overrides'] as bool? ?? false,
+      );
+}
+
+class MonthCalendarData {
+  const MonthCalendarData({
+    required this.year,
+    required this.month,
+    required this.monthName,
+    required this.firstWeekday,
+    required this.daysInMonth,
+    required this.todayIso,
+    required this.hasDatedTimetable,
+    required this.days,
+  });
+
+  final int year;
+  final int month;
+  final String monthName;
+  final int firstWeekday; // 0=Sun..6=Sat
+  final int daysInMonth;
+  final String todayIso;
+  final bool hasDatedTimetable;
+  final List<MonthDaySummary> days;
+
+  factory MonthCalendarData.fromJson(Map<String, dynamic> json) => MonthCalendarData(
+        year: (json['year'] as num?)?.toInt() ?? 2026,
+        month: (json['month'] as num?)?.toInt() ?? 1,
+        monthName: json['month_name'] as String? ?? '',
+        firstWeekday: (json['first_weekday'] as num?)?.toInt() ?? 0,
+        daysInMonth: (json['days_in_month'] as num?)?.toInt() ?? 30,
+        todayIso: json['today_iso'] as String? ?? '',
+        hasDatedTimetable: json['has_dated_timetable'] as bool? ?? false,
+        days: (json['days'] as List<dynamic>? ?? [])
+            .map((e) => MonthDaySummary.fromJson(e as Map<String, dynamic>))
+            .toList(),
+      );
+}

@@ -336,3 +336,129 @@ def build_dashboard_payload(db: Session, user: User) -> dict:
             "timetable_filename": active_tt.filename if active_tt else "",
         },
     }
+
+
+def build_month_calendar(db: Session, user: User, year: int, month: int) -> dict:
+    """
+    Build a fast, lightweight summary for every day in (year, month).
+    Runs only 4 SQL queries total regardless of month length so Render Free stays snappy.
+    """
+    import calendar
+
+    tz = user.timezone or "Asia/Kolkata"
+    today_str = now_in_tz(tz).strftime("%Y-%m-%d")
+    _, days_in_month = calendar.monthrange(year, month)
+    # calendar.weekday returns 0=Mon..6=Sun; convert to 0=Sun..6=Sat for standard calendar grids
+    first_dt = datetime(year, month, 1)
+    first_sunday_offset = (first_dt.weekday() + 1) % 7
+    month_start = f"{year:04d}-{month:02d}-01"
+    month_end = f"{year:04d}-{month:02d}-{days_in_month:02d}"
+
+    active_tt = get_active_timetable(db, user.id)
+    has_dated = False
+    dated_counts: dict[str, int] = {}
+    weekday_counts: dict[str, int] = {}
+
+    if active_tt:
+        all_classes = (
+            db.execute(
+                select(
+                    TimetableClass.day,
+                    TimetableClass.class_date,
+                    TimetableClass.is_free,
+                    TimetableClass.class_type,
+                ).where(TimetableClass.timetable_id == active_tt.id)
+            ).all()
+        )
+        for day_name, c_date, is_free, c_type in all_classes:
+            if c_date:
+                has_dated = True
+            if is_free or c_type == "break":
+                continue
+            if c_date:
+                if month_start <= c_date <= month_end:
+                    dated_counts[c_date] = dated_counts.get(c_date, 0) + 1
+            else:
+                weekday_counts[day_name] = weekday_counts.get(day_name, 0) + 1
+
+    holidays = {
+        h.date: h.title
+        for h in db.execute(
+            select(Holiday).where(
+                Holiday.user_id == user.id,
+                Holiday.date >= month_start,
+                Holiday.date <= month_end,
+            )
+        ).scalars().all()
+    }
+
+    specials = {
+        s.date: s
+        for s in db.execute(
+            select(SpecialWorkingDay).where(
+                SpecialWorkingDay.user_id == user.id,
+                SpecialWorkingDay.date >= month_start,
+                SpecialWorkingDay.date <= month_end,
+            )
+        ).scalars().all()
+    }
+
+    override_counts: dict[str, tuple[int, int]] = {}  # date -> (adds, cancels)
+    for ov in db.execute(
+        select(ClassOverride).where(
+            ClassOverride.user_id == user.id,
+            ClassOverride.date >= month_start,
+            ClassOverride.date <= month_end,
+        )
+    ).scalars().all():
+        adds, cancels = override_counts.get(ov.date, (0, 0))
+        if ov.action == "add":
+            adds += 1
+        elif ov.action == "cancel":
+            cancels += 1
+        override_counts[ov.date] = (adds, cancels)
+
+    days: list[dict] = []
+    for d_num in range(1, days_in_month + 1):
+        dt = datetime(year, month, d_num)
+        iso = f"{year:04d}-{month:02d}-{d_num:02d}"
+        nat_day = weekday_name(dt)
+        sp = specials.get(iso)
+        eff_day = sp.follow_day if sp else nat_day
+        hol_title = holidays.get(iso, "")
+        is_hol = bool(hol_title) and sp is None
+        adds, cancels = override_counts.get(iso, (0, 0))
+
+        if not active_tt or is_hol:
+            total = 0
+        elif has_dated:
+            base = dated_counts.get(iso, 0)
+            total = max(0, base + adds - cancels)
+        else:
+            base = weekday_counts.get(eff_day, 0)
+            total = max(0, base + adds - cancels)
+
+        days.append({
+            "date": iso,
+            "day": d_num,
+            "day_name": nat_day,
+            "effective_day": eff_day,
+            "total_classes": total,
+            "is_holiday": is_hol,
+            "holiday_title": hol_title,
+            "is_special_working_day": sp is not None,
+            "special_note": sp.note if sp else "",
+            "has_overrides": (adds + cancels) > 0,
+        })
+
+    return {
+        "year": year,
+        "month": month,
+        "month_name": calendar.month_name[month],
+        "first_weekday": first_sunday_offset,
+        "days_in_month": days_in_month,
+        "today_iso": today_str,
+        "has_timetable": active_tt is not None,
+        "has_dated_timetable": has_dated,
+        "days": days,
+    }
