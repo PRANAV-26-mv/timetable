@@ -54,6 +54,7 @@ def _run_column_migrations() -> None:
             ("phone_otp_hash", "VARCHAR(255) NOT NULL DEFAULT ''"),
             ("phone_otp_expires_at", "DATETIME"),
             ("is_super_admin", "BOOLEAN NOT NULL DEFAULT 0"),
+            ("service_paused", "BOOLEAN NOT NULL DEFAULT 0"),
         ],
         "notification_settings": [
             ("sms_enabled", "BOOLEAN NOT NULL DEFAULT 0"),
@@ -86,6 +87,7 @@ def _run_column_migrations() -> None:
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_otp_hash VARCHAR(255) NOT NULL DEFAULT ''",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_otp_expires_at TIMESTAMPTZ",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS is_super_admin BOOLEAN NOT NULL DEFAULT FALSE",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS service_paused BOOLEAN NOT NULL DEFAULT FALSE",
             "ALTER TABLE notification_settings ADD COLUMN IF NOT EXISTS sms_enabled BOOLEAN NOT NULL DEFAULT FALSE",
             "ALTER TABLE notification_settings ADD COLUMN IF NOT EXISTS sms_fallback_enabled BOOLEAN NOT NULL DEFAULT TRUE",
             "ALTER TABLE notification_settings ADD COLUMN IF NOT EXISTS android_notifications_enabled BOOLEAN NOT NULL DEFAULT TRUE",

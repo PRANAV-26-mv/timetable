@@ -36,6 +36,7 @@ class User(Base):
     whatsapp_consent: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     whatsapp_consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     is_super_admin: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    service_paused: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
 
     timetables: Mapped[list[Timetable]] = relationship("Timetable", back_populates="user", cascade="all, delete-orphan")
@@ -208,3 +209,14 @@ class UploadDraft(Base):
     extraction_method: Mapped[str] = mapped_column(String(64), default="pdfplumber", nullable=False)
     extracted_json: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class SystemControl(Base):
+    """Stores persistent global toggles (e.g., global_service_paused) controllable by Super Admin."""
+
+    __tablename__ = "system_control"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    key: Mapped[str] = mapped_column(String(80), unique=True, index=True, nullable=False)
+    value: Mapped[str] = mapped_column(String(255), default="", nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)

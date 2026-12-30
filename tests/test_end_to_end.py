@@ -538,3 +538,41 @@ def test_complete_end_to_end_workflow(client_and_db):
     )
     assert adm_pw.status_code == 200
     assert client.post("/api/auth/login", json={"email": "ananya@college.edu", "password": "AdminResetPass1"}).status_code == 200
+
+    # ── Stage 13: Global Stop/Resume Service & Per-Email Pause ──
+    assert client.post("/api/admin/service-control", headers=headers, json={"paused": True}).status_code == 403
+    assert client.post("/api/admin/users/service-by-email", headers=headers, json={"email": "ananya@college.edu", "paused": True}).status_code == 403
+
+    # Stop global service
+    g_stop = client.post("/api/admin/service-control", headers=admin_headers, json={"paused": True})
+    assert g_stop.status_code == 200
+    assert g_stop.json()["global_service_paused"] is True
+    assert client.get("/api/health").json()["global_service_paused"] is True
+
+    # Scheduler tick respects global pause
+    with TestSession() as db:
+        paused_tick = run_scheduler_tick(db)
+        assert paused_tick.get("global_service_paused") is True
+
+    # Resume global service
+    g_resume = client.post("/api/admin/service-control", headers=admin_headers, json={"paused": False})
+    assert g_resume.status_code == 200
+    assert g_resume.json()["global_service_paused"] is False
+
+    # Stop and resume service for a particular email
+    e_stop = client.post(
+        "/api/admin/users/service-by-email",
+        headers=admin_headers,
+        json={"email": "ananya@college.edu", "paused": True},
+    )
+    assert e_stop.status_code == 200
+    assert e_stop.json()["service_paused"] is True
+    assert client.get("/api/auth/me", headers=headers).json()["service_paused"] is True
+
+    e_resume = client.patch(
+        f"/api/admin/users/{student_id}/service",
+        headers=admin_headers,
+        json={"paused": False},
+    )
+    assert e_resume.status_code == 200
+    assert e_resume.json()["service_paused"] is False

@@ -16,16 +16,14 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
-/// REST API client for the existing Smart Timetable AI FastAPI backend.
-/// Persists backend URL reliably in SharedPreferences (plus SecureStorage mirror)
-/// so it never resets across app restarts or Android Keystore quirks.
+/// REST API client for Smart Timetable AI.
+/// The production backend URL is baked directly into the APK (never shown in the UI).
 class ApiService {
   static const _kTokenKey = 'st_jwt_token';
-  static const _kBaseUrlKey = 'st_backend_base_url';
-  static const String defaultBaseUrl = 'http://10.0.2.2:8000'; // Android emulator -> host localhost:8000
+  static const String baseUrlFixed = 'https://smart-timetable-ai.onrender.com';
 
   final _storage = const FlutterSecureStorage();
-  String _baseUrl = defaultBaseUrl;
+  final String _baseUrl = baseUrlFixed;
   String? _token;
 
   String get baseUrl => _baseUrl;
@@ -33,19 +31,6 @@ class ApiService {
 
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
-    String? storedUrl = prefs.getString(_kBaseUrlKey);
-    if (storedUrl == null || storedUrl.trim().isEmpty) {
-      try {
-        storedUrl = await _storage.read(key: _kBaseUrlKey);
-      } catch (_) {}
-      if (storedUrl != null && storedUrl.trim().isNotEmpty) {
-        await prefs.setString(_kBaseUrlKey, _normalizeUrl(storedUrl));
-      }
-    }
-    if (storedUrl != null && storedUrl.trim().isNotEmpty) {
-      _baseUrl = _normalizeUrl(storedUrl);
-    }
-
     try {
       _token = await _storage.read(key: _kTokenKey);
     } catch (_) {
@@ -53,38 +38,6 @@ class ApiService {
     }
     if ((_token == null || _token!.isEmpty)) {
       _token = prefs.getString(_kTokenKey);
-    }
-  }
-
-  String _normalizeUrl(String raw) {
-    var clean = raw.trim();
-    // Strip common accidentally pasted suffixes like /api/health or /docs
-    for (final suffix in ['/api/health', '/docs', '/api']) {
-      if (clean.toLowerCase().endsWith(suffix)) {
-        clean = clean.substring(0, clean.length - suffix.length);
-      }
-    }
-    while (clean.endsWith('/')) {
-      clean = clean.substring(0, clean.length - 1);
-    }
-    if (!clean.startsWith('http://') && !clean.startsWith('https://')) {
-      // Default public domains to https://, keep raw IPs/localhost as http://
-      final isLocalOrIp = clean.startsWith('localhost') ||
-          RegExp(r'^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}').hasMatch(clean);
-      clean = '${isLocalOrIp ? 'http' : 'https'}://$clean';
-    }
-    return clean;
-  }
-
-  Future<void> setBaseUrl(String raw) async {
-    final normalized = _normalizeUrl(raw);
-    _baseUrl = normalized;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_kBaseUrlKey, normalized);
-    try {
-      await _storage.write(key: _kBaseUrlKey, value: normalized);
-    } catch (_) {
-      // SharedPreferences already persisted the URL reliably
     }
   }
 
@@ -362,5 +315,113 @@ class ApiService {
     } catch (_) {
       // Non-blocking telemetry
     }
+  }
+
+  // ── Super Admin APIs ────────────────────────────────────────
+  Future<Map<String, dynamic>> fetchAdminOverview() async {
+    final resp = await http
+        .get(Uri.parse('$_baseUrl/api/admin/overview'), headers: _headers())
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(resp) as Map<String, dynamic>;
+  }
+
+  Future<List<Map<String, dynamic>>> fetchAdminUsers({String search = ''}) async {
+    final q = Uri.encodeQueryComponent(search.trim());
+    final resp = await http
+        .get(Uri.parse('$_baseUrl/api/admin/users?search=$q'), headers: _headers())
+        .timeout(const Duration(seconds: 15));
+    final list = _handleResponse(resp) as List<dynamic>;
+    return list.cast<Map<String, dynamic>>();
+  }
+
+  Future<Map<String, dynamic>> setGlobalServicePaused(bool paused) async {
+    final resp = await http
+        .post(
+          Uri.parse('$_baseUrl/api/admin/service-control'),
+          headers: _headers(),
+          body: jsonEncode({'paused': paused}),
+        )
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(resp) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> setUserServicePaused(int userId, bool paused) async {
+    final resp = await http
+        .patch(
+          Uri.parse('$_baseUrl/api/admin/users/$userId/service'),
+          headers: _headers(),
+          body: jsonEncode({'paused': paused}),
+        )
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(resp) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> setUserServiceByEmail(String email, bool paused) async {
+    final resp = await http
+        .post(
+          Uri.parse('$_baseUrl/api/admin/users/service-by-email'),
+          headers: _headers(),
+          body: jsonEncode({'email': email.trim(), 'paused': paused}),
+        )
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(resp) as Map<String, dynamic>;
+  }
+
+  Future<void> adminResetUserPassword(int userId, String newPassword) async {
+    final resp = await http
+        .patch(
+          Uri.parse('$_baseUrl/api/admin/users/$userId/reset-password'),
+          headers: _headers(),
+          body: jsonEncode({'new_password': newPassword}),
+        )
+        .timeout(const Duration(seconds: 15));
+    _handleResponse(resp);
+  }
+
+  Future<void> adminUpdateUserRole(int userId, bool makeAdmin) async {
+    final resp = await http
+        .patch(
+          Uri.parse('$_baseUrl/api/admin/users/$userId/role'),
+          headers: _headers(),
+          body: jsonEncode({'is_super_admin': makeAdmin}),
+        )
+        .timeout(const Duration(seconds: 15));
+    _handleResponse(resp);
+  }
+
+  Future<void> adminDeleteUser(int userId) async {
+    final resp = await http
+        .delete(Uri.parse('$_baseUrl/api/admin/users/$userId'), headers: _headers())
+        .timeout(const Duration(seconds: 15));
+    _handleResponse(resp);
+  }
+
+  Future<List<Map<String, dynamic>>> fetchAdminTimetables() async {
+    final resp = await http
+        .get(Uri.parse('$_baseUrl/api/admin/timetables'), headers: _headers())
+        .timeout(const Duration(seconds: 15));
+    final list = _handleResponse(resp) as List<dynamic>;
+    return list.cast<Map<String, dynamic>>();
+  }
+
+  Future<List<Map<String, dynamic>>> fetchAdminNotifications({
+    String channel = 'all',
+    String status = 'all',
+  }) async {
+    final resp = await http
+        .get(
+          Uri.parse('$_baseUrl/api/admin/notifications?channel=$channel&status=$status&limit=100'),
+          headers: _headers(),
+        )
+        .timeout(const Duration(seconds: 15));
+    final list = _handleResponse(resp) as List<dynamic>;
+    return list.cast<Map<String, dynamic>>();
+  }
+
+  Future<Map<String, dynamic>> adminRunSchedulerNow() async {
+    final resp = await http
+        .post(Uri.parse('$_baseUrl/api/admin/run-scheduler-now'), headers: _headers())
+        .timeout(const Duration(seconds: 25));
+    return _handleResponse(resp) as Map<String, dynamic>;
   }
 }

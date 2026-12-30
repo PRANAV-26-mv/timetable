@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from sqlalchemy.orm import Session
 
 from backend.models import NotificationSettings, User
+from backend.services.control_service import is_global_service_paused
 from backend.services.sms_service import send_and_record_sms
 from backend.services.whatsapp_service import send_and_record_notification
 
@@ -52,6 +53,18 @@ def dispatch_schedule_notification(
       - automatic SMS fallback when WhatsApp delivery fails and sms_fallback_enabled is True
     """
     result = DispatchResult()
+
+    if not bypass_enabled_check:
+        if is_global_service_paused(db):
+            result.whatsapp_status = "skipped"
+            result.sms_status = "skipped"
+            result.errors.append("Global service is paused by Super Admin.")
+            return result
+        if getattr(user, "service_paused", False):
+            result.whatsapp_status = "skipped"
+            result.sms_status = "skipped"
+            result.errors.append("Notification service is paused for this account by Super Admin.")
+            return result
 
     if bypass_enabled_check:
         send_wa = (cfg.delivery_mode in {"whatsapp_only", "both"}) or (not cfg.sms_enabled and cfg.whatsapp_enabled)

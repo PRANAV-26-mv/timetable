@@ -15,6 +15,7 @@ from backend.models import (
     TimetableClass,
     User,
 )
+from backend.services.control_service import is_global_service_paused, set_global_service_paused
 from backend.services.notification_scheduler import get_scheduler_status, run_scheduler_tick
 from backend.services.ocr_service import is_ocr_available
 from backend.services.sms_service import is_sms_configured
@@ -29,6 +30,15 @@ class RoleUpdateRequest(BaseModel):
 
 class AdminResetPasswordRequest(BaseModel):
     new_password: str = Field(min_length=6, max_length=128)
+
+
+class ServiceControlRequest(BaseModel):
+    paused: bool
+
+
+class ServiceByEmailRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=255)
+    paused: bool
 
 
 @router.get("/overview")
@@ -73,6 +83,7 @@ def admin_overview(
             "database": db_kind,
             "timezone": cfg.timezone,
             "ist_now": now_in_tz("Asia/Kolkata").isoformat(),
+            "global_service_paused": is_global_service_paused(db),
             "whatsapp_test_mode": cfg.whatsapp_test_mode,
             "whatsapp_env_configured": bool(cfg.whatsapp_phone_number_id and cfg.whatsapp_access_token),
             "sms_test_mode": cfg.sms_test_mode,
@@ -109,6 +120,7 @@ def admin_list_users(
             "phone_verified": bool(u.phone_verified),
             "whatsapp_consent": bool(u.whatsapp_consent),
             "is_super_admin": bool(u.is_super_admin),
+            "service_paused": bool(u.service_paused),
             "created_at": u.created_at.isoformat() if u.created_at else "",
             "delivery_mode": ns.delivery_mode if ns else "whatsapp_only",
             "notification_time": ns.notification_time if ns else "07:00",
@@ -136,6 +148,62 @@ def admin_update_role(
     db.commit()
     db.refresh(target)
     return {"id": target.id, "email": target.email, "is_super_admin": bool(target.is_super_admin)}
+
+
+@router.post("/service-control")
+def admin_set_global_service(
+    payload: ServiceControlRequest,
+    _admin: User = Depends(require_super_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    paused = set_global_service_paused(db, payload.paused)
+    return {
+        "status": "paused" if paused else "active",
+        "global_service_paused": paused,
+    }
+
+
+@router.patch("/users/{user_id}/service")
+def admin_set_user_service(
+    user_id: int,
+    payload: ServiceControlRequest,
+    _admin: User = Depends(require_super_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    target = db.get(User, user_id)
+    if not target:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+    target.service_paused = payload.paused
+    db.commit()
+    db.refresh(target)
+    return {
+        "id": target.id,
+        "email": target.email,
+        "service_paused": bool(target.service_paused),
+    }
+
+
+@router.post("/users/service-by-email")
+def admin_set_user_service_by_email(
+    payload: ServiceByEmailRequest,
+    _admin: User = Depends(require_super_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    email_norm = payload.email.strip().lower()
+    target = db.execute(select(User).where(User.email == email_norm)).scalar_one_or_none()
+    if not target:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"No user found with email '{email_norm}'.",
+        )
+    target.service_paused = payload.paused
+    db.commit()
+    db.refresh(target)
+    return {
+        "id": target.id,
+        "email": target.email,
+        "service_paused": bool(target.service_paused),
+    }
 
 
 @router.patch("/users/{user_id}/reset-password")

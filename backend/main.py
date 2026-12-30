@@ -10,8 +10,9 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend.config import PROJECT_ROOT, get_settings
-from backend.database import DATABASE_URL, init_db
+from backend.database import DATABASE_URL, SessionLocal, init_db
 from backend.routes import admin, auth, notifications, settings as settings_route, timetable, upload
+from backend.services.control_service import is_global_service_paused
 from backend.services.notification_scheduler import get_scheduler_status, start_scheduler, stop_scheduler
 from backend.services.ocr_service import is_ocr_available
 from backend.services.sms_service import is_sms_configured
@@ -62,11 +63,14 @@ def create_app() -> FastAPI:
 
     @app.get("/api/health", tags=["System"])
     def health() -> dict:
+        with SessionLocal() as db:
+            paused = is_global_service_paused(db)
         return {
             "status": "ok",
             "app": cfg.app_name,
             "database": "SQLite" if DATABASE_URL.startswith("sqlite") else "PostgreSQL",
             "timezone": cfg.timezone,
+            "global_service_paused": paused,
             "ist_now": now_in_tz("Asia/Kolkata").isoformat(),
             "whatsapp_test_mode": cfg.whatsapp_test_mode,
             "sms_test_mode": cfg.sms_test_mode,

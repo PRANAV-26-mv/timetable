@@ -716,9 +716,19 @@
             <h1 id="admin-heading">Super Admin Panel</h1>
           </div>
           <div class="header-actions">
+            <span id="admin-global-service-badge" class="badge badge-green">Service Active</span>
+            <button type="button" id="admin-toggle-global-btn" class="btn btn-danger">Stop Service</button>
             <button type="button" id="admin-run-scheduler-btn" class="btn btn-glass">Run Scheduler Tick Now</button>
             <button type="button" id="admin-refresh-btn" class="btn btn-primary">Refresh</button>
           </div>
+        </div>
+
+        <div class="glass-card" style="margin-bottom:18px;padding:16px 20px;">
+          <form id="admin-email-service-form" class="inline-form" style="grid-template-columns:1fr auto auto;">
+            <input type="email" id="admin-service-email" required placeholder="Enter user email to stop or resume service…">
+            <button type="submit" data-email-action="pause" class="btn btn-danger">Stop for Email</button>
+            <button type="submit" data-email-action="resume" class="btn btn-glass">Resume for Email</button>
+          </form>
         </div>
 
         <div class="kpi-grid" id="admin-kpi-grid">

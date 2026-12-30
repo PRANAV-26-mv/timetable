@@ -28,11 +28,12 @@ class TodayScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final firstName = (user?.name ?? 'Student').split(' ').first;
     final hasTimetable = dashboard != null && dashboard!.timetableVersion > 0;
+    final isPaused = user?.servicePaused == true;
 
     return RefreshIndicator(
       onRefresh: onRefresh,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(18, 12, 18, 110),
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 118),
         children: [
           Row(
             children: [
@@ -42,31 +43,72 @@ class TodayScreen extends StatelessWidget {
                   children: [
                     Text(
                       dashboard?.today.dayName.isNotEmpty == true
-                          ? '${dashboard!.today.dayName} · ${dashboard!.today.date}'
-                          : 'Asia/Kolkata (IST)',
-                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppTheme.textMuted),
+                          ? '${dashboard!.today.dayName.toUpperCase()} · ${dashboard!.today.date}'
+                          : 'SMART TIMETABLE · IST',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.9,
+                        color: AppTheme.textMuted,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       'Hello, $firstName',
-                      style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w800, letterSpacing: -0.6, color: AppTheme.textPrimary),
+                      style: const TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.7,
+                        color: AppTheme.textPrimary,
+                      ),
                     ),
                   ],
                 ),
               ),
-              IconButton.filledTonal(
-                onPressed: onGoSettings,
-                icon: const Icon(Icons.notifications_active_outlined),
+              Container(
+                decoration: BoxDecoration(
+                  color: AppTheme.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppTheme.border),
+                ),
+                child: IconButton(
+                  tooltip: 'Notification Settings',
+                  onPressed: onGoSettings,
+                  icon: const Icon(Icons.notifications_active_outlined, color: AppTheme.midnight),
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
+          if (isPaused)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: GlassCard(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                tintColor: AppTheme.redSoft,
+                borderColor: const Color(0x33DC2626),
+                borderRadius: 14,
+                child: const Row(
+                  children: [
+                    Icon(Icons.pause_circle_rounded, size: 19, color: AppTheme.red),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Notification service is paused for your account by Admin.',
+                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppTheme.red),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           if (isOffline)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: GlassCard(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 tintColor: AppTheme.amberSoft,
+                borderColor: const Color(0x33D97706),
                 borderRadius: 14,
                 child: const Row(
                   children: [
@@ -74,7 +116,7 @@ class TodayScreen extends StatelessWidget {
                     SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Offline mode — showing cached schedule. Local alarms remain active.',
+                        'Offline mode — showing saved schedule. Alarms stay active.',
                         style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppTheme.amber),
                       ),
                     ),
@@ -83,44 +125,51 @@ class TodayScreen extends StatelessWidget {
               ),
             ),
           if (!hasTimetable) ...[
-            const SizedBox(height: 36),
+            const SizedBox(height: 28),
             GlassCard(
+              gradient: AppTheme.heroGradient,
               padding: const EdgeInsets.all(28),
               child: Column(
                 children: [
                   Container(
-                    width: 60,
-                    height: 60,
+                    width: 62,
+                    height: 62,
                     decoration: BoxDecoration(
-                      color: AppTheme.accentSoft,
+                      color: const Color(0x26FFFFFF),
                       borderRadius: BorderRadius.circular(18),
                     ),
-                    child: const Icon(Icons.upload_file_rounded, color: AppTheme.accent, size: 30),
+                    child: const Icon(Icons.upload_file_rounded, color: Colors.white, size: 30),
                   ),
                   const SizedBox(height: 16),
                   const Text(
-                    'Upload your timetable PDF',
-                    style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+                    'Upload your timetable once',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Colors.white),
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    'Upload once to extract classes, sync with the cloud backend, and schedule exact daily alarms + WhatsApp/SMS alerts.',
+                    'Supports PDF, Excel (.xlsx) & CSV. Get exact alarms, class-start alerts, and daily WhatsApp/SMS schedules automatically.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 13.5, color: AppTheme.textSecondary, height: 1.45),
+                    style: TextStyle(fontSize: 13.5, color: Color(0xCCFFFFFF), height: 1.45),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 22),
                   FilledButton.icon(
                     onPressed: onGoUpload,
-                    icon: const Icon(Icons.picture_as_pdf_rounded),
-                    label: const Text('Upload Timetable PDF'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: AppTheme.midnight,
+                    ),
+                    icon: const Icon(Icons.upload_rounded),
+                    label: const Text('Upload Timetable'),
                   ),
                 ],
               ),
             ),
           ] else ...[
-            // Next Upcoming Class Hero
+            // Midnight Obsidian -> Electric Sapphire Hero Card
             GlassCard(
-              tintColor: const Color(0xE6EFF6FF),
+              gradient: AppTheme.heroGradient,
+              padding: const EdgeInsets.all(22),
+              borderRadius: 26,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -128,41 +177,63 @@ class TodayScreen extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       StatusBadge(
-                        label: dashboard!.nextClass != null ? 'Up Next' : 'All Clear',
-                        color: dashboard!.nextClass != null ? AppTheme.accent : AppTheme.green,
-                        background: dashboard!.nextClass != null ? AppTheme.accentSoft : AppTheme.greenSoft,
-                        icon: dashboard!.nextClass != null ? Icons.schedule_rounded : Icons.check_circle_outline_rounded,
+                        label: dashboard!.nextClass != null ? 'UP NEXT' : 'ALL CLEAR',
+                        color: Colors.white,
+                        background: const Color(0x28FFFFFF),
+                        icon: dashboard!.nextClass != null ? Icons.bolt_rounded : Icons.check_circle_rounded,
                       ),
                       StatusBadge(
-                        label: '$scheduledAlarmCount alarms set',
-                        color: AppTheme.green,
-                        background: AppTheme.greenSoft,
+                        label: '$scheduledAlarmCount alarms',
+                        color: const Color(0xFFA7F3D0),
+                        background: const Color(0x22059669),
                         icon: Icons.alarm_on_rounded,
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
                   if (dashboard!.nextClass != null) ...[
                     Text(
                       dashboard!.nextClass!.subject,
-                      style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, letterSpacing: -0.4),
+                      style: const TextStyle(
+                        fontSize: 23,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.5,
+                        color: Colors.white,
+                      ),
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '${dashboard!.nextClass!.startDisplay} – ${dashboard!.nextClass!.endDisplay}  ·  ${dashboard!.nextClass!.classroom.isNotEmpty ? dashboard!.nextClass!.classroom : "As assigned"}',
-                      style: const TextStyle(fontSize: 13.5, color: AppTheme.textSecondary, fontWeight: FontWeight.w500),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 6,
+                      children: [
+                        _HeroMeta(
+                          icon: Icons.schedule_rounded,
+                          text: '${dashboard!.nextClass!.startDisplay} – ${dashboard!.nextClass!.endDisplay}',
+                        ),
+                        _HeroMeta(
+                          icon: Icons.room_outlined,
+                          text: dashboard!.nextClass!.classroom.isNotEmpty
+                              ? dashboard!.nextClass!.classroom
+                              : 'As assigned',
+                        ),
+                        if (dashboard!.nextClass!.faculty.isNotEmpty)
+                          _HeroMeta(
+                            icon: Icons.person_outline_rounded,
+                            text: dashboard!.nextClass!.faculty,
+                          ),
+                      ],
                     ),
                   ] else ...[
                     const Text(
                       'No remaining classes today',
-                      style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+                      style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: Colors.white),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 6),
                     Text(
                       dashboard!.today.isHoliday
                           ? 'Holiday: ${dashboard!.today.holidayTitle}'
-                          : 'Review tomorrow’s schedule below or enjoy your free time.',
-                      style: const TextStyle(fontSize: 13.5, color: AppTheme.textSecondary),
+                          : 'You’re done for today. Preview tomorrow below.',
+                      style: const TextStyle(fontSize: 13.5, color: Color(0xCCFFFFFF)),
                     ),
                   ],
                 ],
@@ -173,39 +244,31 @@ class TodayScreen extends StatelessWidget {
             // KPI Metrics Row
             Row(
               children: [
-                Expanded(
-                  child: _KpiTile(
-                    label: 'Today',
-                    value: '${dashboard!.totalClassesToday}',
-                    sub: 'classes',
-                  ),
-                ),
+                Expanded(child: _KpiTile(label: 'Today', value: '${dashboard!.totalClassesToday}', sub: 'classes', accent: AppTheme.accent)),
                 const SizedBox(width: 10),
-                Expanded(
-                  child: _KpiTile(
-                    label: 'Breaks',
-                    value: '${dashboard!.freePeriodsToday}',
-                    sub: 'free slots',
-                  ),
-                ),
+                Expanded(child: _KpiTile(label: 'Breaks', value: '${dashboard!.freePeriodsToday}', sub: 'free slots', accent: AppTheme.green)),
                 const SizedBox(width: 10),
-                Expanded(
-                  child: _KpiTile(
-                    label: 'Version',
-                    value: 'v${dashboard!.timetableVersion}',
-                    sub: '${dashboard!.totalSubjects} subj.',
-                  ),
+                Expanded(child: _KpiTile(label: 'Version', value: 'v${dashboard!.timetableVersion}', sub: '${dashboard!.totalSubjects} subj.', accent: AppTheme.midnight)),
+              ],
+            ),
+            const SizedBox(height: 20),
+
+            // Today's Schedule List
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Today’s Schedule', style: TextStyle(fontSize: 17.5, fontWeight: FontWeight.w800)),
+                Text(
+                  '${dashboard!.today.classes.length} session(s)',
+                  style: const TextStyle(fontSize: 12.5, color: AppTheme.textMuted, fontWeight: FontWeight.w600),
                 ),
               ],
             ),
-            const SizedBox(height: 18),
-
-            // Today's Schedule List
-            const Text('Today’s Schedule', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
             const SizedBox(height: 10),
             if (dashboard!.today.isHoliday && !dashboard!.today.isSpecialWorkingDay)
               GlassCard(
                 tintColor: AppTheme.amberSoft,
+                borderColor: const Color(0x33D97706),
                 child: Text(
                   'Holiday today: ${dashboard!.today.holidayTitle.isNotEmpty ? dashboard!.today.holidayTitle : "No classes scheduled"}.',
                   style: const TextStyle(fontWeight: FontWeight.w600, color: AppTheme.amber),
@@ -221,7 +284,7 @@ class TodayScreen extends StatelessWidget {
             const SizedBox(height: 18),
             Text(
               'Tomorrow · ${dashboard!.tomorrow.dayName}',
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+              style: const TextStyle(fontSize: 17.5, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 10),
             if (dashboard!.tomorrow.classes.isEmpty)
@@ -268,11 +331,36 @@ class TodayScreen extends StatelessWidget {
   }
 }
 
+class _HeroMeta extends StatelessWidget {
+  const _HeroMeta({required this.icon, required this.text});
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 15, color: const Color(0xCCFFFFFF)),
+        const SizedBox(width: 5),
+        Flexible(
+          child: Text(
+            text,
+            style: const TextStyle(fontSize: 13, color: Color(0xEEFFFFFF), fontWeight: FontWeight.w500),
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _KpiTile extends StatelessWidget {
-  const _KpiTile({required this.label, required this.value, required this.sub});
+  const _KpiTile({required this.label, required this.value, required this.sub, required this.accent});
   final String label;
   final String value;
   final String sub;
+  final Color accent;
 
   @override
   Widget build(BuildContext context) {
@@ -283,8 +371,8 @@ class _KpiTile extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppTheme.textMuted)),
-          const SizedBox(height: 2),
-          Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
+          const SizedBox(height: 3),
+          Text(value, style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800, letterSpacing: -0.6, color: accent)),
           Text(sub, style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary)),
         ],
       ),
@@ -307,7 +395,7 @@ class _ClassTimelineCard extends StatelessWidget {
         children: [
           Container(
             width: 4,
-            height: 44,
+            height: 46,
             decoration: BoxDecoration(
               color: isLab ? AppTheme.accent : AppTheme.green,
               borderRadius: BorderRadius.circular(4),
@@ -319,7 +407,7 @@ class _ClassTimelineCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(cls.startDisplay, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppTheme.accent)),
+                Text(cls.startDisplay, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppTheme.accent)),
                 Text(cls.endDisplay, style: const TextStyle(fontSize: 11.5, color: AppTheme.textMuted)),
               ],
             ),
@@ -329,14 +417,17 @@ class _ClassTimelineCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(cls.subject, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 2),
+                const SizedBox(height: 3),
                 Text(
                   '${cls.classroom.isNotEmpty ? cls.classroom : "As assigned"}${cls.faculty.isNotEmpty ? " · ${cls.faculty}" : ""}',
-                  style: const TextStyle(fontSize: 12.5, color: AppTheme.textMuted),
+                  style: const TextStyle(fontSize: 12.2, color: AppTheme.textMuted),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
           ),
+          const SizedBox(width: 6),
           StatusBadge(
             label: cls.classType.toUpperCase(),
             color: isLab ? AppTheme.accent : AppTheme.textSecondary,

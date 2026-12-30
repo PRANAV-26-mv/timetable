@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from backend.config import get_settings
 from backend.database import SessionLocal
 from backend.models import NotificationSettings, User
+from backend.services.control_service import is_global_service_paused
 from backend.services.delivery_service import dispatch_schedule_notification
 from backend.services.schedule_service import resolve_schedule_for_date
 from backend.services.sms_service import format_sms_schedule_message
@@ -37,14 +38,19 @@ def run_scheduler_tick(db: Session | None = None) -> dict:
     summary = {"daily_sent": 0, "reminders_sent": 0, "previews_sent": 0, "fallbacks": 0, "errors": 0}
 
     try:
+        if is_global_service_paused(session):
+            logger.info("Global notification service is PAUSED by Super Admin — skipping scheduler tick.")
+            return {**summary, "global_service_paused": True}
+
         rows = session.execute(
             select(NotificationSettings, User)
             .join(User, User.id == NotificationSettings.user_id)
             .where(
+                User.service_paused.is_(False),
                 or_(
                     NotificationSettings.whatsapp_enabled.is_(True),
                     NotificationSettings.sms_enabled.is_(True),
-                )
+                ),
             )
         ).all()
 

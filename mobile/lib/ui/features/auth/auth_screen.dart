@@ -63,59 +63,6 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
-  Future<void> _editServerUrl() async {
-    final ctrl = TextEditingController(text: widget.api.baseUrl);
-    final saved = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Backend Server URL'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Use http://10.0.2.2:8000 for Android emulator, or your PC LAN IP / HTTPS cloud URL on a physical phone.',
-              style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: ctrl,
-              decoration: const InputDecoration(
-                labelText: 'FastAPI URL',
-                hintText: 'http://192.168.1.10:8000',
-              ),
-              keyboardType: TextInputType.url,
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text), child: const Text('Save')),
-        ],
-      ),
-    );
-    if (saved != null && saved.trim().isNotEmpty) {
-      await widget.api.setBaseUrl(saved);
-      if (!mounted) return;
-      setState(() {});
-      try {
-        final h = await widget.api.health();
-        final dbKind = h['database'] ?? 'OK';
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Saved & connected to ${widget.api.baseUrl} ($dbKind)')),
-          );
-        }
-      } catch (_) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Saved ${widget.api.baseUrl} — waking server or check URL.')),
-          );
-        }
-      }
-    }
-  }
-
   Future<void> _openForgotPasswordDialog() async {
     final emailCtrl = TextEditingController(text: _emailCtrl.text.trim());
     final codeCtrl = TextEditingController();
@@ -232,61 +179,70 @@ class _AuthScreenState extends State<AuthScreen> {
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(22),
+              padding: const EdgeInsets.all(20),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 440),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              width: 42,
-                              height: 42,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(13),
-                                gradient: const LinearGradient(
-                                  colors: [Color(0xFF0F172A), Color(0xFF2563EB)],
+                    // Sleek Midnight Hero Banner (no backend URL exposed!)
+                    GlassCard(
+                      gradient: AppTheme.heroGradient,
+                      padding: const EdgeInsets.all(24),
+                      borderRadius: 26,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(14),
+                                  color: const Color(0x28FFFFFF),
                                 ),
+                                child: const Icon(Icons.calendar_today_rounded, color: Colors.white, size: 22),
                               ),
-                              child: const Icon(Icons.calendar_today_rounded, color: Colors.white, size: 20),
+                              const SizedBox(width: 12),
+                              const Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Smart Timetable AI',
+                                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white),
+                                  ),
+                                  Text(
+                                    'Automated Daily Schedule Messenger',
+                                    style: TextStyle(fontSize: 11.5, color: Color(0xBBFFFFFF)),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 20),
+                          const Text(
+                            'Upload once.\nNever miss a class.',
+                            style: TextStyle(
+                              fontSize: 28,
+                              fontWeight: FontWeight.w800,
+                              height: 1.12,
+                              letterSpacing: -0.7,
+                              color: Colors.white,
                             ),
-                            const SizedBox(width: 10),
-                            const Text(
-                              'Smart Timetable AI',
-                              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppTheme.textPrimary),
-                            ),
-                          ],
-                        ),
-                        IconButton(
-                          tooltip: 'Backend Server URL',
-                          onPressed: _editServerUrl,
-                          icon: const Icon(Icons.dns_rounded, color: AppTheme.textSecondary),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 28),
-                    const Text(
-                      'Upload once.\nWake up prepared.',
-                      style: TextStyle(
-                        fontSize: 32,
-                        fontWeight: FontWeight.w800,
-                        height: 1.12,
-                        letterSpacing: -0.8,
-                        color: AppTheme.textPrimary,
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Exact Android alarms, class-start alerts, WhatsApp & SMS schedules in IST.',
+                            style: TextStyle(fontSize: 13.5, color: Color(0xCCFFFFFF), height: 1.4),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 10),
-                    const Text(
-                      'Exact Android alarms, cloud WhatsApp & SMS alerts every morning in IST — even when the app is closed.',
-                      style: TextStyle(fontSize: 14.5, color: AppTheme.textSecondary, height: 1.45),
-                    ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 18),
                     GlassCard(
                       padding: const EdgeInsets.all(22),
+                      borderRadius: 24,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -361,12 +317,6 @@ class _AuthScreenState extends State<AuthScreen> {
                               child: const Text('Forgot password?'),
                             ),
                           ],
-                          const SizedBox(height: 6),
-                          Text(
-                            'Server: ${widget.api.baseUrl}',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(fontSize: 11.5, color: AppTheme.textMuted),
-                          ),
                         ],
                       ),
                     ),

@@ -7,6 +7,8 @@ class UserProfile {
     required this.phoneVerified,
     required this.timezone,
     required this.whatsappConsent,
+    this.isSuperAdmin = false,
+    this.servicePaused = false,
   });
 
   final int id;
@@ -16,6 +18,8 @@ class UserProfile {
   final bool phoneVerified;
   final String timezone;
   final bool whatsappConsent;
+  final bool isSuperAdmin;
+  final bool servicePaused;
 
   factory UserProfile.fromJson(Map<String, dynamic> json) => UserProfile(
         id: (json['id'] as num?)?.toInt() ?? 0,
@@ -25,6 +29,8 @@ class UserProfile {
         phoneVerified: json['phone_verified'] as bool? ?? false,
         timezone: json['timezone'] as String? ?? 'Asia/Kolkata',
         whatsappConsent: json['whatsapp_consent'] as bool? ?? false,
+        isSuperAdmin: json['is_super_admin'] as bool? ?? false,
+        servicePaused: json['service_paused'] as bool? ?? false,
       );
 
   Map<String, dynamic> toJson() => {
@@ -35,6 +41,8 @@ class UserProfile {
         'phone_verified': phoneVerified,
         'timezone': timezone,
         'whatsapp_consent': whatsappConsent,
+        'is_super_admin': isSuperAdmin,
+        'service_paused': servicePaused,
       };
 }
 

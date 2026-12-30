@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 
 import 'theme.dart';
 
-/// Soft neutral liquid-glass container tuned for silky 60/120fps scrolling.
-/// Enable [useBlur] only for fixed overlays (such as the floating navigation bar).
+/// Clean elevated pearl card tuned for silky 60/120fps scrolling.
+/// Enable [useBlur] only for fixed overlays (floating bottom nav bar).
 class GlassCard extends StatelessWidget {
   const GlassCard({
     super.key,
@@ -14,6 +14,8 @@ class GlassCard extends StatelessWidget {
     this.margin,
     this.borderRadius = 22,
     this.tintColor,
+    this.gradient,
+    this.borderColor,
     this.useBlur = false,
     this.onTap,
   });
@@ -23,6 +25,8 @@ class GlassCard extends StatelessWidget {
   final EdgeInsetsGeometry? margin;
   final double borderRadius;
   final Color? tintColor;
+  final Gradient? gradient;
+  final Color? borderColor;
   final bool useBlur;
   final VoidCallback? onTap;
 
@@ -32,14 +36,18 @@ class GlassCard extends StatelessWidget {
     final box = Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: tintColor ?? (useBlur ? const Color(0xC9FFFFFF) : const Color(0xEBFFFFFF)),
+        color: gradient != null ? null : (tintColor ?? (useBlur ? const Color(0xE60B1220) : AppTheme.surface)),
+        gradient: gradient,
         borderRadius: radius,
-        border: Border.all(color: Colors.white.withValues(alpha: 0.92), width: 1.0),
-        boxShadow: const [
+        border: Border.all(
+          color: borderColor ?? (gradient != null ? const Color(0x22FFFFFF) : AppTheme.border),
+          width: 1.0,
+        ),
+        boxShadow: [
           BoxShadow(
-            color: Color(0x0B0F172A),
-            blurRadius: 18,
-            offset: Offset(0, 6),
+            color: gradient != null ? const Color(0x280B1220) : const Color(0x0A0F172A),
+            blurRadius: gradient != null ? 24 : 16,
+            offset: Offset(0, gradient != null ? 10 : 4),
           ),
         ],
       ),
@@ -100,7 +108,7 @@ class StatusBadge extends StatelessWidget {
           ],
           Text(
             label,
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: color),
+            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: color),
           ),
         ],
       ),
@@ -108,7 +116,7 @@ class StatusBadge extends StatelessWidget {
   }
 }
 
-/// Subtle ambient liquid-glass gradient background shared across screens.
+/// Clean modern pearl background with soft top radial accent wash.
 class LiquidBackground extends StatelessWidget {
   const LiquidBackground({super.key, required this.child});
   final Widget child;
@@ -118,44 +126,12 @@ class LiquidBackground extends StatelessWidget {
     return DecoratedBox(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFF4F7FB), Color(0xFFE8EFF8), Color(0xFFEDF3F5)],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFEEF3FA), Color(0xFFF5F7FB), Color(0xFFF3F6FB)],
         ),
       ),
-      child: Stack(
-        children: [
-          Positioned(
-            top: -90,
-            left: -80,
-            child: IgnorePointer(
-              child: Container(
-                width: 280,
-                height: 280,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: const Color(0xFF93C5FD).withValues(alpha: 0.25),
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            top: 120,
-            right: -70,
-            child: IgnorePointer(
-              child: Container(
-                width: 240,
-                height: 240,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: const Color(0xFFA7F3D0).withValues(alpha: 0.22),
-                ),
-              ),
-            ),
-          ),
-          child,
-        ],
-      ),
+      child: child,
     );
   }
 }

@@ -308,44 +308,6 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     }
   }
 
-  Future<void> _editServerUrl() async {
-    final ctrl = TextEditingController(text: widget.api.baseUrl);
-    final url = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Backend Server URL'),
-        content: TextField(
-          controller: ctrl,
-          decoration: const InputDecoration(hintText: 'http://10.0.2.2:8000'),
-          keyboardType: TextInputType.url,
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text), child: const Text('Save')),
-        ],
-      ),
-    );
-    if (url != null && url.trim().isNotEmpty) {
-      await widget.api.setBaseUrl(url);
-      if (!mounted) return;
-      setState(() {});
-      try {
-        final h = await widget.api.health();
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Saved & connected (${h['database'] ?? 'OK'}): ${widget.api.baseUrl}')),
-          );
-        }
-      } catch (_) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Saved ${widget.api.baseUrl} — server waking up or unreachable.')),
-          );
-        }
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return ListView(
@@ -623,27 +585,14 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
         ),
         const SizedBox(height: 14),
 
-        // 6. Server & Account
+        // 6. Account
         GlassCard(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          child: Column(
-            children: [
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.dns_outlined),
-                title: const Text('Backend Server'),
-                subtitle: Text(widget.api.baseUrl, style: const TextStyle(fontSize: 12)),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: _editServerUrl,
-              ),
-              const Divider(height: 1),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.logout_rounded, color: AppTheme.red),
-                title: const Text('Sign Out', style: TextStyle(color: AppTheme.red, fontWeight: FontWeight.w600)),
-                onTap: widget.onLogout,
-              ),
-            ],
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.logout_rounded, color: AppTheme.red),
+            title: const Text('Sign Out', style: TextStyle(color: AppTheme.red, fontWeight: FontWeight.w600)),
+            onTap: widget.onLogout,
           ),
         ),
       ],

@@ -1,0 +1,681 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+import '../../../data/models/timetable_models.dart';
+import '../../../data/services/api_service.dart';
+import '../../core/glass_widgets.dart';
+import '../../core/theme.dart';
+
+class AdminScreen extends StatefulWidget {
+  const AdminScreen({
+    super.key,
+    required this.api,
+    required this.currentUser,
+  });
+
+  final ApiService api;
+  final UserProfile currentUser;
+
+  @override
+  State<AdminScreen> createState() => _AdminScreenState();
+}
+
+class _AdminScreenState extends State<AdminScreen> {
+  String _tab = 'users';
+  bool _loading = true;
+  String? _error;
+
+  Map<String, dynamic> _stats = {};
+  Map<String, dynamic> _system = {};
+  bool _globalPaused = false;
+  List<Map<String, dynamic>> _users = [];
+  List<Map<String, dynamic>> _timetables = [];
+  List<Map<String, dynamic>> _logs = [];
+
+  final _searchCtrl = TextEditingController();
+  final _emailCtrl = TextEditingController();
+  String _logChannel = 'all';
+  String _logStatus = 'all';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAll();
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    _emailCtrl.dispose();
+    super.dispose();
+  }
+
+  void _snack(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  Future<void> _loadAll() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final results = await Future.wait([
+        widget.api.fetchAdminOverview(),
+        widget.api.fetchAdminUsers(search: _searchCtrl.text),
+        widget.api.fetchAdminTimetables(),
+        widget.api.fetchAdminNotifications(channel: _logChannel, status: _logStatus),
+      ]);
+      final ov = results[0] as Map<String, dynamic>;
+      if (mounted) {
+        setState(() {
+          _stats = (ov['stats'] as Map<String, dynamic>?) ?? {};
+          _system = (ov['system'] as Map<String, dynamic>?) ?? {};
+          _globalPaused = _system['global_service_paused'] == true;
+          _users = results[1] as List<Map<String, dynamic>>;
+          _timetables = results[2] as List<Map<String, dynamic>>;
+          _logs = results[3] as List<Map<String, dynamic>>;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _toggleGlobalService() async {
+    try {
+      final res = await widget.api.setGlobalServicePaused(!_globalPaused);
+      _snack(res['global_service_paused'] == true
+          ? 'Global service STOPPED.'
+          : 'Global service RESUMED.');
+      await _loadAll();
+    } catch (e) {
+      _snack(e.toString());
+    }
+  }
+
+  Future<void> _setServiceByEmail(bool paused) async {
+    final email = _emailCtrl.text.trim();
+    if (email.isEmpty) {
+      _snack('Enter an email address first.');
+      return;
+    }
+    try {
+      await widget.api.setUserServiceByEmail(email, paused);
+      _emailCtrl.clear();
+      _snack(paused ? 'Service STOPPED for $email' : 'Service RESUMED for $email');
+      await _loadAll();
+    } catch (e) {
+      _snack(e.toString());
+    }
+  }
+
+  Future<void> _resetUserPassword(int userId, String email) async {
+    final ctrl = TextEditingController();
+    final newPw = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Reset Password'),
+        content: TextField(
+          controller: ctrl,
+          obscureText: true,
+          decoration: InputDecoration(
+            labelText: 'New password for $email',
+            hintText: 'Min 6 characters',
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text), child: const Text('Reset')),
+        ],
+      ),
+    );
+    if (newPw == null || newPw.length < 6) {
+      if (newPw != null) _snack('Password must be at least 6 characters.');
+      return;
+    }
+    try {
+      await widget.api.adminResetUserPassword(userId, newPw);
+      _snack('Password reset for $email.');
+    } catch (e) {
+      _snack(e.toString());
+    }
+  }
+
+  String _fmtIST(String iso) {
+    try {
+      final dt = DateTime.parse(iso).toUtc().add(const Duration(hours: 5, minutes: 30));
+      return DateFormat('dd MMM, h:mm a').format(dt);
+    } catch (_) {
+      return iso;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RefreshIndicator(
+      onRefresh: _loadAll,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 118),
+        children: [
+          // Header
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'SUPER ADMIN',
+                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: AppTheme.textMuted),
+                  ),
+                  Text('Control Panel', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w800, letterSpacing: -0.6)),
+                ],
+              ),
+              IconButton.filledTonal(onPressed: _loadAll, icon: const Icon(Icons.refresh_rounded)),
+            ],
+          ),
+          const SizedBox(height: 14),
+
+          // Global Stop / Resume Service Hero Switch
+          GlassCard(
+            gradient: _globalPaused
+                ? const LinearGradient(colors: [Color(0xFF7F1D1D), Color(0xFFDC2626)])
+                : AppTheme.heroGradient,
+            padding: const EdgeInsets.all(18),
+            borderRadius: 22,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      _globalPaused ? Icons.pause_circle_filled_rounded : Icons.play_circle_filled_rounded,
+                      color: Colors.white,
+                      size: 28,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _globalPaused ? 'Global Service Stopped' : 'Global Service Active',
+                            style: const TextStyle(color: Colors.white, fontSize: 16.5, fontWeight: FontWeight.w800),
+                          ),
+                          Text(
+                            _globalPaused
+                                ? 'All scheduled WhatsApp/SMS sends are paused.'
+                                : '${_stats['total_users'] ?? 0} users · ${_stats['active_timetables'] ?? 0} timetables · ${_stats['total_notifications'] ?? 0} logs',
+                            style: const TextStyle(color: Color(0xCCFFFFFF), fontSize: 12),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: _toggleGlobalService,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: _globalPaused ? AppTheme.green : AppTheme.red,
+                          padding: const EdgeInsets.symmetric(vertical: 11),
+                        ),
+                        icon: Icon(_globalPaused ? Icons.play_arrow_rounded : Icons.stop_rounded),
+                        label: Text(_globalPaused ? 'Resume Service' : 'Stop Service'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton.tonalIcon(
+                      onPressed: () async {
+                        try {
+                          final res = await widget.api.adminRunSchedulerNow();
+                          final s = (res['summary'] as Map<String, dynamic>?) ?? {};
+                          _snack('Tick done — daily: ${s['daily_sent'] ?? 0}, reminders: ${s['reminders_sent'] ?? 0}');
+                          await _loadAll();
+                        } catch (e) {
+                          _snack(e.toString());
+                        }
+                      },
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0x28FFFFFF),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                      ),
+                      icon: const Icon(Icons.bolt_rounded, size: 18),
+                      label: const Text('Run Tick'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Stop / Resume Service for a Particular Email
+          GlassCard(
+            padding: const EdgeInsets.all(14),
+            borderRadius: 18,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Control Service by Email', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _emailCtrl,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: const InputDecoration(
+                    hintText: 'student@college.edu',
+                    prefixIcon: Icon(Icons.email_outlined, size: 19),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: () => _setServiceByEmail(true),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppTheme.red,
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                        ),
+                        child: const Text('Stop for Email'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => _setServiceByEmail(false),
+                        style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 10)),
+                        child: const Text('Resume Email'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // KPI Strip
+          Row(
+            children: [
+              Expanded(child: _MiniStat('Users', '${_stats['total_users'] ?? 0}')),
+              const SizedBox(width: 8),
+              Expanded(child: _MiniStat('Classes', '${_stats['total_classes'] ?? 0}')),
+              const SizedBox(width: 8),
+              Expanded(child: _MiniStat('Sent', '${_stats['notifications_sent'] ?? 0}')),
+              const SizedBox(width: 8),
+              Expanded(child: _MiniStat('Failed', '${_stats['notifications_failed'] ?? 0}')),
+            ],
+          ),
+          const SizedBox(height: 14),
+
+          // Segmented Sub-tabs
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                ('users', 'Users'),
+                ('timetables', 'Timetables'),
+                ('logs', 'Logs'),
+                ('system', 'System'),
+              ].map((entry) {
+                final active = _tab == entry.$1;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text(entry.$2),
+                    selected: active,
+                    selectedColor: AppTheme.midnight,
+                    labelStyle: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: active ? Colors.white : AppTheme.textSecondary,
+                    ),
+                    onSelected: (_) => setState(() => _tab = entry.$1),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          if (_error != null)
+            GlassCard(
+              tintColor: AppTheme.redSoft,
+              child: Text(_error!, style: const TextStyle(color: AppTheme.red)),
+            )
+          else if (_loading)
+            const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
+          else if (_tab == 'users')
+            ..._buildUsersSection()
+          else if (_tab == 'timetables')
+            ..._buildTimetablesSection()
+          else if (_tab == 'logs')
+            ..._buildLogsSection()
+          else
+            _buildSystemSection(),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _buildUsersSection() {
+    return [
+      Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: TextField(
+          controller: _searchCtrl,
+          onSubmitted: (_) => _loadAll(),
+          decoration: InputDecoration(
+            hintText: 'Search users by name, email, or phone…',
+            prefixIcon: const Icon(Icons.search_rounded),
+            suffixIcon: IconButton(icon: const Icon(Icons.arrow_forward_rounded), onPressed: _loadAll),
+          ),
+        ),
+      ),
+      if (_users.isEmpty)
+        const GlassCard(child: Text('No users found.', style: TextStyle(color: AppTheme.textSecondary))),
+      ..._users.map((u) {
+        final id = (u['id'] as num).toInt();
+        final email = u['email'] as String? ?? '';
+        final isSelf = id == widget.currentUser.id;
+        final isAdmin = u['is_super_admin'] == true;
+        final isPaused = u['service_paused'] == true;
+        return GlassCard(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.all(14),
+          borderRadius: 18,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(u['name'] as String? ?? 'User', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                        Text(email, style: const TextStyle(fontSize: 12.2, color: AppTheme.textMuted)),
+                      ],
+                    ),
+                  ),
+                  if (isAdmin)
+                    const StatusBadge(label: 'ADMIN', color: AppTheme.accent, background: AppTheme.accentSoft),
+                  if (isPaused) ...[
+                    const SizedBox(width: 4),
+                    const StatusBadge(label: 'PAUSED', color: AppTheme.red, background: AppTheme.redSoft),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '${(u['phone_number'] as String? ?? '').isNotEmpty ? u['phone_number'] : "No phone"} · ${u['delivery_mode'] ?? 'whatsapp_only'} · ${u['notification_time'] ?? '07:00'} · ${u['active_timetable'] ?? 'None'}',
+                style: const TextStyle(fontSize: 11.8, color: AppTheme.textSecondary),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  OutlinedButton(
+                    onPressed: () async {
+                      try {
+                        await widget.api.setUserServicePaused(id, !isPaused);
+                        _snack(isPaused ? 'Resumed $email' : 'Stopped $email');
+                        await _loadAll();
+                      } catch (e) {
+                        _snack(e.toString());
+                      }
+                    },
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: isPaused ? AppTheme.green : AppTheme.red,
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      minimumSize: Size.zero,
+                    ),
+                    child: Text(isPaused ? 'Resume' : 'Stop Service', style: const TextStyle(fontSize: 12)),
+                  ),
+                  OutlinedButton(
+                    onPressed: () => _resetUserPassword(id, email),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      minimumSize: Size.zero,
+                    ),
+                    child: const Text('Reset PW', style: TextStyle(fontSize: 12)),
+                  ),
+                  if (!isSelf) ...[
+                    OutlinedButton(
+                      onPressed: () async {
+                        try {
+                          await widget.api.adminUpdateUserRole(id, !isAdmin);
+                          _snack('Role updated for $email');
+                          await _loadAll();
+                        } catch (e) {
+                          _snack(e.toString());
+                        }
+                      },
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        minimumSize: Size.zero,
+                      ),
+                      child: Text(isAdmin ? 'Demote' : 'Make Admin', style: const TextStyle(fontSize: 12)),
+                    ),
+                    OutlinedButton(
+                      onPressed: () async {
+                        final ok = await showDialog<bool>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: const Text('Delete User?'),
+                            content: Text('Delete $email and all their timetables/logs?'),
+                            actions: [
+                              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                              FilledButton(
+                                onPressed: () => Navigator.pop(ctx, true),
+                                style: FilledButton.styleFrom(backgroundColor: AppTheme.red),
+                                child: const Text('Delete'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (ok != true) return;
+                        try {
+                          await widget.api.adminDeleteUser(id);
+                          _snack('Deleted $email');
+                          await _loadAll();
+                        } catch (e) {
+                          _snack(e.toString());
+                        }
+                      },
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppTheme.red,
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        minimumSize: Size.zero,
+                      ),
+                      child: const Text('Delete', style: TextStyle(fontSize: 12)),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+        );
+      }),
+    ];
+  }
+
+  List<Widget> _buildTimetablesSection() {
+    if (_timetables.isEmpty) {
+      return const [GlassCard(child: Text('No timetables uploaded yet.', style: TextStyle(color: AppTheme.textSecondary)))];
+    }
+    return _timetables.map((t) {
+      final active = t['is_active'] == true;
+      return GlassCard(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(14),
+        borderRadius: 18,
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(t['filename'] as String? ?? 'Timetable', style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700)),
+                  Text(
+                    '${t['user_name']} (${t['user_email']}) · v${t['version']} · ${t['class_count']} slots · ${t['extraction_method']}',
+                    style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                  ),
+                ],
+              ),
+            ),
+            StatusBadge(
+              label: active ? 'ACTIVE' : 'OLD',
+              color: active ? AppTheme.green : AppTheme.textSecondary,
+              background: active ? AppTheme.greenSoft : const Color(0x120F172A),
+            ),
+          ],
+        ),
+      );
+    }).toList();
+  }
+
+  List<Widget> _buildLogsSection() {
+    return [
+      Row(
+        children: [
+          Expanded(
+            child: DropdownButtonFormField<String>(
+              initialValue: _logChannel,
+              decoration: const InputDecoration(labelText: 'Channel', contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
+              items: const ['all', 'whatsapp', 'sms', 'android']
+                  .map((c) => DropdownMenuItem(value: c, child: Text(c.toUpperCase())))
+                  .toList(),
+              onChanged: (v) {
+                setState(() => _logChannel = v ?? 'all');
+                _loadAll();
+              },
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: DropdownButtonFormField<String>(
+              initialValue: _logStatus,
+              decoration: const InputDecoration(labelText: 'Status', contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
+              items: const ['all', 'sent', 'simulated', 'failed', 'skipped']
+                  .map((s) => DropdownMenuItem(value: s, child: Text(s.toUpperCase())))
+                  .toList(),
+              onChanged: (v) {
+                setState(() => _logStatus = v ?? 'all');
+                _loadAll();
+              },
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 10),
+      if (_logs.isEmpty)
+        const GlassCard(child: Text('No notification logs found.', style: TextStyle(color: AppTheme.textSecondary))),
+      ..._logs.map((n) {
+        final st = n['status'] as String? ?? '';
+        final color = st == 'sent' ? AppTheme.green : st == 'simulated' ? AppTheme.accent : st == 'failed' ? AppTheme.red : AppTheme.textSecondary;
+        final bg = st == 'sent' ? AppTheme.greenSoft : st == 'simulated' ? AppTheme.accentSoft : st == 'failed' ? AppTheme.redSoft : const Color(0x120F172A);
+        return GlassCard(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.all(13),
+          borderRadius: 16,
+          onTap: () => showDialog(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: Text('${(n['channel'] ?? '').toString().toUpperCase()} · ${n['user_email']}'),
+              content: SingleChildScrollView(child: Text(n['message'] as String? ?? '')),
+              actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${n['user_name']} · ${(n['channel'] ?? '').toString().toUpperCase()}',
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  StatusBadge(label: st, color: color, background: bg),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${_fmtIST(n['sent_at'] as String? ?? '')} IST${(n['error_message'] as String? ?? '').isNotEmpty ? " · ${n['error_message']}" : ""}',
+                style: TextStyle(fontSize: 11.5, color: (n['error_message'] as String? ?? '').isNotEmpty ? AppTheme.red : AppTheme.textMuted),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        );
+      }),
+    ];
+  }
+
+  Widget _buildSystemSection() {
+    final sched = (_system['scheduler'] as Map<String, dynamic>?) ?? {};
+    final rows = [
+      ('Database', '${_system['database'] ?? '—'}'),
+      ('Timezone', '${_system['timezone'] ?? 'Asia/Kolkata'}'),
+      ('Global Service', _globalPaused ? 'STOPPED' : 'ACTIVE'),
+      ('Scheduler', sched['running'] == true ? 'Running' : 'Stopped'),
+      ('WhatsApp Mode', _system['whatsapp_test_mode'] == true ? 'Test Mode' : 'Live Cloud API'),
+      ('SMS Mode', _system['sms_test_mode'] == true ? 'Test Mode' : 'Live SMS'),
+      ('OCR (Tesseract)', _system['ocr_available'] == true ? 'Available' : 'Not Installed'),
+      ('AI Fallback', _system['ai_configured'] == true ? 'Configured' : 'Optional'),
+    ];
+    return GlassCard(
+      child: Column(
+        children: rows
+            .map(
+              (r) => Padding(
+                padding: const EdgeInsets.symmetric(vertical: 7),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(r.$1, style: const TextStyle(color: AppTheme.textMuted, fontSize: 13.5)),
+                    Text(r.$2, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                  ],
+                ),
+              ),
+            )
+            .toList(),
+      ),
+    );
+  }
+}
+
+class _MiniStat extends StatelessWidget {
+  const _MiniStat(this.label, this.value);
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassCard(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+      borderRadius: 15,
+      child: Column(
+        children: [
+          Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          Text(label, style: const TextStyle(fontSize: 10.5, color: AppTheme.textMuted, fontWeight: FontWeight.w600)),
+        ],
+      ),
+    );
+  }
+}

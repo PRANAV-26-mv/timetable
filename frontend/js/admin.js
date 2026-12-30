@@ -2,6 +2,7 @@
 const AdminView = (() => {
   let activeTab = "users";
   let notifCache = [];
+  let globalPaused = false;
 
   function switchTab(tab) {
     activeTab = tab;
@@ -25,6 +26,16 @@ const AdminView = (() => {
     document.getElementById("adm-notifs-sub").textContent = `${s.notifications_sent} sent · ${s.notifications_simulated} sim · ${s.notifications_failed} fail`;
     document.getElementById("adm-db").textContent = sys.database;
     document.getElementById("adm-ist").textContent = fmtDateTimeIST(sys.ist_now);
+
+    globalPaused = Boolean(sys.global_service_paused);
+    const svcBadge = document.getElementById("admin-global-service-badge");
+    const svcBtn = document.getElementById("admin-toggle-global-btn");
+    if (svcBadge && svcBtn) {
+      svcBadge.textContent = globalPaused ? "Service Stopped" : "Service Active";
+      svcBadge.className = `badge ${globalPaused ? "badge-red" : "badge-green"}`;
+      svcBtn.textContent = globalPaused ? "Resume Service" : "Stop Service";
+      svcBtn.className = `btn ${globalPaused ? "btn-primary" : "btn-danger"}`;
+    }
 
     const sysList = document.getElementById("admin-system-list");
     sysList.innerHTML = [
@@ -60,14 +71,18 @@ const AdminView = (() => {
             <td>${escHtml(u.phone_number || "—")} ${u.phone_verified ? `<span class="badge badge-green">Verified</span>` : ""}</td>
             <td><span class="badge badge-neutral">${escHtml(u.delivery_mode)}</span> <span class="muted-text" style="font-size:0.78rem;">${escHtml(u.notification_time)}</span></td>
             <td style="font-size:0.8rem;">${escHtml(u.active_timetable)}</td>
-            <td>${u.is_super_admin ? `<span class="badge badge-blue">Super Admin</span>` : `<span class="badge badge-neutral">Student</span>`}</td>
+            <td>
+              ${u.is_super_admin ? `<span class="badge badge-blue">Super Admin</span>` : `<span class="badge badge-neutral">Student</span>`}
+              ${u.service_paused ? `<span class="badge badge-red" style="margin-top:4px;">Paused</span>` : ""}
+            </td>
             <td>
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-glass" style="padding:5px 10px;font-size:0.75rem;" data-reset-pw="${u.id}" data-reset-email="${escHtml(u.email)}">Reset PW</button>
+                <button type="button" class="btn ${u.service_paused ? "btn-primary" : "btn-danger"}" style="padding:5px 10px;font-size:0.75rem;" data-toggle-svc="${u.id}" data-pause-svc="${!u.service_paused}">${u.service_paused ? "Resume" : "Stop"}</button>
                 ${
                   isSelf
-                    ? `<button type="button" class="btn btn-glass" style="padding:5px 10px;font-size:0.75rem;" data-reset-pw="${u.id}" data-reset-email="${escHtml(u.email)}">Reset PW</button>`
-                    : `<button type="button" class="btn btn-glass" style="padding:5px 10px;font-size:0.75rem;" data-reset-pw="${u.id}" data-reset-email="${escHtml(u.email)}">Reset PW</button>
-                       <button type="button" class="btn btn-glass" style="padding:5px 10px;font-size:0.75rem;" data-toggle-role="${u.id}" data-make-admin="${!u.is_super_admin}">${u.is_super_admin ? "Demote" : "Make Admin"}</button>
+                    ? ""
+                    : `<button type="button" class="btn btn-glass" style="padding:5px 10px;font-size:0.75rem;" data-toggle-role="${u.id}" data-make-admin="${!u.is_super_admin}">${u.is_super_admin ? "Demote" : "Make Admin"}</button>
                        <button type="button" class="btn btn-danger" style="padding:5px 10px;font-size:0.75rem;" data-delete-user="${u.id}">Delete</button>`
                 }
               </div>
@@ -88,6 +103,19 @@ const AdminView = (() => {
         try {
           await API.patch(`/api/admin/users/${btn.dataset.resetPw}/reset-password`, { new_password: newPw });
           showToast(`Password reset for ${btn.dataset.resetEmail}.`, "success");
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      })
+    );
+
+    tbody.querySelectorAll("[data-toggle-svc]").forEach((btn) =>
+      btn.addEventListener("click", async () => {
+        try {
+          const pause = btn.dataset.pauseSvc === "true";
+          await API.patch(`/api/admin/users/${btn.dataset.toggleSvc}/service`, { paused: pause });
+          showToast(pause ? "Service stopped for user." : "Service resumed for user.", "success");
+          await loadAll();
         } catch (err) {
           showToast(err.message, "error");
         }
@@ -193,6 +221,29 @@ const AdminView = (() => {
       btn.addEventListener("click", () => switchTab(btn.dataset.adminTab))
     );
     document.getElementById("admin-refresh-btn").addEventListener("click", loadAll);
+    document.getElementById("admin-toggle-global-btn").addEventListener("click", async () => {
+      try {
+        const res = await API.post("/api/admin/service-control", { paused: !globalPaused });
+        showToast(res.global_service_paused ? "Global notification service STOPPED." : "Global notification service RESUMED.", "success");
+        await loadAll();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+    document.getElementById("admin-email-service-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = document.getElementById("admin-service-email").value.trim();
+      const pause = e.submitter?.dataset.emailAction !== "resume";
+      if (!email) return;
+      try {
+        await API.post("/api/admin/users/service-by-email", { email, paused: pause });
+        document.getElementById("admin-service-email").value = "";
+        showToast(pause ? `Service STOPPED for ${email}.` : `Service RESUMED for ${email}.`, "success");
+        await loadAll();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
     document.getElementById("admin-user-search").addEventListener("input", () => loadUsers());
     document.getElementById("admin-notif-channel").addEventListener("change", () => loadNotifications());
     document.getElementById("admin-notif-status").addEventListener("change", () => loadNotifications());

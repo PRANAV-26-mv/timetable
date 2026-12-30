@@ -8,6 +8,7 @@ import '../../../data/services/local_cache_service.dart';
 import '../../../data/services/notification_service.dart';
 import '../../core/glass_widgets.dart';
 import '../../core/theme.dart';
+import '../admin/admin_screen.dart';
 import '../dashboard/today_screen.dart';
 import '../history/history_screen.dart';
 import '../settings/settings_screen.dart';
@@ -164,9 +165,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       final oldHash = await widget.cache.getLastScheduleHash();
       final flagged = await widget.cache.consumeNeedsReschedule();
 
-      // Skip redundant cancelAll() + AlarmManager churn when schedule & settings are unchanged
+      // If admin paused this user's service, cancel local alarms cleanly
       int count;
-      if (flagged || newHash != oldHash) {
+      if (freshUser.servicePaused) {
+        await NotificationService.instance.cancelAllScheduled();
+        count = 0;
+      } else if (flagged || newHash != oldHash) {
         count = await NotificationService.instance.rescheduleFromDashboard(
           dashboard: freshDash,
           settings: freshSettings,
@@ -259,7 +263,20 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         onLogout: _logout,
       ),
       HistoryScreen(api: widget.api),
+      if (_user.isSuperAdmin) AdminScreen(api: widget.api, currentUser: _user),
     ];
+
+    final destinations = <NavigationDestination>[
+      const NavigationDestination(icon: Icon(Icons.today_outlined), selectedIcon: Icon(Icons.today_rounded), label: 'Today'),
+      const NavigationDestination(icon: Icon(Icons.calendar_view_week_outlined), selectedIcon: Icon(Icons.calendar_view_week_rounded), label: 'Weekly'),
+      const NavigationDestination(icon: Icon(Icons.upload_file_outlined), selectedIcon: Icon(Icons.upload_file_rounded), label: 'Upload'),
+      const NavigationDestination(icon: Icon(Icons.tune_outlined), selectedIcon: Icon(Icons.tune_rounded), label: 'Settings'),
+      const NavigationDestination(icon: Icon(Icons.history_outlined), selectedIcon: Icon(Icons.history_rounded), label: 'History'),
+      if (_user.isSuperAdmin)
+        const NavigationDestination(icon: Icon(Icons.admin_panel_settings_outlined), selectedIcon: Icon(Icons.admin_panel_settings_rounded), label: 'Admin'),
+    ];
+
+    final safeIndex = _tabIndex.clamp(0, pages.length - 1);
 
     return Scaffold(
       extendBody: true,
@@ -281,8 +298,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               );
             },
             child: KeyedSubtree(
-              key: ValueKey<int>(_tabIndex),
-              child: pages[_tabIndex],
+              key: ValueKey<int>(safeIndex),
+              child: pages[safeIndex],
             ),
           ),
         ),
@@ -293,25 +310,21 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
           borderRadius: 28,
           useBlur: true,
+          tintColor: const Color(0xEB0B1220),
+          borderColor: const Color(0x28FFFFFF),
           child: NavigationBar(
             height: 62,
             backgroundColor: Colors.transparent,
             elevation: 0,
-            indicatorColor: AppTheme.accentSoft,
-            selectedIndex: _tabIndex,
+            indicatorColor: AppTheme.accent,
+            selectedIndex: safeIndex,
             onDestinationSelected: (i) {
-              if (i != _tabIndex) {
+              if (i != safeIndex) {
                 HapticFeedback.selectionClick();
                 setState(() => _tabIndex = i);
               }
             },
-            destinations: const [
-              NavigationDestination(icon: Icon(Icons.today_outlined), selectedIcon: Icon(Icons.today_rounded), label: 'Today'),
-              NavigationDestination(icon: Icon(Icons.calendar_view_week_outlined), selectedIcon: Icon(Icons.calendar_view_week_rounded), label: 'Weekly'),
-              NavigationDestination(icon: Icon(Icons.upload_file_outlined), selectedIcon: Icon(Icons.upload_file_rounded), label: 'Upload'),
-              NavigationDestination(icon: Icon(Icons.tune_outlined), selectedIcon: Icon(Icons.tune_rounded), label: 'Settings'),
-              NavigationDestination(icon: Icon(Icons.history_outlined), selectedIcon: Icon(Icons.history_rounded), label: 'History'),
-            ],
+            destinations: destinations,
           ),
         ),
       ),
