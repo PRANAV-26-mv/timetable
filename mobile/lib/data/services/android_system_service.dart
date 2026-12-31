@@ -185,4 +185,11 @@ class AndroidSystemService {
       return 0;
     }
   }
+
+  Future<void> setNotificationStyleMode(String mode) async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _channel.invokeMethod('setNotificationStyleMode', {'mode': mode});
+    } catch (_) {}
+  }
 }

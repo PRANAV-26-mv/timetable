@@ -150,6 +150,12 @@ class MainActivity : FlutterActivity() {
                         result.success(RichNotificationHelper.countScheduled(this))
                     }
 
+                    "setNotificationStyleMode" -> {
+                        val mode = call.argument<String>("mode") ?: "rich"
+                        RichNotificationHelper.setActiveStyleMode(this, mode)
+                        result.success(true)
+                    }
+
                     else -> result.notImplemented()
                 }
             }

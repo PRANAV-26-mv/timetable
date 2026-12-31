@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../data/models/notification_studio_models.dart';
 import '../../../data/models/timetable_models.dart';
 import '../../../data/services/android_system_service.dart';
 import '../../../data/services/api_service.dart';
@@ -214,6 +215,15 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       }
 
       // Always keep custom reminders & broadcast announcements synced
+      try {
+        final policy = await widget.api.fetchNotificationStudioPolicy();
+        final styleMode = policy['notification_style'] as String? ?? 'rich';
+        await _android.setNotificationStyleMode(styleMode);
+        final curPrefs = await NotificationStudioPrefs.load();
+        if (curPrefs.styleMode != styleMode) {
+          await curPrefs.copyWith(styleMode: styleMode).save();
+        }
+      } catch (_) {}
       try {
         final freshReminders = await widget.api.fetchReminders();
         await NotificationService.instance.scheduleCustomReminders(freshReminders);

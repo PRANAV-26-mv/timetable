@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../data/models/notification_studio_models.dart';
+import '../../../data/services/android_system_service.dart';
 import '../../../data/services/api_service.dart';
 import '../../core/glass_widgets.dart';
 import '../../core/theme.dart';
@@ -26,6 +27,7 @@ class _AdminNotificationStudioScreenState extends State<AdminNotificationStudioS
   bool _sending = false;
   String? _error;
 
+  String _styleMode = 'rich'; // rich (custom RemoteViews) | standard (native Android)
   String _defaultTheme = 'premium_purple';
   String _accentHex = '#5942D4';
   bool _allowOverride = true;
@@ -77,6 +79,7 @@ class _AdminNotificationStudioScreenState extends State<AdminNotificationStudioS
       final r = results[1];
       if (!mounted) return;
       setState(() {
+        _styleMode = p['notification_style'] as String? ?? 'rich';
         _defaultTheme = p['default_theme'] as String? ?? 'premium_purple';
         _accentHex = p['custom_accent_hex'] as String? ?? '#5942D4';
         _allowOverride = p['allow_user_theme_override'] as bool? ?? true;
@@ -106,6 +109,7 @@ class _AdminNotificationStudioScreenState extends State<AdminNotificationStudioS
     setState(() => _saving = true);
     try {
       await widget.api.adminUpdateStudioPolicy({
+        'notification_style': _styleMode,
         'default_theme': _defaultTheme,
         'custom_accent_hex': _accentHex,
         'allow_user_theme_override': _allowOverride,
@@ -119,9 +123,18 @@ class _AdminNotificationStudioScreenState extends State<AdminNotificationStudioS
         'auto_remove_completed': _autoRemove,
         'templates': _templates,
       });
+      await AndroidSystemService().setNotificationStyleMode(_styleMode);
+      final cur = await NotificationStudioPrefs.load();
+      await cur.copyWith(styleMode: _styleMode).save();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Central notification policy saved!')),
+          SnackBar(
+            content: Text(
+              _styleMode == 'standard'
+                  ? 'Switched ALL notifications to Standard Android style!'
+                  : 'Switched ALL notifications to Custom Rich Cards!',
+            ),
+          ),
         );
       }
     } catch (e) {
@@ -306,6 +319,24 @@ class _AdminNotificationStudioScreenState extends State<AdminNotificationStudioS
                           children: [
                             const Text('Global Notification Policy', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
                             const SizedBox(height: 10),
+                            const Text('Notification Layout Mode', style: TextStyle(fontSize: 12.2, fontWeight: FontWeight.w700, color: AppTheme.textMuted)),
+                            const SizedBox(height: 6),
+                            SegmentedButton<String>(
+                              segments: const [
+                                ButtonSegment(value: 'rich', icon: Icon(Icons.auto_awesome_rounded, size: 16), label: Text('Rich Cards')),
+                                ButtonSegment(value: 'standard', icon: Icon(Icons.notifications_rounded, size: 16), label: Text('Standard')),
+                              ],
+                              selected: {_styleMode},
+                              onSelectionChanged: (s) => setState(() => _styleMode = s.first),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              _styleMode == 'standard'
+                                  ? 'Classic Android InboxStyle / BigTextStyle for all alerts'
+                                  : 'Custom Daymark RemoteViews cards with progress bar & theme',
+                              style: const TextStyle(fontSize: 11, color: AppTheme.textMuted),
+                            ),
+                            const SizedBox(height: 12),
                             DropdownButtonFormField<String>(
                               initialValue: _defaultTheme,
                               decoration: const InputDecoration(labelText: 'Default Theme'),

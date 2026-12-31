@@ -237,6 +237,7 @@ object RichNotificationHelper {
         privacy: String,
         autoTimeoutMs: Long,
         itemKey: String,
+        styleMode: String = "rich",
     ) {
         val isEmergency = notifType.equals("emergency_alert", ignoreCase = true)
         val channelId = ensureChannel(context, soundProfile, vibrationPattern, isEmergency)
@@ -246,6 +247,103 @@ object RichNotificationHelper {
             badgeDefaultColor
         } else {
             colors.accent
+        }
+
+        // Wire Interactive PendingIntents (shared by BOTH Rich RemoteViews & Standard Android!)
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        val openIntent = Intent(context, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            putExtra("open_notif_type", notifType)
+        }
+        val viewPi = PendingIntent.getActivity(context, notifId * 10 + 1, openIntent, flags)
+
+        fun actionPi(action: String, code: Int): PendingIntent {
+            val i = Intent(context, NotificationActionReceiver::class.java).apply {
+                this.action = action
+                putExtra("notif_id", notifId)
+                putExtra("item_key", itemKey)
+                putExtra("title", title)
+                putExtra("subtitle", timingRoom)
+                putExtra("faculty", faculty)
+                putExtra("next_class", nextClass)
+                putExtra("notif_type", notifType)
+                putExtra("theme", theme)
+                putExtra("accent_hex", accentHex)
+                putExtra("sound_profile", soundProfile)
+                putExtra("vibration_pattern", vibrationPattern)
+                putExtra("privacy", privacy)
+                putExtra("style_mode", styleMode)
+                putExtra("snooze_minutes", 10)
+            }
+            return PendingIntent.getBroadcast(context, notifId * 10 + code, i, flags)
+        }
+
+        val visibility = if (privacy == "private") {
+            NotificationCompat.VISIBILITY_PRIVATE
+        } else {
+            NotificationCompat.VISIBILITY_PUBLIC
+        }
+
+        // Effective styleMode: explicit arg, fallback to persisted policy synced from Super Admin
+        val savedStyle = context
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString("active_style_mode", null)
+        val effectiveStyle = if (styleMode == "standard" || (styleMode.isBlank() && savedStyle == "standard")) {
+            "standard"
+        } else if (savedStyle == "standard") {
+            "standard"
+        } else {
+            "rich"
+        }
+
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+        if (effectiveStyle == "standard") {
+            val bodyLines = mutableListOf<String>()
+            if (timingRoom.isNotBlank()) bodyLines.add(timingRoom)
+            if (faculty.isNotBlank()) bodyLines.add(faculty)
+            if (nextClass.isNotBlank()) bodyLines.add(nextClass)
+            val fullBody = bodyLines.joinToString("\n").ifBlank { title }
+
+            val stdBuilder = NotificationCompat.Builder(context, channelId)
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setColor(badgeColor)
+                .setContentTitle(if (countdown.isNotBlank()) "$title  •  $countdown" else title)
+                .setContentText(timingRoom.ifBlank { faculty })
+                .setSubText("$badgeText · Daymark")
+                .setTicker(title)
+                .setContentIntent(viewPi)
+                .setAutoCancel(true)
+                .setOngoing(false)
+                .setPriority(if (isEmergency) NotificationCompat.PRIORITY_MAX else NotificationCompat.PRIORITY_HIGH)
+                .setVisibility(visibility)
+                .setCategory(if (isEmergency) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_EVENT)
+                .addAction(0, "Snooze 10m", actionPi(NotificationActionReceiver.ACTION_SNOOZE, 2))
+                .addAction(0, "Done", actionPi(NotificationActionReceiver.ACTION_DONE, 3))
+                .addAction(0, "Dismiss", actionPi(NotificationActionReceiver.ACTION_DISMISS, 4))
+
+            if (bodyLines.size >= 2) {
+                val inbox = NotificationCompat.InboxStyle()
+                    .setBigContentTitle(if (countdown.isNotBlank()) "$title  •  $countdown" else title)
+                    .setSummaryText("Daymark · IST")
+                bodyLines.take(6).forEach { inbox.addLine(it) }
+                stdBuilder.setStyle(inbox)
+            } else {
+                stdBuilder.setStyle(
+                    NotificationCompat.BigTextStyle()
+                        .bigText(fullBody)
+                        .setBigContentTitle(title)
+                        .setSummaryText("Daymark · IST")
+                )
+            }
+            if (progress in 0..100) {
+                stdBuilder.setProgress(100, progress, false)
+            }
+            if (autoTimeoutMs > 0L) {
+                stdBuilder.setTimeoutAfter(autoTimeoutMs)
+            }
+            nm.notify(notifId, stdBuilder.build())
+            return
         }
 
         val pkg = context.packageName
@@ -311,34 +409,7 @@ object RichNotificationHelper {
             expanded.setViewVisibility(R.id.notif_next, View.GONE)
         }
 
-        // Wire Interactive PendingIntents
-        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        val openIntent = Intent(context, MainActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            putExtra("open_notif_type", notifType)
-        }
-        val viewPi = PendingIntent.getActivity(context, notifId * 10 + 1, openIntent, flags)
-
-        fun actionPi(action: String, code: Int): PendingIntent {
-            val i = Intent(context, NotificationActionReceiver::class.java).apply {
-                this.action = action
-                putExtra("notif_id", notifId)
-                putExtra("item_key", itemKey)
-                putExtra("title", title)
-                putExtra("subtitle", timingRoom)
-                putExtra("faculty", faculty)
-                putExtra("next_class", nextClass)
-                putExtra("notif_type", notifType)
-                putExtra("theme", theme)
-                putExtra("accent_hex", accentHex)
-                putExtra("sound_profile", soundProfile)
-                putExtra("vibration_pattern", vibrationPattern)
-                putExtra("privacy", privacy)
-                putExtra("snooze_minutes", 10)
-            }
-            return PendingIntent.getBroadcast(context, notifId * 10 + code, i, flags)
-        }
-
+        // Wire Interactive PendingIntents (buttons already built above)
         val btnIds = intArrayOf(R.id.btn_view, R.id.btn_snooze, R.id.btn_done, R.id.btn_dismiss)
         for (id in btnIds) {
             expanded.setTextColor(id, colors.title)
@@ -350,12 +421,6 @@ object RichNotificationHelper {
         expanded.setOnClickPendingIntent(R.id.btn_snooze, actionPi(NotificationActionReceiver.ACTION_SNOOZE, 2))
         expanded.setOnClickPendingIntent(R.id.btn_done, actionPi(NotificationActionReceiver.ACTION_DONE, 3))
         expanded.setOnClickPendingIntent(R.id.btn_dismiss, actionPi(NotificationActionReceiver.ACTION_DISMISS, 4))
-
-        val visibility = if (privacy == "private") {
-            NotificationCompat.VISIBILITY_PRIVATE
-        } else {
-            NotificationCompat.VISIBILITY_PUBLIC
-        }
 
         val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.mipmap.ic_launcher)
@@ -379,8 +444,15 @@ object RichNotificationHelper {
             builder.setTimeoutAfter(autoTimeoutMs)
         }
 
-        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.notify(notifId, builder.build())
+    }
+
+    fun setActiveStyleMode(context: Context, mode: String) {
+        val clean = if (mode.lowercase() == "standard") "standard" else "rich"
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString("active_style_mode", clean)
+            .apply()
     }
 
     fun scheduleSnoozed(

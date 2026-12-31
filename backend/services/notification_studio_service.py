@@ -78,6 +78,7 @@ DEFAULT_TEMPLATES: dict[str, dict[str, str]] = {
 }
 
 DEFAULT_STUDIO_POLICY: dict[str, Any] = {
+    "notification_style": "rich",  # rich (custom RemoteViews) | standard (native Android)
     "default_theme": "premium_purple",
     "custom_accent_hex": "#5942D4",
     "allow_user_theme_override": True,
@@ -103,6 +104,7 @@ def get_studio_policy(db: Session) -> dict[str, Any]:
             saved = json.loads(row.value)
             if isinstance(saved, dict):
                 for k in (
+                    "notification_style",
                     "default_theme",
                     "custom_accent_hex",
                     "allow_user_theme_override",
@@ -131,6 +133,9 @@ def get_studio_policy(db: Session) -> dict[str, Any]:
 
 def save_studio_policy(db: Session, updates: dict[str, Any]) -> dict[str, Any]:
     current = get_studio_policy(db)
+
+    if updates.get("notification_style") in ("rich", "standard"):
+        current["notification_style"] = updates["notification_style"]
 
     if "default_theme" in updates:
         t = str(updates["default_theme"]).strip().lower()

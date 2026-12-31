@@ -47,6 +47,7 @@ enum NotifCardType {
 
 class NotificationStudioPrefs {
   const NotificationStudioPrefs({
+    this.styleMode = 'rich', // rich | standard (controlled by Super Admin!)
     this.themeId = 'premium_purple',
     this.accentHex = '#5942D4',
     this.soundProfile = 'default',
@@ -63,6 +64,7 @@ class NotificationStudioPrefs {
 
   static const String _storageKey = 'daymark_notif_studio_prefs_v1';
 
+  final String styleMode; // rich | standard
   final String themeId;
   final String accentHex;
   final String soundProfile; // default | chime | gentle | urgent | silent
@@ -105,6 +107,7 @@ class NotificationStudioPrefs {
   }
 
   NotificationStudioPrefs copyWith({
+    String? styleMode,
     String? themeId,
     String? accentHex,
     String? soundProfile,
@@ -119,6 +122,7 @@ class NotificationStudioPrefs {
     bool? showNextClass,
   }) =>
       NotificationStudioPrefs(
+        styleMode: styleMode ?? this.styleMode,
         themeId: themeId ?? this.themeId,
         accentHex: accentHex ?? this.accentHex,
         soundProfile: soundProfile ?? this.soundProfile,
@@ -134,6 +138,7 @@ class NotificationStudioPrefs {
       );
 
   Map<String, dynamic> toJson() => {
+        'styleMode': styleMode,
         'themeId': themeId,
         'accentHex': accentHex,
         'soundProfile': soundProfile,
@@ -150,6 +155,7 @@ class NotificationStudioPrefs {
 
   factory NotificationStudioPrefs.fromJson(Map<String, dynamic> json) =>
       NotificationStudioPrefs(
+        styleMode: json['styleMode'] as String? ?? json['notification_style'] as String? ?? 'rich',
         themeId: json['themeId'] as String? ?? json['default_theme'] as String? ?? 'premium_purple',
         accentHex: json['accentHex'] as String? ?? json['custom_accent_hex'] as String? ?? '#5942D4',
         soundProfile: json['soundProfile'] as String? ?? json['sound_profile'] as String? ?? 'default',
