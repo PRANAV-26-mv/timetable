@@ -1224,27 +1224,31 @@ dialog::backdrop {
   .month-day-pill { font-size: 0.62rem; padding: 1px 4px; }
 }
 
-/* ── Role-Based UI Color Themes (Student / Admin / Super Admin) ── */
+/* ── Role-Based Dual-Tone Color Combinations ── */
 :root[data-role="student"] {
-  --accent: #2563eb;
-  --accent-hover: #1d4ed8;
-  --accent-soft: rgba(37, 99, 235, 0.11);
+  --bg: #f4f6fa;
+  --accent: #d94f3d;
+  --accent-hover: #b83f2f;
+  --accent-soft: rgba(217, 79, 61, 0.12);
 }
 :root[data-role="admin"] {
-  --bg: #eff6f4;
-  --accent: #0d7e76;
-  --accent-hover: #0a635d;
-  --accent-soft: rgba(13, 126, 118, 0.12);
+  --bg: #f3f7f4;
+  --accent: #0b6e58;
+  --accent-hover: #085644;
+  --accent-soft: rgba(11, 110, 88, 0.12);
 }
 :root[data-role="super_admin"] {
-  --bg: #f4f1fa;
-  --accent: #6d28d9;
-  --accent-hover: #5b21b6;
-  --accent-soft: rgba(109, 40, 217, 0.12);
+  --bg: #f9f4f5;
+  --accent: #9f1d48;
+  --accent-hover: #7e1639;
+  --accent-soft: rgba(159, 29, 72, 0.12);
+}
+:root[data-role="student"] .ambient-bg {
+  background: linear-gradient(155deg, #fceee9 0%, #f1f4fa 52%, #e9f0fb 100%);
 }
 :root[data-role="admin"] .ambient-bg {
-  background: linear-gradient(155deg, #f0f9f7 0%, #e1f1ed 48%, #edf6f4 100%);
+  background: linear-gradient(155deg, #e6f3ec 0%, #f3f7f4 52%, #faf4e6 100%);
 }
 :root[data-role="super_admin"] .ambient-bg {
-  background: linear-gradient(155deg, #f5f2fc 0%, #ebe5f8 48%, #f3effa 100%);
+  background: linear-gradient(155deg, #f6e7ec 0%, #f9f4f5 52%, #f7efe6 100%);
 }
