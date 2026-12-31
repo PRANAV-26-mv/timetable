@@ -598,15 +598,15 @@ class _WeeklyScreenState extends State<WeeklyScreen> {
                 ),
               ),
             const SizedBox(height: 4),
-            const Wrap(
+            Wrap(
               spacing: 12,
               runSpacing: 4,
               alignment: WrapAlignment.center,
               children: [
                 _LegendDot(color: AppTheme.accent, label: 'Classes'),
-                _LegendDot(color: AppTheme.amber, label: 'Holiday'),
-                _LegendDot(color: AppTheme.green, label: 'Special Day'),
-                _LegendDot(color: AppTheme.gold, label: 'Today'),
+                const _LegendDot(color: AppTheme.amber, label: 'Holiday'),
+                const _LegendDot(color: AppTheme.green, label: 'Special Day'),
+                const _LegendDot(color: AppTheme.gold, label: 'Today'),
               ],
             ),
           ],
@@ -697,7 +697,7 @@ class _WeeklyScreenState extends State<WeeklyScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(c.startDisplay, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppTheme.accent)),
+                Text(c.startDisplay, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppTheme.accent)),
                 Text(c.endDisplay, style: const TextStyle(fontSize: 11.5, color: AppTheme.textMuted)),
               ],
             ),

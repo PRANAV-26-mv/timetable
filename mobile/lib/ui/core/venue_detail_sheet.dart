@@ -115,9 +115,9 @@ Future<void> showVenueDetailSheet(
     backgroundColor: Colors.transparent,
     builder: (ctx) => Container(
       constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.85),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppTheme.bg,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
@@ -214,7 +214,7 @@ Future<void> showVenueDetailSheet(
                       children: [
                         Text(
                           entry.label.toUpperCase(),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.7,
@@ -237,7 +237,7 @@ Future<void> showVenueDetailSheet(
                             color: AppTheme.accentSoft,
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: const Icon(Icons.location_on_rounded, color: AppTheme.accent, size: 20),
+                          child: Icon(Icons.location_on_rounded, color: AppTheme.accent, size: 20),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -396,9 +396,9 @@ class _VirtualCardModalState extends State<_VirtualCardModal> {
 
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppTheme.bg,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

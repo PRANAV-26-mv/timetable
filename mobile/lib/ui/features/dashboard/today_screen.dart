@@ -384,7 +384,7 @@ class TodayScreen extends StatelessWidget {
                             width: 78,
                             child: Text(
                               c.startDisplay,
-                              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppTheme.accent),
+                              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppTheme.accent),
                             ),
                           ),
                           Expanded(
@@ -513,7 +513,7 @@ class _ClassTimelineCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(cls.startDisplay, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppTheme.accent)),
+                Text(cls.startDisplay, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppTheme.accent)),
                 Text(cls.endDisplay, style: const TextStyle(fontSize: 11.5, color: AppTheme.textMuted)),
               ],
             ),

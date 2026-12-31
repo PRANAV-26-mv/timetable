@@ -534,7 +534,7 @@ class _AdminScreenState extends State<AdminScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(u['name'] as String? ?? 'Student', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                          Text(email, style: const TextStyle(fontSize: 12.2, color: AppTheme.accent, fontWeight: FontWeight.w600)),
+                          Text(email, style: TextStyle(fontSize: 12.2, color: AppTheme.accent, fontWeight: FontWeight.w600)),
                         ],
                       ),
                     ),
@@ -619,7 +619,7 @@ class _AdminScreenState extends State<AdminScreen> {
                                 ),
                                 if (!isSelf) ...[
                                   const SizedBox(width: 4),
-                                  const Icon(Icons.sync_rounded, size: 13, color: AppTheme.accent),
+                                  Icon(Icons.sync_rounded, size: 13, color: AppTheme.accent),
                                 ],
                               ],
                             ),
@@ -629,7 +629,7 @@ class _AdminScreenState extends State<AdminScreen> {
                     ),
                   ),
                   if (isSuperAdmin)
-                    const StatusBadge(label: 'SUPER ADMIN', color: AppTheme.accent, background: AppTheme.accentSoft)
+                    StatusBadge(label: 'SUPER ADMIN', color: AppTheme.accent, background: AppTheme.accentSoft)
                   else if (isAdmin)
                     const StatusBadge(label: 'ADMIN', color: AppTheme.green, background: AppTheme.greenSoft),
                   if (isPaused) ...[

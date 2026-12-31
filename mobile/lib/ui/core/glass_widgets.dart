@@ -116,7 +116,7 @@ class StatusBadge extends StatelessWidget {
   }
 }
 
-/// Crisp Emerald Aurora alabaster canvas with soft mint-pearl atmospheric top wash.
+/// Dynamic role-aware soft canvas matching Student (blue), Admin (teal), or Super Admin (violet-gold).
 class LiquidBackground extends StatelessWidget {
   const LiquidBackground({super.key, required this.child});
   final Widget child;
@@ -124,11 +124,11 @@ class LiquidBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFFE5F2EF), Color(0xFFF3F7F6), Color(0xFFEFF5F4)],
+          colors: [AppTheme.bgTop, AppTheme.bg, AppTheme.bgBottom],
         ),
       ),
       child: child,

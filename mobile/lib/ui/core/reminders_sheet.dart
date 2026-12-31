@@ -45,9 +45,9 @@ Future<bool> showCreateReminderSheet(
       builder: (ctx, setModal) => Container(
         constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.90),
         padding: EdgeInsets.fromLTRB(20, 14, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: AppTheme.bg,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
         child: SingleChildScrollView(
           child: Column(
@@ -312,11 +312,11 @@ class CustomRemindersSection extends StatelessWidget {
             onTap: onAdd,
             padding: const EdgeInsets.all(14),
             borderRadius: 18,
-            child: const Row(
+            child: Row(
               children: [
                 Icon(Icons.add_alert_rounded, color: AppTheme.accent, size: 22),
-                SizedBox(width: 12),
-                Expanded(
+                const SizedBox(width: 12),
+                const Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -325,7 +325,7 @@ class CustomRemindersSection extends StatelessWidget {
                     ],
                   ),
                 ),
-                Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
+                const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
               ],
             ),
           )

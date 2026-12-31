@@ -4,7 +4,15 @@ const App = (() => {
 
   function setUserUI(user) {
     currentUser = user;
-    if (!user) return;
+    if (!user) {
+      document.documentElement.dataset.role = "student";
+      return;
+    }
+    document.documentElement.dataset.role = user.is_super_admin
+      ? "super_admin"
+      : user.is_admin
+      ? "admin"
+      : "student";
     API.setCachedUser(user);
     document.getElementById("sidebar-user-name").textContent = user.name;
     document.getElementById("sidebar-user-email").textContent = user.email;

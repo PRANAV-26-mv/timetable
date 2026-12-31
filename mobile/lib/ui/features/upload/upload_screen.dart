@@ -116,7 +116,7 @@ class _UploadScreenState extends State<UploadScreen> {
                         padding: EdgeInsets.all(16),
                         child: CircularProgressIndicator(strokeWidth: 2.5),
                       )
-                    : const Icon(Icons.picture_as_pdf_rounded, color: AppTheme.accent, size: 30),
+                    : Icon(Icons.picture_as_pdf_rounded, color: AppTheme.accent, size: 30),
               ),
               const SizedBox(height: 14),
               Text(
@@ -183,7 +183,7 @@ class _UploadScreenState extends State<UploadScreen> {
                       children: [
                         Text(
                           '${cls.day.substring(0, 3)} · ${cls.startTime}–${cls.endTime}',
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.accent),
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.accent),
                         ),
                         Text(cls.subject, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700)),
                         if (cls.classroom.isNotEmpty || cls.faculty.isNotEmpty)

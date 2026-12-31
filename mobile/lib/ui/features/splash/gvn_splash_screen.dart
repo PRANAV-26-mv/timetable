@@ -40,7 +40,7 @@ class _GvnSplashScreenState extends State<GvnSplashScreen> with SingleTickerProv
       backgroundColor: AppTheme.midnight,
       body: SizedBox.expand(
         child: DecoratedBox(
-          decoration: const BoxDecoration(gradient: AppTheme.cardGradientDark),
+          decoration: BoxDecoration(gradient: AppTheme.cardGradientDark),
           child: Stack(
             fit: StackFit.expand,
             children: [
