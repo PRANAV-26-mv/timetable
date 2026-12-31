@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../data/models/timetable_models.dart';
 import '../../core/glass_widgets.dart';
+import '../../core/profile_sheet.dart';
 import '../../core/reminders_sheet.dart';
 import '../../core/theme.dart';
 import '../../core/venue_detail_sheet.dart';
@@ -16,6 +17,8 @@ class TodayScreen extends StatelessWidget {
     required this.onRefresh,
     required this.onGoUpload,
     required this.onGoSettings,
+    this.onGoMonthly,
+    this.onOpenProfile,
     this.reminders = const [],
     this.onAddReminder,
     this.onToggleReminder,
@@ -29,6 +32,8 @@ class TodayScreen extends StatelessWidget {
   final Future<void> Function() onRefresh;
   final VoidCallback onGoUpload;
   final VoidCallback onGoSettings;
+  final VoidCallback? onGoMonthly;
+  final VoidCallback? onOpenProfile;
   final List<CustomReminderItem> reminders;
   final VoidCallback? onAddReminder;
   final void Function(CustomReminderItem item, bool active)? onToggleReminder;
@@ -47,6 +52,7 @@ class TodayScreen extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(18, 14, 18, 118),
         children: [
+          // Clean Top Header: Greeting + Round Profile Avatar
           Row(
             children: [
               Expanded(
@@ -56,9 +62,9 @@ class TodayScreen extends StatelessWidget {
                     Text(
                       dashboard?.today.dayName.isNotEmpty == true
                           ? '${dashboard!.today.dayName.toUpperCase()} · ${dashboard!.today.date}'
-                          : 'SMART TIMETABLE · IST',
+                          : 'GVN · IST',
                       style: const TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 11.2,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0.9,
                         color: AppTheme.textMuted,
@@ -66,7 +72,7 @@ class TodayScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Hello, $firstName',
+                      'Hi, $firstName',
                       style: const TextStyle(
                         fontSize: 28,
                         fontWeight: FontWeight.w800,
@@ -77,75 +83,31 @@ class TodayScreen extends StatelessWidget {
                   ],
                 ),
               ),
-              if (onAddReminder != null) ...[
-                Container(
-                  decoration: BoxDecoration(
-                    color: AppTheme.surface,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppTheme.border),
-                  ),
-                  child: IconButton(
-                    tooltip: 'Add Reminder (Extra Class / Daily)',
-                    onPressed: onAddReminder,
-                    icon: const Icon(Icons.add_alarm_rounded, color: AppTheme.accent),
-                  ),
-                ),
-                const SizedBox(width: 8),
-              ],
-              Container(
-                decoration: BoxDecoration(
-                  color: AppTheme.surface,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppTheme.border),
-                ),
-                child: IconButton(
-                  tooltip: 'Virtual Timetable Card',
-                  onPressed: () {
-                    if (user != null) {
-                      showVirtualCardSheet(
-                        context,
-                        user: user!,
-                        dashboard: dashboard,
-                        scheduledAlarmCount: scheduledAlarmCount,
-                      );
-                    }
-                  },
-                  icon: const Icon(Icons.credit_card_rounded, color: AppTheme.midnight),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                decoration: BoxDecoration(
-                  color: AppTheme.surface,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppTheme.border),
-                ),
-                child: IconButton(
-                  tooltip: 'Notification Settings',
-                  onPressed: onGoSettings,
-                  icon: const Icon(Icons.notifications_active_outlined, color: AppTheme.midnight),
-                ),
+              ProfileAvatarButton(
+                name: user?.name ?? 'S',
+                isSuperAdmin: user?.isSuperAdmin ?? false,
+                isAdmin: user?.isAdmin ?? false,
+                onTap: onOpenProfile ?? onGoSettings,
               ),
             ],
           ),
           const SizedBox(height: 14),
+
           if (isPaused)
             Padding(
-              padding: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.only(bottom: 10),
               child: GlassCard(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 tintColor: AppTheme.redSoft,
                 borderColor: const Color(0x33DC2626),
                 borderRadius: 14,
                 child: Row(
                   children: [
-                    const Icon(Icons.pause_circle_rounded, size: 19, color: AppTheme.red),
+                    const Icon(Icons.pause_circle_rounded, size: 18, color: AppTheme.red),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        isGlobalPaused
-                            ? 'Global service is STOPPED by Super Admin — all notifications & alarms paused.'
-                            : 'Notification service is STOPPED for your account by Super Admin.',
+                        isGlobalPaused ? 'Service stopped by Admin' : 'Account stopped by Admin',
                         style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppTheme.red),
                       ),
                     ),
@@ -155,54 +117,53 @@ class TodayScreen extends StatelessWidget {
             ),
           if (isOffline)
             Padding(
-              padding: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.only(bottom: 10),
               child: GlassCard(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                 tintColor: AppTheme.amberSoft,
                 borderColor: const Color(0x33D97706),
                 borderRadius: 14,
                 child: const Row(
                   children: [
-                    Icon(Icons.cloud_off_rounded, size: 18, color: AppTheme.amber),
+                    Icon(Icons.cloud_off_rounded, size: 17, color: AppTheme.amber),
                     SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Offline mode — showing saved schedule. Alarms stay active.',
-                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppTheme.amber),
-                      ),
+                    Text(
+                      'Offline · Saved schedule active',
+                      style: TextStyle(fontSize: 12.2, fontWeight: FontWeight.w600, color: AppTheme.amber),
                     ),
                   ],
                 ),
               ),
             ),
+
           if (!hasTimetable) ...[
-            const SizedBox(height: 28),
+            const SizedBox(height: 20),
             GlassCard(
               gradient: AppTheme.heroGradient,
-              padding: const EdgeInsets.all(28),
+              padding: const EdgeInsets.all(26),
               child: Column(
                 children: [
                   Container(
-                    width: 62,
-                    height: 62,
+                    width: 58,
+                    height: 58,
                     decoration: BoxDecoration(
                       color: const Color(0x26FFFFFF),
                       borderRadius: BorderRadius.circular(18),
                     ),
-                    child: const Icon(Icons.upload_file_rounded, color: Colors.white, size: 30),
+                    child: const Icon(Icons.upload_file_rounded, color: Colors.white, size: 28),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
                   const Text(
-                    'Upload your timetable once',
+                    'Upload Timetable',
                     style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Colors.white),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   const Text(
-                    'Supports PDF, Excel (.xlsx) & CSV. Get exact alarms, class-start alerts, and daily WhatsApp/SMS schedules automatically.',
+                    'PDF · Excel (.xlsx) · CSV',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 13.5, color: Color(0xCCFFFFFF), height: 1.45),
+                    style: TextStyle(fontSize: 13, color: Color(0xCCFFFFFF)),
                   ),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 18),
                   FilledButton.icon(
                     onPressed: onGoUpload,
                     style: FilledButton.styleFrom(
@@ -210,17 +171,17 @@ class TodayScreen extends StatelessWidget {
                       foregroundColor: AppTheme.midnight,
                     ),
                     icon: const Icon(Icons.upload_rounded),
-                    label: const Text('Upload Timetable'),
+                    label: const Text('Choose File'),
                   ),
                 ],
               ),
             ),
           ] else ...[
-            // Midnight Obsidian -> Electric Sapphire Hero Card (tap for venue details!)
+            // Next Class Hero Card (tap for venue details)
             GlassCard(
               gradient: AppTheme.heroGradient,
-              padding: const EdgeInsets.all(22),
-              borderRadius: 26,
+              padding: const EdgeInsets.all(20),
+              borderRadius: 24,
               onTap: dashboard!.nextClass != null
                   ? () => showVenueDetailSheet(context, dashboard!.nextClass!)
                   : (user != null
@@ -238,7 +199,7 @@ class TodayScreen extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       StatusBadge(
-                        label: dashboard!.nextClass != null ? 'UP NEXT' : 'ALL CLEAR',
+                        label: dashboard!.nextClass != null ? 'UP NEXT' : 'DONE',
                         color: Colors.white,
                         background: const Color(0x28FFFFFF),
                         icon: dashboard!.nextClass != null ? Icons.bolt_rounded : Icons.check_circle_rounded,
@@ -251,12 +212,12 @@ class TodayScreen extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
                   if (dashboard!.nextClass != null) ...[
                     Text(
                       dashboard!.nextClass!.subject,
                       style: const TextStyle(
-                        fontSize: 23,
+                        fontSize: 22,
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.5,
                         color: Colors.white,
@@ -286,74 +247,82 @@ class TodayScreen extends StatelessWidget {
                     ),
                   ] else ...[
                     const Text(
-                      'No remaining classes today',
-                      style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: Colors.white),
+                      'No classes left today',
+                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Colors.white),
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      dashboard!.today.isHoliday
-                          ? 'Holiday: ${dashboard!.today.holidayTitle}'
-                          : 'You’re done for today. Preview tomorrow below.',
-                      style: const TextStyle(fontSize: 13.5, color: Color(0xCCFFFFFF)),
-                    ),
+                    if (dashboard!.today.isHoliday && dashboard!.today.holidayTitle.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        'Holiday: ${dashboard!.today.holidayTitle}',
+                        style: const TextStyle(fontSize: 13, color: Color(0xCCFFFFFF)),
+                      ),
+                    ],
                   ],
                 ],
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
 
-            // KPI Metrics Row
+            // One-Tap Quick Actions Row (Easy access to everything!)
             Row(
               children: [
-                Expanded(child: _KpiTile(label: 'Today', value: '${dashboard!.totalClassesToday}', sub: 'classes', accent: AppTheme.accent)),
-                const SizedBox(width: 10),
-                Expanded(child: _KpiTile(label: 'Breaks', value: '${dashboard!.freePeriodsToday}', sub: 'free slots', accent: AppTheme.green)),
-                const SizedBox(width: 10),
-                Expanded(child: _KpiTile(label: 'Version', value: 'v${dashboard!.timetableVersion}', sub: '${dashboard!.totalSubjects} subj.', accent: AppTheme.midnight)),
+                Expanded(
+                  child: _QuickActionChip(
+                    icon: Icons.credit_card_rounded,
+                    label: 'Pass',
+                    onTap: () {
+                      if (user != null) {
+                        showVirtualCardSheet(
+                          context,
+                          user: user!,
+                          dashboard: dashboard,
+                          scheduledAlarmCount: scheduledAlarmCount,
+                        );
+                      }
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _QuickActionChip(
+                    icon: Icons.add_alarm_rounded,
+                    label: 'Remind',
+                    onTap: onAddReminder ?? onGoSettings,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _QuickActionChip(
+                    icon: Icons.calendar_month_rounded,
+                    label: 'Month',
+                    onTap: onGoMonthly ?? onRefresh,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _QuickActionChip(
+                    icon: Icons.upload_file_rounded,
+                    label: 'Upload',
+                    onTap: onGoUpload,
+                  ),
+                ),
               ],
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 12),
 
-            // Premium Virtual Card shortcut strip
-            GlassCard(
-              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
-              borderRadius: 18,
-              gradient: AppTheme.cardGradientDark,
-              borderColor: const Color(0x4099F6E4),
-              onTap: user != null
-                  ? () => showVirtualCardSheet(
-                        context,
-                        user: user!,
-                        dashboard: dashboard,
-                        scheduledAlarmCount: scheduledAlarmCount,
-                      )
-                  : null,
-              child: const Row(
-                children: [
-                  Icon(Icons.badge_rounded, color: Color(0xFFF5C76B), size: 22),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Open GVN Virtual Card',
-                          style: TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w700),
-                        ),
-                        Text(
-                          'Tap to view your 3D flippable schedule pass',
-                          style: TextStyle(color: Color(0xBB99F6E4), fontSize: 11.2),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Icon(Icons.chevron_right_rounded, color: Color(0xCCFFFFFF)),
-                ],
-              ),
+            // Compact KPI Row
+            Row(
+              children: [
+                Expanded(child: _KpiTile(label: 'Today', value: '${dashboard!.totalClassesToday}', accent: AppTheme.accent)),
+                const SizedBox(width: 10),
+                Expanded(child: _KpiTile(label: 'Breaks', value: '${dashboard!.freePeriodsToday}', accent: AppTheme.green)),
+                const SizedBox(width: 10),
+                Expanded(child: _KpiTile(label: 'Version', value: 'v${dashboard!.timetableVersion}', accent: AppTheme.midnight)),
+              ],
             ),
             const SizedBox(height: 18),
 
-            // Custom Reminders (Extra Class / Daily / Specific Date & Time)
+            // Custom Reminders (Extra Class / Daily / Specific Date)
             if (onAddReminder != null) ...[
               CustomRemindersSection(
                 reminders: reminders,
@@ -364,14 +333,14 @@ class TodayScreen extends StatelessWidget {
               const SizedBox(height: 18),
             ],
 
-            // Today's Schedule List
+            // Today's Schedule
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('Today’s Schedule', style: TextStyle(fontSize: 17.5, fontWeight: FontWeight.w800)),
+                const Text('Today', style: TextStyle(fontSize: 17.5, fontWeight: FontWeight.w800)),
                 Text(
-                  '${dashboard!.today.classes.length} session(s)',
-                  style: const TextStyle(fontSize: 12.5, color: AppTheme.textMuted, fontWeight: FontWeight.w600),
+                  '${dashboard!.today.classes.length} classes',
+                  style: const TextStyle(fontSize: 12.2, color: AppTheme.textMuted, fontWeight: FontWeight.w600),
                 ),
               ],
             ),
@@ -381,13 +350,13 @@ class TodayScreen extends StatelessWidget {
                 tintColor: AppTheme.amberSoft,
                 borderColor: const Color(0x33D97706),
                 child: Text(
-                  'Holiday today: ${dashboard!.today.holidayTitle.isNotEmpty ? dashboard!.today.holidayTitle : "No classes scheduled"}.',
-                  style: const TextStyle(fontWeight: FontWeight.w600, color: AppTheme.amber),
+                  'Holiday: ${dashboard!.today.holidayTitle.isNotEmpty ? dashboard!.today.holidayTitle : "No classes"}',
+                  style: const TextStyle(fontWeight: FontWeight.w700, color: AppTheme.amber),
                 ),
               )
             else if (dashboard!.today.classes.isEmpty)
               const GlassCard(
-                child: Text('No classes scheduled today. Enjoy your day!', style: TextStyle(color: AppTheme.textSecondary)),
+                child: Text('No classes today.', style: TextStyle(color: AppTheme.textSecondary)),
               )
             else
               ...dashboard!.today.classes.map((c) => _ClassTimelineCard(cls: c)),
@@ -400,7 +369,7 @@ class TodayScreen extends StatelessWidget {
             const SizedBox(height: 10),
             if (dashboard!.tomorrow.classes.isEmpty)
               const GlassCard(
-                child: Text('No scheduled classes tomorrow.', style: TextStyle(color: AppTheme.textSecondary)),
+                child: Text('No classes tomorrow.', style: TextStyle(color: AppTheme.textSecondary)),
               )
             else
               GlassCard(
@@ -408,7 +377,7 @@ class TodayScreen extends StatelessWidget {
                 child: Column(
                   children: dashboard!.tomorrow.classes.take(6).map((c) {
                     return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      padding: const EdgeInsets.symmetric(vertical: 7),
                       child: Row(
                         children: [
                           SizedBox(
@@ -442,6 +411,33 @@ class TodayScreen extends StatelessWidget {
   }
 }
 
+class _QuickActionChip extends StatelessWidget {
+  const _QuickActionChip({required this.icon, required this.label, required this.onTap});
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassCard(
+      onTap: onTap,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 11),
+      borderRadius: 16,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 20, color: AppTheme.accent),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppTheme.textPrimary),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _HeroMeta extends StatelessWidget {
   const _HeroMeta({required this.icon, required this.text});
   final IconData icon;
@@ -467,24 +463,22 @@ class _HeroMeta extends StatelessWidget {
 }
 
 class _KpiTile extends StatelessWidget {
-  const _KpiTile({required this.label, required this.value, required this.sub, required this.accent});
+  const _KpiTile({required this.label, required this.value, required this.accent});
   final String label;
   final String value;
-  final String sub;
   final Color accent;
 
   @override
   Widget build(BuildContext context) {
     return GlassCard(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      borderRadius: 18,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      borderRadius: 16,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppTheme.textMuted)),
-          const SizedBox(height: 3),
-          Text(value, style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800, letterSpacing: -0.6, color: accent)),
-          Text(sub, style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary)),
+          Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.textMuted)),
+          const SizedBox(height: 2),
+          Text(value, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.5, color: accent)),
         ],
       ),
     );
@@ -500,14 +494,14 @@ class _ClassTimelineCard extends StatelessWidget {
     final isLab = cls.classType.toLowerCase() == 'lab';
     return GlassCard(
       margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(15),
+      padding: const EdgeInsets.all(14),
       borderRadius: 18,
       onTap: () => showVenueDetailSheet(context, cls),
       child: Row(
         children: [
           Container(
             width: 4,
-            height: 46,
+            height: 44,
             decoration: BoxDecoration(
               color: isLab ? AppTheme.gold : AppTheme.accent,
               borderRadius: BorderRadius.circular(4),
@@ -529,10 +523,10 @@ class _ClassTimelineCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(cls.subject, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 3),
+                const SizedBox(height: 2),
                 Text(
                   '${cls.classroom.isNotEmpty ? cls.classroom : "As assigned"}${cls.faculty.isNotEmpty ? " · ${cls.faculty}" : ""}',
-                  style: const TextStyle(fontSize: 12.2, color: AppTheme.textMuted),
+                  style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),

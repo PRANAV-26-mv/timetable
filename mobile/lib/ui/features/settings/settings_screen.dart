@@ -385,8 +385,8 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
               const SizedBox(height: 10),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Daily Notification Time (IST)', style: TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: const Text('Default: 7:00 AM · Fires even when app is closed'),
+                title: const Text('Daily Time (IST)', style: TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: const Text('Default 7:00 AM'),
                 trailing: FilledButton.tonal(
                   onPressed: _pickDailyTime,
                   child: Text(formatTime12h(_dailyTime)),
@@ -395,27 +395,27 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
               const Divider(height: 16),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Android Local Notifications', style: TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: const Text('Uses native AlarmManager exact alarms + reboot restore'),
+                title: const Text('Android Alerts', style: TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: const Text('Exact alarms · Auto reboot restore'),
                 value: _androidEnabled,
                 onChanged: (v) => setState(() => _androidEnabled = v),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Cloud WhatsApp Notifications', style: TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: Text(_waTestMode ? 'Test Mode (simulated on backend)' : 'Live Meta Cloud API'),
+                title: const Text('WhatsApp', style: TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Text(_waTestMode ? 'Test mode' : 'Live API'),
                 value: _waEnabled,
                 onChanged: (v) => setState(() => _waEnabled = v),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Cloud SMS Notifications', style: TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: Text(_smsTestMode ? 'Test Mode (simulated on backend)' : 'Triggered by cloud backend'),
+                title: const Text('SMS', style: TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Text(_smsTestMode ? 'Test mode' : 'Live SMS'),
                 value: _smsEnabled,
                 onChanged: (v) => setState(() => _smsEnabled = v),
               ),
               const SizedBox(height: 6),
-              const Text('Cloud Delivery Mode', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
+              const Text('Mode', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
               const SizedBox(height: 8),
               SegmentedButton<String>(
                 segments: const [
@@ -428,15 +428,15 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('SMS Fallback on WhatsApp Failure', style: TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: const Text('Backend sends SMS automatically if WhatsApp fails'),
+                title: const Text('SMS Fallback', style: TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: const Text('Send SMS if WhatsApp fails'),
                 value: _smsFallback,
                 onChanged: (v) => setState(() => _smsFallback = v),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Messaging Consent', style: TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: const Text('Required to activate WhatsApp or SMS delivery'),
+                title: const Text('Consent', style: TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: const Text('Allow WhatsApp & SMS alerts'),
                 value: _consent,
                 onChanged: (v) => setState(() => _consent = v),
               ),
@@ -494,13 +494,13 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
               const Text('Class Reminders', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('30 min before first class', style: TextStyle(fontWeight: FontWeight.w600)),
+                title: const Text('First Class (30 min)', style: TextStyle(fontWeight: FontWeight.w600)),
                 value: _firstReminder,
                 onChanged: (v) => setState(() => _firstReminder = v),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Before each individual class', style: TextStyle(fontWeight: FontWeight.w600)),
+                title: const Text('Before Each Class', style: TextStyle(fontWeight: FontWeight.w600)),
                 value: _perClassReminder,
                 onChanged: (v) => setState(() => _perClassReminder = v),
               ),
@@ -523,13 +523,13 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                 ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Timetable change alerts', style: TextStyle(fontWeight: FontWeight.w600)),
+                title: const Text('Change Alerts', style: TextStyle(fontWeight: FontWeight.w600)),
                 value: _changeAlert,
                 onChanged: (v) => setState(() => _changeAlert = v),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Evening preview of tomorrow', style: TextStyle(fontWeight: FontWeight.w600)),
+                title: const Text('Tomorrow Preview', style: TextStyle(fontWeight: FontWeight.w600)),
                 value: _tomorrowPreview,
                 onChanged: (v) => setState(() => _tomorrowPreview = v),
               ),
@@ -546,7 +546,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                   height: 20,
                   child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                 )
-              : const Text('Save Settings & Reschedule Alarms'),
+              : const Text('Save Settings'),
         ),
         const SizedBox(height: 14),
 
@@ -560,7 +560,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
               OutlinedButton.icon(
                 onPressed: _sendLocalTest,
                 icon: const Icon(Icons.notifications_active_outlined),
-                label: const Text('Test Android Local Notification'),
+                label: const Text('Test Android Alert'),
               ),
               const SizedBox(height: 8),
               Row(

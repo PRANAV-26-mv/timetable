@@ -68,7 +68,7 @@ Future<bool> showCreateReminderSheet(
               ),
               const SizedBox(height: 4),
               const Text(
-                'Extra class, exam, lab, or daily habit — pick exact time or daily repeat.',
+                'Add extra class, exam, or daily alert.',
                 style: TextStyle(fontSize: 12.5, color: AppTheme.textMuted),
               ),
               const SizedBox(height: 14),
@@ -320,8 +320,8 @@ class CustomRemindersSection extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('No custom reminders yet', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-                      Text('Tap to add an Extra Class, daily habit, or exam alert.', style: TextStyle(fontSize: 12, color: AppTheme.textMuted)),
+                      Text('No reminders', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                      Text('Tap to add extra class or daily alert', style: TextStyle(fontSize: 12, color: AppTheme.textMuted)),
                     ],
                   ),
                 ),

@@ -274,8 +274,8 @@ class _AuthScreenState extends State<AuthScreen> {
                           ),
                           const SizedBox(height: 8),
                           const Text(
-                            'Exact Android alarms, class-start alerts, WhatsApp & SMS schedules in IST.',
-                            style: TextStyle(fontSize: 13.5, color: Color(0xCCFFFFFF), height: 1.4),
+                            'Android alarms · WhatsApp · SMS · IST',
+                            style: TextStyle(fontSize: 12.8, color: Color(0xCCFFFFFF)),
                           ),
                         ],
                       ),

@@ -468,8 +468,8 @@ class _AdminScreenState extends State<AdminScreen> {
                 ),
                 SizedBox(height: 5),
                 Text(
-                  'As an Admin, you can share your timetable with students. Service stop, password reset, roles, and logs are reserved for the Super Admin.',
-                  style: TextStyle(color: Color(0xCCFFFFFF), fontSize: 12.4, height: 1.38),
+                  'Share your active timetable with students.',
+                  style: TextStyle(color: Color(0xCCFFFFFF), fontSize: 12.8),
                 ),
               ],
             ),
@@ -646,8 +646,8 @@ class _AdminScreenState extends State<AdminScreen> {
               if (!isSelf) ...[
                 const SizedBox(height: 4),
                 const Text(
-                  'Tap email above to apply your active timetable to this user.',
-                  style: TextStyle(fontSize: 10.6, color: AppTheme.textMuted, fontStyle: FontStyle.italic),
+                  'Tap email to apply timetable',
+                  style: TextStyle(fontSize: 10.6, color: AppTheme.textMuted),
                 ),
               ],
               const SizedBox(height: 10),

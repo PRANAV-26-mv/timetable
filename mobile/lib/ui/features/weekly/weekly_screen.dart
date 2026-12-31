@@ -13,11 +13,13 @@ class WeeklyScreen extends StatefulWidget {
     required this.api,
     required this.dashboard,
     required this.onTimetableChanged,
+    this.initialMonthly = false,
   });
 
   final ApiService api;
   final DashboardData? dashboard;
   final Future<void> Function() onTimetableChanged;
+  final bool initialMonthly;
 
   @override
   State<WeeklyScreen> createState() => _WeeklyScreenState();
@@ -50,6 +52,23 @@ class _WeeklyScreenState extends State<WeeklyScreen> {
     _selectedDateIso = todayIso.isNotEmpty
         ? todayIso
         : '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    if (widget.initialMonthly) {
+      _monthlyMode = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadMonth(_calYear, _calMonth, focusDate: _selectedDateIso);
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant WeeklyScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialMonthly && !oldWidget.initialMonthly && !_monthlyMode) {
+      setState(() => _monthlyMode = true);
+      if (_monthData == null) {
+        _loadMonth(_calYear, _calMonth, focusDate: _selectedDateIso);
+      }
+    }
   }
 
   Future<void> _loadMonth(int year, int month, {String? focusDate}) async {

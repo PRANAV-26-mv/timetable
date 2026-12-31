@@ -7,8 +7,10 @@ import '../../../data/services/api_service.dart';
 import '../../../data/services/local_cache_service.dart';
 import '../../../data/services/notification_service.dart';
 import '../../core/glass_widgets.dart';
+import '../../core/profile_sheet.dart';
 import '../../core/reminders_sheet.dart';
 import '../../core/theme.dart';
+import '../../core/venue_detail_sheet.dart';
 import '../admin/admin_screen.dart';
 import '../dashboard/today_screen.dart';
 import '../history/history_screen.dart';
@@ -38,6 +40,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   final _android = AndroidSystemService();
 
   int _tabIndex = 0;
+  bool _openMonthly = false;
   late UserProfile _user;
   DashboardData? _dashboard;
   NotificationSettingsModel? _settings;
@@ -291,6 +294,31 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     }
   }
 
+  void _openProfileSheet() {
+    showProfileSheet(
+      context,
+      user: _user,
+      dashboard: _dashboard,
+      scheduledAlarmCount: _scheduledAlarmCount,
+      onOpenCard: () => showVirtualCardSheet(
+        context,
+        user: _user,
+        dashboard: _dashboard,
+        scheduledAlarmCount: _scheduledAlarmCount,
+      ),
+      onAddReminder: _openAddReminder,
+      onGoMonthly: () => setState(() {
+        _openMonthly = true;
+        _tabIndex = 1;
+      }),
+      onGoUpload: () => setState(() => _tabIndex = 2),
+      onGoSettings: () => setState(() => _tabIndex = 3),
+      onGoHistory: () => setState(() => _tabIndex = 4),
+      onGoAdmin: _user.canShareTimetable ? () => setState(() => _tabIndex = 5) : null,
+      onLogout: _logout,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final pages = [
@@ -302,6 +330,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         onRefresh: _syncFromBackend,
         onGoUpload: () => setState(() => _tabIndex = 2),
         onGoSettings: () => setState(() => _tabIndex = 3),
+        onGoMonthly: () => setState(() {
+          _openMonthly = true;
+          _tabIndex = 1;
+        }),
+        onOpenProfile: _openProfileSheet,
         reminders: _reminders,
         onAddReminder: _openAddReminder,
         onToggleReminder: _toggleReminder,
@@ -310,6 +343,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       WeeklyScreen(
         api: widget.api,
         dashboard: _dashboard,
+        initialMonthly: _openMonthly,
         onTimetableChanged: _syncFromBackend,
       ),
       UploadScreen(
@@ -397,7 +431,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             onDestinationSelected: (i) {
               if (i != safeIndex) {
                 HapticFeedback.selectionClick();
-                setState(() => _tabIndex = i);
+                setState(() {
+                  if (i == 1) _openMonthly = false;
+                  _tabIndex = i;
+                });
               }
             },
             destinations: destinations,

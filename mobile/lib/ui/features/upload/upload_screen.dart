@@ -90,13 +90,13 @@ class _UploadScreenState extends State<UploadScreen> {
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 110),
       children: [
         const Text(
-          'Upload Timetable',
+          'Upload',
           style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800, letterSpacing: -0.5),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 4),
         const Text(
-          'Upload once (PDF, Excel .xlsx, or CSV). The backend extracts subjects, rooms, and timings—including merged Excel cells—then syncs alarms automatically.',
-          style: TextStyle(fontSize: 13.5, color: AppTheme.textSecondary, height: 1.45),
+          'PDF · Excel (.xlsx) · CSV',
+          style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
         ),
         const SizedBox(height: 16),
         GlassCard(
@@ -120,13 +120,13 @@ class _UploadScreenState extends State<UploadScreen> {
               ),
               const SizedBox(height: 14),
               Text(
-                _extracting ? 'Extracting timetable…' : 'Tap to choose PDF, Excel (.xlsx), or CSV',
+                _extracting ? 'Extracting…' : 'Choose Timetable File',
                 style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 4),
               const Text(
-                'Supports Excel merged cells, CSV, grids & scanned PDFs',
-                style: TextStyle(fontSize: 12.5, color: AppTheme.textMuted),
+                'PDF, Excel, CSV & OCR',
+                style: TextStyle(fontSize: 12.2, color: AppTheme.textMuted),
               ),
             ],
           ),
