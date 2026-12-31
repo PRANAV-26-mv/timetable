@@ -32,6 +32,13 @@ android {
         multiDexEnabled = true
     }
 
+    packaging {
+        jniLibs {
+            // Compress native .so libs inside sideloadable APKs (~50% smaller download/share size)
+            useLegacyPackaging = true
+        }
+    }
+
     buildTypes {
         release {
             // Signing with the debug keys for direct sideloading; replace with release keystore for Play Store.
