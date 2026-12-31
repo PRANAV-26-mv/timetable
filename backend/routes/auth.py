@@ -20,7 +20,7 @@ from backend.schemas import (
     UserProfileUpdate,
     UserResponse,
 )
-from backend.services.control_service import is_global_service_paused
+from backend.services.control_service import is_global_service_paused, is_mess_menu_enabled
 from backend.services.sms_service import send_and_record_sms
 from backend.utils.validators import is_valid_e164, normalize_phone_number
 
@@ -30,6 +30,7 @@ router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 def _user_response(db: Session, user: User) -> UserResponse:
     resp = UserResponse.model_validate(user)
     resp.global_service_paused = is_global_service_paused(db)
+    resp.mess_menu_enabled = is_mess_menu_enabled(db)
     return resp
 
 

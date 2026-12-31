@@ -1,9 +1,13 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../data/models/timetable_models.dart';
 import '../../../data/services/api_service.dart';
 import '../../core/glass_widgets.dart';
+import '../../core/mess_menu_sheet.dart';
 import '../../core/theme.dart';
 
 class AdminScreen extends StatefulWidget {
@@ -44,6 +48,9 @@ class _AdminScreenState extends State<AdminScreen> {
   bool _bcWa = true;
   bool _bcSms = false;
   bool _bcSending = false;
+  bool _messEnabled = false;
+  int _messCount = 0;
+  bool _messUploading = false;
   String _logChannel = 'all';
   String _logStatus = 'all';
 
@@ -91,6 +98,35 @@ class _AdminScreenState extends State<AdminScreen> {
     }
   }
 
+  Future<void> _toggleMessMenu(bool enabled) async {
+    try {
+      await widget.api.adminToggleMessMenu(enabled);
+      setState(() => _messEnabled = enabled);
+      _snack(enabled ? 'Mess Menu enabled for ALL users!' : 'Mess Menu disabled.');
+      await widget.onServiceStateChanged?.call();
+    } catch (e) {
+      _snack(e.toString());
+    }
+  }
+
+  Future<void> _uploadMessMenuFile() async {
+    final files = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['pdf', 'xlsx', 'csv'],
+    );
+    if (files.isEmpty || files.first.path == null) return;
+    setState(() => _messUploading = true);
+    try {
+      final res = await widget.api.adminUploadMessMenu(File(files.first.path!));
+      _snack('Uploaded ${res['saved_count']} meal slots from ${res['filename']}!');
+      await _loadAll();
+    } catch (e) {
+      _snack(e.toString());
+    } finally {
+      if (mounted) setState(() => _messUploading = false);
+    }
+  }
+
   void _snack(String msg) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
@@ -119,8 +155,10 @@ class _AdminScreenState extends State<AdminScreen> {
         widget.api.fetchAdminUsers(search: _searchCtrl.text),
         widget.api.fetchAdminTimetables(),
         widget.api.fetchAdminNotifications(channel: _logChannel, status: _logStatus),
+        widget.api.fetchMessMenuStatus(),
       ]);
       final ov = results[0] as Map<String, dynamic>;
+      final messSt = results[4] as Map<String, dynamic>;
       if (mounted) {
         setState(() {
           _stats = (ov['stats'] as Map<String, dynamic>?) ?? {};
@@ -129,6 +167,8 @@ class _AdminScreenState extends State<AdminScreen> {
           _users = results[1] as List<Map<String, dynamic>>;
           _timetables = results[2] as List<Map<String, dynamic>>;
           _logs = results[3] as List<Map<String, dynamic>>;
+          _messEnabled = messSt['enabled'] == true;
+          _messCount = (messSt['item_count'] as num?)?.toInt() ?? 0;
         });
       }
     } catch (e) {
@@ -466,6 +506,59 @@ class _AdminScreenState extends State<AdminScreen> {
                       ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                       : const Icon(Icons.send_rounded, size: 17),
                   label: const Text('Send Broadcast'),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // Mess Menu Control (Enable for All Users + Separate PDF/Excel Upload)
+          GlassCard(
+            padding: const EdgeInsets.all(14),
+            borderRadius: 18,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.restaurant_menu_rounded, size: 20, color: AppTheme.accent),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Mess Menu Control', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
+                          Text(
+                            '${_messEnabled ? "ON for all users" : "OFF"} · $_messCount entries',
+                            style: const TextStyle(fontSize: 11.2, color: AppTheme.textMuted),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Switch(value: _messEnabled, onChanged: _toggleMessMenu),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: _messUploading ? null : _uploadMessMenuFile,
+                        style: FilledButton.styleFrom(backgroundColor: AppTheme.accent, padding: const EdgeInsets.symmetric(vertical: 10)),
+                        icon: _messUploading
+                            ? const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                            : const Icon(Icons.upload_file_rounded, size: 17),
+                        label: const Text('Upload Menu', style: TextStyle(fontSize: 12.5)),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      onPressed: () => showMessMenuSheet(context, api: widget.api, initialMeal: 'lunch'),
+                      style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10)),
+                      icon: const Icon(Icons.visibility_outlined, size: 16),
+                      label: const Text('Preview', style: TextStyle(fontSize: 12.5)),
+                    ),
+                  ],
                 ),
               ],
             ),

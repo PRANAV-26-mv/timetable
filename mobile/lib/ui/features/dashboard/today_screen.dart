@@ -26,6 +26,7 @@ class TodayScreen extends StatelessWidget {
     this.onDeleteReminder,
     this.onDismissAnnouncement,
     this.onDeleteAnnouncementForAll,
+    this.onOpenMessMenu,
   });
 
   final UserProfile? user;
@@ -44,6 +45,7 @@ class TodayScreen extends StatelessWidget {
   final void Function(CustomReminderItem item)? onDeleteReminder;
   final void Function(int id)? onDismissAnnouncement;
   final void Function(int id)? onDeleteAnnouncementForAll;
+  final void Function(String mealType)? onOpenMessMenu;
 
   ({ClassSession cls, bool ongoing, double progress, int minsLeft, int minsUntil})? _resolveLiveClass() {
     final classes = dashboard?.today.classes ?? [];
@@ -459,6 +461,54 @@ class TodayScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
+
+            // Dedicated Breakfast / Lunch / Dinner buttons (shown ONLY when Super Admin enables it!)
+            if (user?.messMenuEnabled == true && onOpenMessMenu != null) ...[
+              GlassCard(
+                padding: const EdgeInsets.all(12),
+                borderRadius: 18,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(left: 2, bottom: 8),
+                      child: Text(
+                        'Mess Menu',
+                        style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _QuickActionChip(
+                            icon: Icons.free_breakfast_rounded,
+                            label: 'Breakfast',
+                            onTap: () => onOpenMessMenu!('breakfast'),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _QuickActionChip(
+                            icon: Icons.lunch_dining_rounded,
+                            label: 'Lunch',
+                            onTap: () => onOpenMessMenu!('lunch'),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _QuickActionChip(
+                            icon: Icons.dinner_dining_rounded,
+                            label: 'Dinner',
+                            onTap: () => onOpenMessMenu!('dinner'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
 
             // Compact KPI Row
             Row(

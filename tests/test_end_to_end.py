@@ -845,3 +845,43 @@ def test_complete_end_to_end_workflow(client_and_db):
         headers=headers,
         params={"token": "fcm_test_token_1234567890_abcdef"},
     ).status_code == 204
+
+    # ── Stage 19: Mess Menu (Breakfast / Lunch / Dinner — PDF/Excel upload + Super Admin toggle) ──
+    # Disabled by default for regular users
+    assert client.get("/api/mess-menu?day=Monday&meal_type=lunch", headers=headers).status_code == 403
+    assert client.post("/api/mess-menu/toggle", headers=headers, json={"enabled": True}).status_code == 403
+
+    # Upload a separate Excel (.xlsx) mess menu as Super Admin
+    mw = openpyxl.Workbook()
+    mws = mw.active
+    mws.append(["Day", "Breakfast", "Lunch", "Dinner"])
+    mws.append(["Monday", "Idli, Sambar, Chutney", "Rice, Dal, Paneer Curry", "Chapati, Veg Kurma"])
+    mws.append(["Tuesday", "Pongal, Vada", "Curd Rice, Potato Fry", "Dosa, Coconut Chutney"])
+    mbuf = io.BytesIO()
+    mw.save(mbuf)
+    up_menu = client.post(
+        "/api/mess-menu/upload",
+        headers=admin_headers,
+        files={"file": ("hostel_menu.xlsx", mbuf.getvalue(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")},
+    )
+    assert up_menu.status_code == 200, up_menu.text
+    assert up_menu.json()["saved_count"] == 6
+
+    # Super Admin enables mess menu for all users
+    tog = client.post("/api/mess-menu/toggle", headers=admin_headers, json={"enabled": True})
+    assert tog.status_code == 200
+    assert tog.json()["enabled"] is True
+    assert client.get("/api/auth/me", headers=headers).json()["mess_menu_enabled"] is True
+
+    # Student presses ONLY Lunch button -> receives ONLY Monday Lunch
+    lunch_only = client.get("/api/mess-menu?day=Monday&meal_type=lunch", headers=headers)
+    assert lunch_only.status_code == 200
+    assert len(lunch_only.json()["meals"]) == 1
+    assert lunch_only.json()["meals"][0]["meal_type"] == "lunch"
+    assert "Paneer Curry" in lunch_only.json()["meals"][0]["items"]
+
+    # Student presses ONLY Dinner button -> receives ONLY Tuesday Dinner
+    din_only = client.get("/api/mess-menu?day=Tuesday&meal_type=dinner", headers=headers)
+    assert din_only.status_code == 200
+    assert len(din_only.json()["meals"]) == 1
+    assert "Dosa" in din_only.json()["meals"][0]["items"]

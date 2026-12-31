@@ -11,6 +11,7 @@ class UserProfile {
     this.isAdmin = false,
     this.servicePaused = false,
     this.globalServicePaused = false,
+    this.messMenuEnabled = false,
   });
 
   final int id;
@@ -24,6 +25,7 @@ class UserProfile {
   final bool isAdmin;
   final bool servicePaused;
   final bool globalServicePaused;
+  final bool messMenuEnabled;
 
   bool get isServiceStopped => servicePaused || globalServicePaused;
   bool get canShareTimetable => isSuperAdmin || isAdmin;
@@ -40,6 +42,7 @@ class UserProfile {
         isAdmin: json['is_admin'] as bool? ?? false,
         servicePaused: json['service_paused'] as bool? ?? false,
         globalServicePaused: json['global_service_paused'] as bool? ?? false,
+        messMenuEnabled: json['mess_menu_enabled'] as bool? ?? false,
       );
 
   Map<String, dynamic> toJson() => {
@@ -54,6 +57,7 @@ class UserProfile {
         'is_admin': isAdmin,
         'service_paused': servicePaused,
         'global_service_paused': globalServicePaused,
+        'mess_menu_enabled': messMenuEnabled,
       };
 }
 

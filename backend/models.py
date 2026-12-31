@@ -278,3 +278,18 @@ class Announcement(Base):
     created_by_email: Mapped[str] = mapped_column(String(255), default="", nullable=False)
     sent_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class MessMenuItem(Base):
+    """Separate hostel / college mess menu (Breakfast / Lunch / Dinner) uploaded as PDF, Excel, or CSV."""
+
+    __tablename__ = "mess_menu_items"
+    __table_args__ = (UniqueConstraint("day", "meal_type", name="uq_mess_day_meal"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    day: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
+    meal_type: Mapped[str] = mapped_column(String(16), nullable=False, index=True)  # breakfast | lunch | dinner
+    items: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    timing: Mapped[str] = mapped_column(String(48), default="", nullable=False)
+    source_filename: Mapped[str] = mapped_column(String(255), default="", nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)

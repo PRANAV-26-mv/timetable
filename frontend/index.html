@@ -239,6 +239,26 @@
 
         <div id="dashboard-announcements" class="hidden" style="margin-bottom:14px;"></div>
 
+        <!-- Mess Menu Card (Shown ONLY when enabled by Super Admin!) -->
+        <div id="dashboard-mess-menu" class="glass-card hidden" style="margin-bottom:16px;padding:18px 20px;">
+          <div class="card-header-inline" style="flex-wrap:wrap;gap:10px;">
+            <div>
+              <h3>Mess Menu</h3>
+              <span class="muted-text" id="mess-day-label">Today</span>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <select id="mess-day-select" style="width:auto;padding:6px 10px;border-radius:10px;">
+                <option>Monday</option><option>Tuesday</option><option>Wednesday</option>
+                <option>Thursday</option><option>Friday</option><option>Saturday</option><option>Sunday</option>
+              </select>
+              <button type="button" class="btn btn-glass" data-meal-btn="breakfast">Breakfast</button>
+              <button type="button" class="btn btn-glass" data-meal-btn="lunch">Lunch</button>
+              <button type="button" class="btn btn-glass" data-meal-btn="dinner">Dinner</button>
+            </div>
+          </div>
+          <div id="mess-menu-result" style="margin-top:12px;"></div>
+        </div>
+
         <div id="dashboard-empty" class="glass-card empty-hero hidden">
           <div class="empty-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
@@ -912,6 +932,21 @@
               </div>
               <button type="submit" class="btn btn-primary">Send Broadcast</button>
             </div>
+          </form>
+        </div>
+
+        <!-- Super Admin Mess Menu Control (Enable for All + Separate PDF/Excel Upload) -->
+        <div class="glass-card" style="margin-bottom:18px;padding:18px 20px;">
+          <div class="card-header-inline" style="flex-wrap:wrap;">
+            <div>
+              <h3>Mess Menu Control</h3>
+              <span class="muted-text" id="admin-mess-status">Disabled · 0 entries</span>
+            </div>
+            <button type="button" id="admin-toggle-mess-btn" class="btn btn-primary">Enable for All Users</button>
+          </div>
+          <form id="admin-mess-upload-form" class="inline-form" style="margin-top:12px;grid-template-columns:1fr auto;">
+            <input type="file" id="admin-mess-file" accept=".pdf,.xlsx,.csv" required>
+            <button type="submit" class="btn btn-glass">Upload Menu (PDF / Excel)</button>
           </form>
         </div>
 

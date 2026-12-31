@@ -55,6 +55,7 @@ class UserResponse(BaseModel):
     is_admin: bool = False
     service_paused: bool = False
     global_service_paused: bool = False
+    mess_menu_enabled: bool = False
     created_at: datetime
 
 
@@ -378,3 +379,18 @@ class AnnouncementResponse(BaseModel):
     created_by_email: str
     sent_count: int
     created_at: datetime
+
+
+# --- Mess / Food Menu (Breakfast / Lunch / Dinner) ---
+MealType = Literal["breakfast", "lunch", "dinner"]
+
+
+class MessMenuItemUpsert(BaseModel):
+    day: DayName
+    meal_type: MealType
+    items: str = Field(min_length=1, max_length=2000)
+    timing: str = Field(default="", max_length=48)
+
+
+class MessMenuToggleRequest(BaseModel):
+    enabled: bool

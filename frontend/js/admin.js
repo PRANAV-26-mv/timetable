@@ -3,6 +3,20 @@ const AdminView = (() => {
   let activeTab = "users";
   let notifCache = [];
   let globalPaused = false;
+  let messMenuEnabled = false;
+
+  async function loadMessMenuAdmin() {
+    const lbl = document.getElementById("admin-mess-status");
+    const btn = document.getElementById("admin-toggle-mess-btn");
+    if (!lbl || !btn) return;
+    try {
+      const st = await API.get("/api/mess-menu/status");
+      messMenuEnabled = Boolean(st.enabled);
+      lbl.textContent = `${messMenuEnabled ? "Enabled for all users" : "Disabled"} · ${st.item_count || 0} meal entries`;
+      btn.textContent = messMenuEnabled ? "Disable Mess Menu" : "Enable for All Users";
+      btn.className = `btn ${messMenuEnabled ? "btn-danger" : "btn-primary"}`;
+    } catch { /* ignore */ }
+  }
 
   function switchTab(tab) {
     activeTab = tab;
@@ -283,7 +297,7 @@ const AdminView = (() => {
       return;
     }
     try {
-      await Promise.all([loadOverview(), loadUsers(), loadTimetables(), loadNotifications()]);
+      await Promise.all([loadOverview(), loadUsers(), loadTimetables(), loadNotifications(), loadMessMenuAdmin()]);
     } catch (err) {
       showToast(err.message || "Super Admin access required.", "error");
     }
@@ -299,6 +313,30 @@ const AdminView = (() => {
         const res = await API.post("/api/admin/users/apply-timetable-by-email", { email });
         document.getElementById("share-only-email").value = "";
         showToast(`Shared ${res.filename} (${res.class_count} slots) with ${email}!`, "success");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+    document.getElementById("admin-toggle-mess-btn")?.addEventListener("click", async () => {
+      try {
+        const res = await API.post("/api/mess-menu/toggle", { enabled: !messMenuEnabled });
+        showToast(res.enabled ? "Mess Menu enabled for all users!" : "Mess Menu disabled.", "success");
+        await loadMessMenuAdmin();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+    document.getElementById("admin-mess-upload-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const input = document.getElementById("admin-mess-file");
+      if (!input.files.length) return;
+      const fd = new FormData();
+      fd.append("file", input.files[0]);
+      try {
+        const res = await API.upload("/api/mess-menu/upload", fd);
+        input.value = "";
+        showToast(`Saved ${res.saved_count} meal entries from ${res.filename}!`, "success");
+        await loadMessMenuAdmin();
       } catch (err) {
         showToast(err.message, "error");
       }

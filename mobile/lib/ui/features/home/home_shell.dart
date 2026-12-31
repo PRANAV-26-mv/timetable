@@ -10,6 +10,7 @@ import '../../../data/services/api_service.dart';
 import '../../../data/services/local_cache_service.dart';
 import '../../../data/services/notification_service.dart';
 import '../../core/glass_widgets.dart';
+import '../../core/mess_menu_sheet.dart';
 import '../../core/profile_sheet.dart';
 import '../../core/reminders_sheet.dart';
 import '../../core/theme.dart';
@@ -448,6 +449,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         onDeleteReminder: _deleteReminder,
         onDismissAnnouncement: _dismissAnnouncement,
         onDeleteAnnouncementForAll: _user.isSuperAdmin ? _deleteAnnouncementForAll : null,
+        onOpenMessMenu: (meal) => showMessMenuSheet(context, api: widget.api, initialMeal: meal),
       ),
       WeeklyScreen(
         api: widget.api,

@@ -314,8 +314,73 @@ const Dashboard = (() => {
     }
   }
 
+  async function showMeal(mealType) {
+    const daySel = document.getElementById("mess-day-select");
+    const resEl = document.getElementById("mess-menu-result");
+    if (!daySel || !resEl) return;
+    document.querySelectorAll("[data-meal-btn]").forEach((b) =>
+      b.className = b.dataset.mealBtn === mealType ? "btn btn-primary" : "btn btn-glass"
+    );
+    resEl.innerHTML = `<div class="muted-text">Loading ${mealType}…</div>`;
+    try {
+      const data = await API.get(`/api/mess-menu?day=${encodeURIComponent(daySel.value)}&meal_type=${encodeURIComponent(mealType)}`);
+      const m = (data.meals || [])[0];
+      if (!m) {
+        resEl.innerHTML = `<div class="muted-text">No ${escHtml(mealType)} menu uploaded for ${escHtml(data.day)}.</div>`;
+        return;
+      }
+      const items = (m.items || "").split(",").map((x) => x.trim()).filter(Boolean);
+      resEl.innerHTML = `
+        <div style="padding:12px 14px;border-radius:14px;background:var(--accent-soft);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <strong style="text-transform:capitalize;">${escHtml(m.meal_type)} · ${escHtml(m.day)}</strong>
+            <span class="badge badge-neutral">${escHtml(m.timing || "")}</span>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            ${items.map((it) => `<span class="badge badge-blue">${escHtml(it)}</span>`).join("")}
+          </div>
+        </div>
+      `;
+    } catch (err) {
+      resEl.innerHTML = `<div class="muted-text">${escHtml(err.message)}</div>`;
+    }
+  }
+
+  async function loadMessMenuWidget() {
+    const card = document.getElementById("dashboard-mess-menu");
+    if (!card) return;
+    try {
+      const st = await API.get("/api/mess-menu/status");
+      if (!st.enabled) {
+        card.classList.add("hidden");
+        return;
+      }
+      card.classList.remove("hidden");
+      const daySel = document.getElementById("mess-day-select");
+      const todayName = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Kolkata", weekday: "long" }).format(new Date());
+      if (daySel && !daySel.dataset.bound) {
+        daySel.value = todayName;
+        daySel.dataset.bound = "1";
+        let activeMeal = "";
+        daySel.addEventListener("change", () => {
+          if (activeMeal) showMeal(activeMeal);
+        });
+        document.querySelectorAll("[data-meal-btn]").forEach((btn) =>
+          btn.addEventListener("click", () => {
+            activeMeal = btn.dataset.mealBtn;
+            showMeal(activeMeal);
+          })
+        );
+      }
+      document.getElementById("mess-day-label").textContent = `${st.item_count} meal slots · Press Breakfast, Lunch or Dinner`;
+    } catch {
+      card.classList.add("hidden");
+    }
+  }
+
   async function load() {
     loadAnnouncements();
+    loadMessMenuWidget();
     try {
       const data = await API.get("/api/timetable/dashboard");
       latestData = data;

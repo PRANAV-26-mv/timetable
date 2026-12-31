@@ -254,6 +254,43 @@ class ApiService {
     _handleResponse(resp);
   }
 
+  // ── Mess Menu (Breakfast / Lunch / Dinner) ──
+  Future<Map<String, dynamic>> fetchMessMenuStatus() async {
+    final resp = await http
+        .get(Uri.parse('$_baseUrl/api/mess-menu/status'), headers: _headers())
+        .timeout(const Duration(seconds: 12));
+    return _handleResponse(resp) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> fetchMessMenu({required String day, required String mealType}) async {
+    final d = Uri.encodeQueryComponent(day);
+    final m = Uri.encodeQueryComponent(mealType);
+    final resp = await http
+        .get(Uri.parse('$_baseUrl/api/mess-menu?day=$d&meal_type=$m'), headers: _headers())
+        .timeout(const Duration(seconds: 12));
+    return _handleResponse(resp) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> adminToggleMessMenu(bool enabled) async {
+    final resp = await http
+        .post(
+          Uri.parse('$_baseUrl/api/mess-menu/toggle'),
+          headers: _headers(),
+          body: jsonEncode({'enabled': enabled}),
+        )
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(resp) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> adminUploadMessMenu(File file) async {
+    final req = http.MultipartRequest('POST', Uri.parse('$_baseUrl/api/mess-menu/upload'));
+    req.headers.addAll(_headers(json: false));
+    req.files.add(await http.MultipartFile.fromPath('file', file.path));
+    final streamed = await req.send().timeout(const Duration(seconds: 60));
+    final resp = await http.Response.fromStream(streamed);
+    return _handleResponse(resp) as Map<String, dynamic>;
+  }
+
   Future<Map<String, dynamic>> adminBroadcast({
     required String title,
     required String message,
