@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../data/models/timetable_models.dart';
 import '../../core/glass_widgets.dart';
+import '../../core/new_year_banner.dart';
 import '../../core/profile_sheet.dart';
 import '../../core/reminders_sheet.dart';
 import '../../core/theme.dart';
@@ -185,6 +186,8 @@ class TodayScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
+
+          const NewYearBanner(),
 
           if (isPaused)
             Padding(

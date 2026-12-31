@@ -386,7 +386,56 @@ const Dashboard = (() => {
     }
   }
 
+  function launchNewYearConfetti() {
+    const colors = ["#ffd670", "#ff8fa3", "#9b87ff", "#6ee7b7", "#ffffff", "#ffb703"];
+    for (let i = 0; i < 42; i++) {
+      const el = document.createElement("span");
+      el.className = "ny-confetti-piece";
+      el.style.left = `${Math.random() * 100}vw`;
+      el.style.background = colors[i % colors.length];
+      el.style.animationDelay = `${Math.random() * 0.4}s`;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 2200);
+    }
+  }
+
+  function initNewYearBanner() {
+    const banner = document.getElementById("new-year-banner");
+    if (!banner) return;
+    const istParts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
+    }).formatToParts(new Date());
+    const y = parseInt(istParts.find((p) => p.type === "year")?.value || "0", 10);
+    const m = parseInt(istParts.find((p) => p.type === "month")?.value || "0", 10);
+    const d = parseInt(istParts.find((p) => p.type === "day")?.value || "0", 10);
+    const nyYear = m === 12 && d === 31 ? y + 1 : m === 1 && d <= 7 ? y : 0;
+    if (!nyYear) {
+      banner.classList.add("hidden");
+      return;
+    }
+    const key = "daymark_ny_dismissed_year";
+    if (localStorage.getItem(key) === String(nyYear)) {
+      banner.classList.add("hidden");
+      return;
+    }
+    document.getElementById("ny-year-badge").textContent = String(nyYear);
+    document.getElementById("ny-title").textContent = `Happy New Year ${nyYear}! 🎉`;
+    banner.classList.remove("hidden");
+    if (!banner.dataset.bound) {
+      banner.dataset.bound = "1";
+      document.getElementById("ny-celebrate-btn")?.addEventListener("click", launchNewYearConfetti);
+      document.getElementById("ny-dismiss-btn")?.addEventListener("click", () => {
+        localStorage.setItem(key, String(nyYear));
+        banner.classList.add("hidden");
+      });
+    }
+  }
+
   async function load() {
+    initNewYearBanner();
     loadAnnouncements();
     loadMessMenuWidget();
     try {

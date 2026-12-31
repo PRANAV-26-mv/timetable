@@ -1425,3 +1425,68 @@ dialog::backdrop {
 :root[data-theme-preset="rose"] .ambient-bg { background: linear-gradient(155deg, #f6e7ec 0%, #f9f4f5 52%, #f7efe6 100%); }
 :root[data-theme-preset="sunset"] { --bg: #faf5f0; --accent: #c2590a; --accent-hover: #9f4607; --accent-soft: rgba(194, 89, 10, 0.12); }
 :root[data-theme-preset="sunset"] .ambient-bg { background: linear-gradient(155deg, #fcefe2 0%, #faf5f0 52%, #f5efe9 100%); }
+
+/* ── Seasonal New Year Celebration Banner (Dec 31 – Jan 7 IST) ── */
+.ny-banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 15px 18px;
+  margin-bottom: 16px;
+  border-radius: 20px;
+  background: linear-gradient(125deg, #1a103b 0%, #4833b5 54%, #8c3b75 100%);
+  color: #fff;
+  box-shadow: 0 14px 32px rgba(26, 16, 59, 0.24);
+  overflow: hidden;
+  flex-wrap: wrap;
+}
+.ny-badge {
+  font-size: 0.95rem;
+  font-weight: 900;
+  color: #ffe59e;
+  background: rgba(255, 214, 112, 0.2);
+  border: 1px solid rgba(255, 214, 112, 0.55);
+  border-radius: 14px;
+  padding: 9px 13px;
+  letter-spacing: 0.04em;
+}
+.ny-copy { flex: 1; min-width: 180px; display: flex; flex-direction: column; gap: 2px; }
+.ny-copy strong { font-size: 1.02rem; }
+.ny-copy span { font-size: 0.84rem; opacity: 0.86; }
+.ny-celebrate-btn {
+  border: none;
+  border-radius: 999px;
+  background: #ffd670;
+  color: #1e113a;
+  font-weight: 800;
+  font-size: 0.82rem;
+  padding: 8px 15px;
+  cursor: pointer;
+  transition: transform 0.16s ease;
+}
+.ny-celebrate-btn:hover { transform: scale(1.04); }
+.ny-dismiss-btn {
+  border: none;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+.ny-confetti-piece {
+  position: fixed;
+  top: -12px;
+  width: 9px;
+  height: 5px;
+  border-radius: 2px;
+  z-index: 9999;
+  pointer-events: none;
+  animation: nyFall 1.8s ease-out forwards;
+}
+@keyframes nyFall {
+  0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(88vh) rotate(540deg); opacity: 0; }
+}

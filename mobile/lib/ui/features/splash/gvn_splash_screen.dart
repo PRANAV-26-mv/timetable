@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/new_year_banner.dart';
+
 /// Full-screen animated **Daymark** welcome screen shown when launching the APK.
 class GvnSplashScreen extends StatefulWidget {
   const GvnSplashScreen({super.key});
@@ -147,19 +149,22 @@ class _GvnSplashScreenState extends State<GvnSplashScreen> with TickerProviderSt
                           position: Tween<Offset>(begin: const Offset(0, 0.35), end: Offset.zero).animate(_textSlide),
                           child: FadeTransition(
                             opacity: _textSlide,
-                            child: const Column(
+                            child: Column(
                               children: [
                                 Text(
-                                  'Welcome to Daymark',
-                                  style: TextStyle(
-                                    fontSize: 27,
+                                  activeNewYearCelebrationYear() != null
+                                      ? 'Happy New Year ${activeNewYearCelebrationYear()}! ✨'
+                                      : 'Welcome to Daymark',
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontSize: 25,
                                     fontWeight: FontWeight.w800,
                                     letterSpacing: -0.6,
                                     color: Colors.white,
                                   ),
                                 ),
-                                SizedBox(height: 6),
-                                Text(
+                                const SizedBox(height: 6),
+                                const Text(
                                   'YOUR DAY, CLEARLY MARKED · IST',
                                   style: TextStyle(
                                     fontSize: 11.2,
