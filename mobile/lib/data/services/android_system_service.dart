@@ -116,4 +116,73 @@ class AndroidSystemService {
       return const [];
     }
   }
+
+  Future<bool> scheduleRichAlarm({
+    required int id,
+    required int triggerAtMs,
+    String repeatMode = 'once',
+    required String title,
+    required String timingRoom,
+    String faculty = '',
+    String countdown = '',
+    int progress = -1,
+    String nextClass = '',
+    String notifType = 'upcoming_class',
+    String theme = 'premium_purple',
+    String accentHex = '#5942D4',
+    String soundProfile = 'default',
+    String vibrationPattern = 'default',
+    String privacy = 'public',
+    int autoTimeoutMs = 0,
+    String itemKey = '',
+  }) async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await _channel.invokeMethod<bool>('scheduleRichAlarm', {
+            'id': id,
+            'triggerAtMs': triggerAtMs,
+            'repeatMode': repeatMode,
+            'title': title,
+            'timingRoom': timingRoom,
+            'faculty': faculty,
+            'countdown': countdown,
+            'progress': progress,
+            'nextClass': nextClass,
+            'notifType': notifType,
+            'theme': theme,
+            'accentHex': accentHex,
+            'soundProfile': soundProfile,
+            'vibrationPattern': vibrationPattern,
+            'privacy': privacy,
+            'autoTimeoutMs': autoTimeoutMs,
+            'itemKey': itemKey,
+          }) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> cancelRichRange(int minId, int maxId) async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _channel.invokeMethod('cancelRichRange', {'minId': minId, 'maxId': maxId});
+    } catch (_) {}
+  }
+
+  Future<void> cancelAllRichAlarms() async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _channel.invokeMethod('cancelAllRichAlarms');
+    } catch (_) {}
+  }
+
+  Future<int> countRichAlarms() async {
+    if (!Platform.isAndroid) return 0;
+    try {
+      return await _channel.invokeMethod<int>('countRichAlarms') ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
 }

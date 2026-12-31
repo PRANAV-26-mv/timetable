@@ -64,6 +64,12 @@ class NotificationActionReceiver : BroadcastReceiver() {
                 )
             }
 
+            ACTION_FIRE_SCHEDULED -> {
+                if (notifId != 0) {
+                    RichNotificationHelper.fireScheduledFromStorage(context, notifId)
+                }
+            }
+
             ACTION_FIRE_SNOOZED -> {
                 RichNotificationHelper.showRichNotification(
                     context = context,
@@ -92,5 +98,6 @@ class NotificationActionReceiver : BroadcastReceiver() {
         const val ACTION_DONE = "com.smarttimetable.ACTION_DONE"
         const val ACTION_SNOOZE = "com.smarttimetable.ACTION_SNOOZE"
         const val ACTION_FIRE_SNOOZED = "com.smarttimetable.ACTION_FIRE_SNOOZED"
+        const val ACTION_FIRE_SCHEDULED = "com.smarttimetable.ACTION_FIRE_SCHEDULED"
     }
 }

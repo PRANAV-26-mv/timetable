@@ -426,4 +426,207 @@ object RichNotificationHelper {
             am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMs, pi)
         }
     }
+
+    private const val PREFS_NAME = "daymark_rich_alarms"
+    private const val KEY_IDS = "scheduled_ids"
+
+    fun scheduleRichAt(
+        context: Context,
+        notifId: Int,
+        triggerAtMs: Long,
+        repeatMode: String = "once", // once | daily | weekly
+        title: String,
+        timingRoom: String,
+        faculty: String,
+        countdown: String,
+        progress: Int,
+        nextClass: String,
+        notifType: String,
+        theme: String,
+        accentHex: String,
+        soundProfile: String,
+        vibrationPattern: String,
+        privacy: String,
+        autoTimeoutMs: Long,
+        itemKey: String,
+    ) {
+        if (triggerAtMs <= System.currentTimeMillis() + 2000L && repeatMode == "once") return
+
+        // Persist spec so device reboot / app update / timezone change restores all alarms automatically
+        val obj = org.json.JSONObject().apply {
+            put("id", notifId)
+            put("triggerAtMs", triggerAtMs)
+            put("repeatMode", repeatMode)
+            put("title", title)
+            put("timingRoom", timingRoom)
+            put("faculty", faculty)
+            put("countdown", countdown)
+            put("progress", progress)
+            put("nextClass", nextClass)
+            put("notifType", notifType)
+            put("theme", theme)
+            put("accentHex", accentHex)
+            put("soundProfile", soundProfile)
+            put("vibrationPattern", vibrationPattern)
+            put("privacy", privacy)
+            put("autoTimeoutMs", autoTimeoutMs)
+            put("itemKey", itemKey)
+        }
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val ids = (prefs.getStringSet(KEY_IDS, emptySet()) ?: emptySet()).toMutableSet()
+        ids.add(notifId.toString())
+        prefs.edit()
+            .putString("alarm_$notifId", obj.toString())
+            .putStringSet(KEY_IDS, ids)
+            .apply()
+
+        armAlarmIntent(context, notifId, triggerAtMs)
+    }
+
+    private fun armAlarmIntent(context: Context, notifId: Int, triggerAtMs: Long) {
+        val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val i = Intent(context, NotificationActionReceiver::class.java).apply {
+            action = NotificationActionReceiver.ACTION_FIRE_SCHEDULED
+            putExtra("notif_id", notifId)
+        }
+        val pi = PendingIntent.getBroadcast(
+            context,
+            40000 + (notifId and 0x7FFF),
+            i,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi)
+        } else {
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi)
+        }
+    }
+
+    fun fireScheduledFromStorage(context: Context, notifId: Int) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val raw = prefs.getString("alarm_$notifId", null) ?: return
+        try {
+            val obj = org.json.JSONObject(raw)
+            val repeatMode = obj.optString("repeatMode", "once")
+            val itemKey = obj.optString("itemKey", "alarm_$notifId")
+
+            // Skip if user previously marked this exact reminder "Done"
+            val flPrefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+            val doneKeys = (flPrefs.getString("flutter.completed_notif_keys", "") ?: "")
+                .split(",").filter { it.isNotBlank() }.toSet()
+            if (doneKeys.contains(itemKey) && repeatMode == "once") {
+                cancelRichAlarm(context, notifId)
+                return
+            }
+
+            showRichNotification(
+                context = context,
+                notifId = notifId,
+                title = obj.optString("title", "Daymark"),
+                timingRoom = obj.optString("timingRoom", ""),
+                faculty = obj.optString("faculty", ""),
+                countdown = obj.optString("countdown", ""),
+                progress = obj.optInt("progress", -1),
+                nextClass = obj.optString("nextClass", ""),
+                notifType = obj.optString("notifType", "upcoming_class"),
+                theme = obj.optString("theme", "premium_purple"),
+                accentHex = obj.optString("accentHex", "#5942D4"),
+                soundProfile = obj.optString("soundProfile", "default"),
+                vibrationPattern = obj.optString("vibrationPattern", "default"),
+                privacy = obj.optString("privacy", "public"),
+                autoTimeoutMs = obj.optLong("autoTimeoutMs", 0L),
+                itemKey = itemKey,
+            )
+
+            // Re-arm repeating reminders automatically even if app stays closed
+            if (repeatMode == "daily" || repeatMode == "weekly") {
+                val stepMs = if (repeatMode == "weekly") 7L * 86_400_000L else 86_400_000L
+                val nextMs = obj.optLong("triggerAtMs", System.currentTimeMillis()) + stepMs
+                val updated = if (nextMs <= System.currentTimeMillis()) System.currentTimeMillis() + stepMs else nextMs
+                obj.put("triggerAtMs", updated)
+                prefs.edit().putString("alarm_$notifId", obj.toString()).apply()
+                armAlarmIntent(context, notifId, updated)
+            } else {
+                removeAlarmRecord(context, notifId)
+            }
+        } catch (_: Exception) {
+            removeAlarmRecord(context, notifId)
+        }
+    }
+
+    private fun removeAlarmRecord(context: Context, notifId: Int) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val ids = (prefs.getStringSet(KEY_IDS, emptySet()) ?: emptySet()).toMutableSet()
+        ids.remove(notifId.toString())
+        prefs.edit().remove("alarm_$notifId").putStringSet(KEY_IDS, ids).apply()
+    }
+
+    fun cancelRichAlarm(context: Context, notifId: Int) {
+        val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val i = Intent(context, NotificationActionReceiver::class.java).apply {
+            action = NotificationActionReceiver.ACTION_FIRE_SCHEDULED
+        }
+        val pi = PendingIntent.getBroadcast(
+            context,
+            40000 + (notifId and 0x7FFF),
+            i,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+        )
+        if (pi != null) am.cancel(pi)
+        removeAlarmRecord(context, notifId)
+    }
+
+    fun cancelRange(context: Context, minId: Int, maxId: Int) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val ids = (prefs.getStringSet(KEY_IDS, emptySet()) ?: emptySet()).toList()
+        for (rawId in ids) {
+            val id = rawId.toIntOrNull() ?: continue
+            if (id in minId..maxId) cancelRichAlarm(context, id)
+        }
+    }
+
+    fun cancelAllScheduled(context: Context) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val ids = (prefs.getStringSet(KEY_IDS, emptySet()) ?: emptySet()).toList()
+        for (rawId in ids) {
+            val id = rawId.toIntOrNull() ?: continue
+            cancelRichAlarm(context, id)
+        }
+        prefs.edit().clear().apply()
+    }
+
+    fun countScheduled(context: Context): Int {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.getStringSet(KEY_IDS, emptySet())?.size ?: 0
+    }
+
+    fun restoreAllFromStorage(context: Context) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val ids = (prefs.getStringSet(KEY_IDS, emptySet()) ?: emptySet()).toList()
+        val now = System.currentTimeMillis()
+        for (rawId in ids) {
+            val id = rawId.toIntOrNull() ?: continue
+            val raw = prefs.getString("alarm_$id", null) ?: continue
+            try {
+                val obj = org.json.JSONObject(raw)
+                var triggerMs = obj.optLong("triggerAtMs", 0L)
+                val repeatMode = obj.optString("repeatMode", "once")
+                if (triggerMs <= now) {
+                    if (repeatMode == "daily" || repeatMode == "weekly") {
+                        val stepMs = if (repeatMode == "weekly") 7L * 86_400_000L else 86_400_000L
+                        while (triggerMs <= now) triggerMs += stepMs
+                        obj.put("triggerAtMs", triggerMs)
+                        prefs.edit().putString("alarm_$id", obj.toString()).apply()
+                        armAlarmIntent(context, id, triggerMs)
+                    } else {
+                        removeAlarmRecord(context, id)
+                    }
+                } else {
+                    armAlarmIntent(context, id, triggerMs)
+                }
+            } catch (_: Exception) {
+                removeAlarmRecord(context, id)
+            }
+        }
+    }
 }

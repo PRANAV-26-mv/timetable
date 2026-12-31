@@ -110,6 +110,46 @@ class MainActivity : FlutterActivity() {
                         result.success(list)
                     }
 
+                    "scheduleRichAlarm" -> {
+                        RichNotificationHelper.scheduleRichAt(
+                            context = this,
+                            notifId = call.argument<Int>("id") ?: 1000,
+                            triggerAtMs = (call.argument<Number>("triggerAtMs") ?: 0L).toLong(),
+                            repeatMode = call.argument<String>("repeatMode") ?: "once",
+                            title = call.argument<String>("title") ?: "Daymark",
+                            timingRoom = call.argument<String>("timingRoom") ?: "",
+                            faculty = call.argument<String>("faculty") ?: "",
+                            countdown = call.argument<String>("countdown") ?: "",
+                            progress = call.argument<Int>("progress") ?: -1,
+                            nextClass = call.argument<String>("nextClass") ?: "",
+                            notifType = call.argument<String>("notifType") ?: "upcoming_class",
+                            theme = call.argument<String>("theme") ?: "premium_purple",
+                            accentHex = call.argument<String>("accentHex") ?: "#5942D4",
+                            soundProfile = call.argument<String>("soundProfile") ?: "default",
+                            vibrationPattern = call.argument<String>("vibrationPattern") ?: "default",
+                            privacy = call.argument<String>("privacy") ?: "public",
+                            autoTimeoutMs = (call.argument<Number>("autoTimeoutMs") ?: 0L).toLong(),
+                            itemKey = call.argument<String>("itemKey") ?: "",
+                        )
+                        result.success(true)
+                    }
+
+                    "cancelRichRange" -> {
+                        val minId = call.argument<Int>("minId") ?: 0
+                        val maxId = call.argument<Int>("maxId") ?: 0
+                        RichNotificationHelper.cancelRange(this, minId, maxId)
+                        result.success(true)
+                    }
+
+                    "cancelAllRichAlarms" -> {
+                        RichNotificationHelper.cancelAllScheduled(this)
+                        result.success(true)
+                    }
+
+                    "countRichAlarms" -> {
+                        result.success(RichNotificationHelper.countScheduled(this))
+                    }
+
                     else -> result.notImplemented()
                 }
             }
