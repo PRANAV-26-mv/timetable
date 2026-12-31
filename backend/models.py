@@ -57,6 +57,9 @@ class User(Base):
     custom_reminders: Mapped[list[CustomReminder]] = relationship(
         "CustomReminder", back_populates="user", cascade="all, delete-orphan"
     )
+    device_tokens: Mapped[list[DeviceToken]] = relationship(
+        "DeviceToken", back_populates="user", cascade="all, delete-orphan"
+    )
 
 
 class Timetable(Base):
@@ -245,3 +248,33 @@ class CustomReminder(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
 
     user: Mapped[User] = relationship("User", back_populates="custom_reminders")
+
+
+class DeviceToken(Base):
+    """Stores FCM push registration tokens per user device."""
+
+    __tablename__ = "device_tokens"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    token: Mapped[str] = mapped_column(String(512), unique=True, index=True, nullable=False)
+    platform: Mapped[str] = mapped_column(String(24), default="android", nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+
+    user: Mapped[User] = relationship("User", back_populates="device_tokens")
+
+
+class Announcement(Base):
+    """Broadcast announcements created by Super Admin (all users or specific emails)."""
+
+    __tablename__ = "announcements"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    title: Mapped[str] = mapped_column(String(160), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    target_scope: Mapped[str] = mapped_column(String(16), default="all", nullable=False)  # all | emails
+    target_emails: Mapped[str] = mapped_column(Text, default="", nullable=False)  # CSV lowercase emails
+    channels: Mapped[str] = mapped_column(String(64), default="push,whatsapp,sms", nullable=False)
+    created_by_email: Mapped[str] = mapped_column(String(255), default="", nullable=False)
+    sent_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)

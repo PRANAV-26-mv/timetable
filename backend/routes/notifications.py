@@ -10,12 +10,14 @@ from sqlalchemy.orm import Session
 from backend.auth import get_current_user
 from backend.config import get_settings
 from backend.database import get_db
-from backend.models import NotificationHistory, NotificationSettings, User
+from backend.models import DeviceToken, NotificationHistory, NotificationSettings, User
 from backend.schemas import (
     AndroidNotificationAckRequest,
+    DeviceTokenRequest,
     NotificationHistoryResponse,
     TestMessageRequest,
 )
+from backend.services.fcm_service import is_fcm_configured
 from backend.services.delivery_service import dispatch_schedule_notification
 from backend.services.notification_scheduler import get_scheduler_status, run_scheduler_tick
 from backend.services.schedule_service import resolve_schedule_for_date
@@ -258,6 +260,71 @@ def get_history(
         stmt.order_by(NotificationHistory.sent_at.desc(), NotificationHistory.id.desc()).limit(limit)
     ).scalars().all()
     return [NotificationHistoryResponse.model_validate(r) for r in rows]
+
+
+@router.post("/device-token", status_code=status.HTTP_201_CREATED)
+def register_device_token(
+    payload: DeviceTokenRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    existing = db.execute(
+        select(DeviceToken).where(DeviceToken.token == payload.token.strip())
+    ).scalar_one_or_none()
+    if existing:
+        existing.user_id = current_user.id
+        existing.platform = payload.platform
+    else:
+        db.add(DeviceToken(user_id=current_user.id, token=payload.token.strip(), platform=payload.platform))
+    db.commit()
+    return {"status": "registered", "fcm_configured": is_fcm_configured()}
+
+
+@router.delete("/device-token", status_code=status.HTTP_204_NO_CONTENT)
+def unregister_device_token(
+    token: str = Query(..., min_length=16),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> None:
+    row = db.execute(
+        select(DeviceToken).where(DeviceToken.token == token.strip(), DeviceToken.user_id == current_user.id)
+    ).scalar_one_or_none()
+    if row:
+        db.delete(row)
+        db.commit()
+
+
+@router.get("/announcements")
+def list_user_announcements(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[dict]:
+    from backend.models import Announcement
+
+    rows = (
+        db.execute(select(Announcement).order_by(Announcement.created_at.desc(), Announcement.id.desc()).limit(30))
+        .scalars()
+        .all()
+    )
+    my_email = current_user.email.strip().lower()
+    out: list[dict] = []
+    for a in rows:
+        if a.target_scope == "emails":
+            allowed = {e.strip().lower() for e in (a.target_emails or "").split(",") if e.strip()}
+            if my_email not in allowed and not current_user.is_super_admin:
+                continue
+        out.append({
+            "id": a.id,
+            "title": a.title,
+            "message": a.message,
+            "target_scope": a.target_scope,
+            "channels": a.channels,
+            "created_by_email": a.created_by_email,
+            "created_at": a.created_at.isoformat() if a.created_at else "",
+        })
+        if len(out) >= 10:
+            break
+    return out
 
 
 @router.get("/scheduler-status")

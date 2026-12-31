@@ -237,6 +237,8 @@
           </div>
         </div>
 
+        <div id="dashboard-announcements" class="hidden" style="margin-bottom:14px;"></div>
+
         <div id="dashboard-empty" class="glass-card empty-hero hidden">
           <div class="empty-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
@@ -874,6 +876,42 @@
             <button type="submit" data-email-action="apply-tt" class="btn btn-primary">Apply My Timetable</button>
             <button type="submit" data-email-action="pause" class="btn btn-danger">Stop for Email</button>
             <button type="submit" data-email-action="resume" class="btn btn-glass">Resume for Email</button>
+          </form>
+        </div>
+
+        <!-- Super Admin Broadcast Announcement -->
+        <div class="glass-card" style="margin-bottom:18px;padding:18px 20px;">
+          <h3 style="margin-bottom:8px;">Broadcast Announcement</h3>
+          <form id="admin-broadcast-form" class="dialog-form">
+            <div class="form-row">
+              <div class="form-field">
+                <label for="bc-title">Title</label>
+                <input type="text" id="bc-title" required placeholder="Tomorrow Holiday / Schedule Change">
+              </div>
+              <div class="form-field">
+                <label for="bc-scope">Audience</label>
+                <select id="bc-scope">
+                  <option value="all">All Active Users</option>
+                  <option value="emails">Specific Emails</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-field hidden" id="bc-emails-wrap">
+              <label for="bc-emails">Target Emails (comma-separated)</label>
+              <input type="text" id="bc-emails" placeholder="student1@college.edu, student2@college.edu">
+            </div>
+            <div class="form-field">
+              <label for="bc-message">Message</label>
+              <textarea id="bc-message" rows="2" required placeholder="Write a short announcement…" style="width:100%;border-radius:12px;border:1px solid var(--border-ink);padding:10px;font-family:inherit;"></textarea>
+            </div>
+            <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
+              <div style="display:flex;gap:14px;flex-wrap:wrap;">
+                <label class="toggle-inline"><input type="checkbox" id="bc-push" checked>Push / In-App</label>
+                <label class="toggle-inline"><input type="checkbox" id="bc-wa" checked>WhatsApp</label>
+                <label class="toggle-inline"><input type="checkbox" id="bc-sms">SMS</label>
+              </div>
+              <button type="submit" class="btn btn-primary">Send Broadcast</button>
+            </div>
           </form>
         </div>
 

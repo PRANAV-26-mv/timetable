@@ -253,7 +253,29 @@ const Dashboard = (() => {
       .join("");
   }
 
+  async function loadAnnouncements() {
+    const box = document.getElementById("dashboard-announcements");
+    if (!box) return;
+    try {
+      const items = await API.get("/api/notifications/announcements");
+      if (!items.length) {
+        box.classList.add("hidden");
+        return;
+      }
+      box.classList.remove("hidden");
+      box.innerHTML = items.slice(0, 2).map((a) => `
+        <div class="glass-card" style="padding:14px 18px;margin-bottom:8px;border-left:4px solid var(--accent);">
+          <strong>📢 ${escHtml(a.title)}</strong>
+          <div class="muted-text" style="margin-top:2px;">${escHtml(a.message)}</div>
+        </div>
+      `).join("");
+    } catch {
+      box.classList.add("hidden");
+    }
+  }
+
   async function load() {
+    loadAnnouncements();
     try {
       const data = await API.get("/api/timetable/dashboard");
       latestData = data;

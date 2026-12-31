@@ -303,6 +303,28 @@ const AdminView = (() => {
         showToast(err.message, "error");
       }
     });
+    document.getElementById("bc-scope")?.addEventListener("change", (e) => {
+      document.getElementById("bc-emails-wrap")?.classList.toggle("hidden", e.target.value !== "emails");
+    });
+    document.getElementById("admin-broadcast-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const res = await API.post("/api/admin/broadcast", {
+          title: document.getElementById("bc-title").value.trim(),
+          message: document.getElementById("bc-message").value.trim(),
+          target_scope: document.getElementById("bc-scope").value,
+          target_emails: document.getElementById("bc-emails").value.trim(),
+          send_push: document.getElementById("bc-push").checked,
+          send_whatsapp: document.getElementById("bc-wa").checked,
+          send_sms: document.getElementById("bc-sms").checked,
+        });
+        document.getElementById("bc-title").value = "";
+        document.getElementById("bc-message").value = "";
+        showToast(`Broadcast sent to ${res.target_users} user(s) (WA: ${res.whatsapp_sent}, SMS: ${res.sms_sent}, Push: ${res.fcm_sent})`, "success");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
     document.querySelectorAll("#admin-tabs .day-pill").forEach((btn) =>
       btn.addEventListener("click", () => switchTab(btn.dataset.adminTab))
     );

@@ -36,6 +36,14 @@ class _AdminScreenState extends State<AdminScreen> {
 
   final _searchCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
+  final _bcTitleCtrl = TextEditingController();
+  final _bcMsgCtrl = TextEditingController();
+  final _bcEmailsCtrl = TextEditingController();
+  String _bcScope = 'all';
+  bool _bcPush = true;
+  bool _bcWa = true;
+  bool _bcSms = false;
+  bool _bcSending = false;
   String _logChannel = 'all';
   String _logStatus = 'all';
 
@@ -49,7 +57,38 @@ class _AdminScreenState extends State<AdminScreen> {
   void dispose() {
     _searchCtrl.dispose();
     _emailCtrl.dispose();
+    _bcTitleCtrl.dispose();
+    _bcMsgCtrl.dispose();
+    _bcEmailsCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _sendBroadcast() async {
+    final title = _bcTitleCtrl.text.trim();
+    final msg = _bcMsgCtrl.text.trim();
+    if (title.isEmpty || msg.isEmpty) {
+      _snack('Enter title and message.');
+      return;
+    }
+    setState(() => _bcSending = true);
+    try {
+      final res = await widget.api.adminBroadcast(
+        title: title,
+        message: msg,
+        targetScope: _bcScope,
+        targetEmails: _bcEmailsCtrl.text.trim(),
+        sendPush: _bcPush,
+        sendWhatsapp: _bcWa,
+        sendSms: _bcSms,
+      );
+      _bcTitleCtrl.clear();
+      _bcMsgCtrl.clear();
+      _snack('Sent to ${res['target_users']} user(s) · WA:${res['whatsapp_sent']} SMS:${res['sms_sent']} Push:${res['fcm_sent']}');
+    } catch (e) {
+      _snack(e.toString());
+    } finally {
+      if (mounted) setState(() => _bcSending = false);
+    }
   }
 
   void _snack(String msg) {
@@ -363,6 +402,70 @@ class _AdminScreenState extends State<AdminScreen> {
                       ),
                     ),
                   ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // Broadcast Announcement Card (Super Admin)
+          GlassCard(
+            padding: const EdgeInsets.all(14),
+            borderRadius: 18,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Row(
+                  children: [
+                    Icon(Icons.campaign_rounded, size: 19),
+                    SizedBox(width: 6),
+                    Text('Broadcast Announcement', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _bcTitleCtrl,
+                  decoration: const InputDecoration(hintText: 'Title (e.g., Rain Holiday)'),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _bcMsgCtrl,
+                  maxLines: 2,
+                  decoration: const InputDecoration(hintText: 'Announcement message…'),
+                ),
+                const SizedBox(height: 8),
+                SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(value: 'all', label: Text('All Users')),
+                    ButtonSegment(value: 'emails', label: Text('Specific Emails')),
+                  ],
+                  selected: {_bcScope},
+                  onSelectionChanged: (s) => setState(() => _bcScope = s.first),
+                ),
+                if (_bcScope == 'emails') ...[
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _bcEmailsCtrl,
+                    decoration: const InputDecoration(hintText: 'a@college.edu, b@college.edu'),
+                  ),
+                ],
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    FilterChip(label: const Text('Push'), selected: _bcPush, onSelected: (v) => setState(() => _bcPush = v)),
+                    FilterChip(label: const Text('WhatsApp'), selected: _bcWa, onSelected: (v) => setState(() => _bcWa = v)),
+                    FilterChip(label: const Text('SMS'), selected: _bcSms, onSelected: (v) => setState(() => _bcSms = v)),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                FilledButton.icon(
+                  onPressed: _bcSending ? null : _sendBroadcast,
+                  style: FilledButton.styleFrom(backgroundColor: AppTheme.accent, padding: const EdgeInsets.symmetric(vertical: 11)),
+                  icon: _bcSending
+                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      : const Icon(Icons.send_rounded, size: 17),
+                  label: const Text('Send Broadcast'),
                 ),
               ],
             ),

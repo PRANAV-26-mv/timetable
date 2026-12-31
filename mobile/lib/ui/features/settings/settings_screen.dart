@@ -329,6 +329,35 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
         ),
         const SizedBox(height: 12),
 
+        // Theme Mode (Light / Dark / Auto)
+        ValueListenableBuilder<ThemeMode>(
+          valueListenable: AppTheme.themeModeNotifier,
+          builder: (context, mode, _) => GlassCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            borderRadius: 18,
+            child: Row(
+              children: [
+                Icon(mode == ThemeMode.dark ? Icons.dark_mode_rounded : Icons.light_mode_rounded, color: AppTheme.accent),
+                const SizedBox(width: 10),
+                const Text('Appearance', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+                const Spacer(),
+                SegmentedButton<ThemeMode>(
+                  showSelectedIcon: false,
+                  style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                  segments: const [
+                    ButtonSegment(value: ThemeMode.light, label: Text('Light', style: TextStyle(fontSize: 11.5))),
+                    ButtonSegment(value: ThemeMode.dark, label: Text('Dark', style: TextStyle(fontSize: 11.5))),
+                    ButtonSegment(value: ThemeMode.system, label: Text('Auto', style: TextStyle(fontSize: 11.5))),
+                  ],
+                  selected: {mode},
+                  onSelectionChanged: (s) => AppTheme.setThemeMode(s.first),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+
         // 1. Android Permissions & Battery Restrictions Card
         GlassCard(
           child: Column(

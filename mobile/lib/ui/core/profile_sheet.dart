@@ -100,7 +100,7 @@ Future<void> showProfileSheet(
     builder: (ctx) => Container(
       constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.88),
       decoration: BoxDecoration(
-        color: AppTheme.bg,
+        color: AppTheme.sheetBg(ctx),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: SingleChildScrollView(
@@ -221,6 +221,43 @@ Future<void> showProfileSheet(
               ),
             ),
             const SizedBox(height: 16),
+
+            // Dark Mode Toggle (Light / Dark / System)
+            ValueListenableBuilder<ThemeMode>(
+              valueListenable: AppTheme.themeModeNotifier,
+              builder: (ctx, mode, _) => GlassCard(
+                padding: const EdgeInsets.all(12),
+                borderRadius: 16,
+                child: Row(
+                  children: [
+                    Icon(
+                      mode == ThemeMode.dark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
+                      size: 19,
+                      color: AppTheme.accent,
+                    ),
+                    const SizedBox(width: 8),
+                    const Text('Theme', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                    const Spacer(),
+                    SegmentedButton<ThemeMode>(
+                      showSelectedIcon: false,
+                      style: ButtonStyle(
+                        visualDensity: VisualDensity.compact,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        padding: WidgetStateProperty.all(const EdgeInsets.symmetric(horizontal: 8)),
+                      ),
+                      segments: const [
+                        ButtonSegment(value: ThemeMode.light, label: Text('Light', style: TextStyle(fontSize: 11.5))),
+                        ButtonSegment(value: ThemeMode.dark, label: Text('Dark', style: TextStyle(fontSize: 11.5))),
+                        ButtonSegment(value: ThemeMode.system, label: Text('Auto', style: TextStyle(fontSize: 11.5))),
+                      ],
+                      selected: {mode},
+                      onSelectionChanged: (s) => AppTheme.setThemeMode(s.first),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
 
             // Quick Access Grid (everything in 1 tap!)
             const Text(

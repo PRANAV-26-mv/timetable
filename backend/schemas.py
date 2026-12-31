@@ -349,3 +349,32 @@ class CustomReminderResponse(BaseModel):
     lead_minutes: int
     is_active: bool
     created_at: datetime
+
+
+# --- FCM Device Tokens & Super Admin Broadcast Announcements ---
+class DeviceTokenRequest(BaseModel):
+    token: str = Field(min_length=16, max_length=512)
+    platform: Literal["android", "ios", "web"] = "android"
+
+
+class BroadcastRequest(BaseModel):
+    title: str = Field(min_length=2, max_length=160)
+    message: str = Field(min_length=2, max_length=1500)
+    target_scope: Literal["all", "emails"] = "all"
+    target_emails: str = Field(default="", max_length=4000)
+    send_whatsapp: bool = True
+    send_sms: bool = False
+    send_push: bool = True
+
+
+class AnnouncementResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    title: str
+    message: str
+    target_scope: str
+    channels: str
+    created_by_email: str
+    sent_count: int
+    created_at: datetime

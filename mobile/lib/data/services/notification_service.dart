@@ -565,6 +565,26 @@ class NotificationService {
     return scheduled;
   }
 
+  Future<void> showBroadcastNotification({
+    required int id,
+    required String title,
+    required String body,
+  }) async {
+    await init();
+    await _plugin.show(
+      id: 7000 + (id % 500),
+      title: 'Announcement · $title',
+      body: body,
+      notificationDetails: _classAlertDetails(
+        title: title,
+        subText: 'Broadcast',
+        body: body,
+        summaryText: 'Smart Timetable AI',
+      ),
+      payload: 'broadcast:$id',
+    );
+  }
+
   Future<int> pendingCount() async {
     await init();
     final list = await _plugin.pendingNotificationRequests();

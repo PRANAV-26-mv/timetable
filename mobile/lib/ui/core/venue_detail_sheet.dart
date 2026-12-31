@@ -116,7 +116,7 @@ Future<void> showVenueDetailSheet(
     builder: (ctx) => Container(
       constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.85),
       decoration: BoxDecoration(
-        color: AppTheme.bg,
+        color: AppTheme.sheetBg(ctx),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: SingleChildScrollView(
@@ -397,7 +397,7 @@ class _VirtualCardModalState extends State<_VirtualCardModal> {
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
       decoration: BoxDecoration(
-        color: AppTheme.bg,
+        color: AppTheme.sheetBg(context),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: Column(

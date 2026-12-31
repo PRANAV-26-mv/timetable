@@ -15,6 +15,9 @@ Future<void> main() async {
 
   // Safe startup init so a transient plugin issue never freezes on launch
   try {
+    await AppTheme.loadThemeMode();
+  } catch (_) {}
+  try {
     await NotificationService.instance.init();
   } catch (_) {}
   try {
@@ -87,10 +90,14 @@ class _SmartTimetableAppState extends State<SmartTimetableApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: AppTheme.themeModeNotifier,
+      builder: (context, themeMode, _) => MaterialApp(
       title: 'Smart Timetable AI · GVN',
       debugShowCheckedModeBanner: false,
+      themeMode: themeMode,
       theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
       scrollBehavior: const MaterialScrollBehavior().copyWith(
         physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
       ),
@@ -130,6 +137,7 @@ class _SmartTimetableAppState extends State<SmartTimetableApp> {
                     },
                   ),
       ),
+    ),
     );
   }
 }

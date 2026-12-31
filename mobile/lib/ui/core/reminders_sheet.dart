@@ -46,7 +46,7 @@ Future<bool> showCreateReminderSheet(
         constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.90),
         padding: EdgeInsets.fromLTRB(20, 14, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
         decoration: BoxDecoration(
-          color: AppTheme.bg,
+          color: AppTheme.sheetBg(ctx),
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
         child: SingleChildScrollView(

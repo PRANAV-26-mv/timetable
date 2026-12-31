@@ -33,19 +33,24 @@ class GlassCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(borderRadius);
+    final dark = AppTheme.isDark(context);
     final box = Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: gradient != null ? null : (tintColor ?? (useBlur ? const Color(0xEC062422) : AppTheme.surface)),
+        color: gradient != null
+            ? null
+            : (tintColor ?? (useBlur ? AppTheme.navTint : AppTheme.cardBg(context))),
         gradient: gradient,
         borderRadius: radius,
         border: Border.all(
-          color: borderColor ?? (gradient != null ? const Color(0x28FFFFFF) : AppTheme.border),
+          color: borderColor ?? (gradient != null ? const Color(0x28FFFFFF) : AppTheme.cardBorder(context)),
           width: 1.0,
         ),
         boxShadow: [
           BoxShadow(
-            color: gradient != null ? const Color(0x30052320) : const Color(0x0D062422),
+            color: gradient != null
+                ? const Color(0x30052320)
+                : (dark ? const Color(0x33000000) : const Color(0x0D062422)),
             blurRadius: gradient != null ? 26 : 18,
             offset: Offset(0, gradient != null ? 11 : 5),
           ),
@@ -123,12 +128,16 @@ class LiquidBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = AppTheme.isDark(context);
+    final colors = dark
+        ? [AppTheme.sheetBg(context), Theme.of(context).scaffoldBackgroundColor, AppTheme.sheetBg(context)]
+        : [AppTheme.bgTop, AppTheme.bg, AppTheme.bgBottom];
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [AppTheme.bgTop, AppTheme.bg, AppTheme.bgBottom],
+          colors: colors,
         ),
       ),
       child: child,

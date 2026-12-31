@@ -51,6 +51,10 @@ class Settings(BaseSettings):
     sms_webhook_url: str = ""
     sms_api_key: str = ""
 
+    # Optional Firebase Cloud Messaging (HTTP v1) for instant push notifications
+    firebase_service_account_json: str = ""
+    firebase_project_id: str = ""
+
     ai_extraction_api_key: str = ""
     ai_extraction_model: str = "gemini-2.5-flash"
 

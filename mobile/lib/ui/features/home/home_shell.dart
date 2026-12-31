@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../data/models/timetable_models.dart';
 import '../../../data/services/android_system_service.dart';
@@ -45,6 +48,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   DashboardData? _dashboard;
   NotificationSettingsModel? _settings;
   List<CustomReminderItem> _reminders = [];
+  List<Map<String, dynamic>> _announcements = [];
+  Timer? _liveTicker;
   bool _isOffline = false;
   int _scheduledAlarmCount = 0;
 
@@ -54,10 +59,15 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _user = widget.initialUser;
     _bootstrapData();
+    // Refresh live ongoing class progress bar every 30s while app is open
+    _liveTicker = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
   void dispose() {
+    _liveTicker?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -196,11 +206,31 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         count = await NotificationService.instance.pendingCount();
       }
 
-      // Always keep custom reminders in sync & scheduled as exact native alarms
+      // Always keep custom reminders & broadcast announcements synced
       try {
         final freshReminders = await widget.api.fetchReminders();
         await NotificationService.instance.scheduleCustomReminders(freshReminders);
         if (mounted) setState(() => _reminders = freshReminders);
+      } catch (_) {}
+
+      try {
+        final anns = await widget.api.fetchAnnouncements();
+        if (anns.isNotEmpty) {
+          final prefs = await SharedPreferences.getInstance();
+          final lastSeenId = prefs.getInt('st_last_broadcast_id') ?? 0;
+          final newestId = (anns.first['id'] as num?)?.toInt() ?? 0;
+          if (newestId > lastSeenId) {
+            await prefs.setInt('st_last_broadcast_id', newestId);
+            if (lastSeenId > 0) {
+              await NotificationService.instance.showBroadcastNotification(
+                id: newestId,
+                title: anns.first['title'] as String? ?? 'Announcement',
+                body: anns.first['message'] as String? ?? '',
+              );
+            }
+          }
+        }
+        if (mounted) setState(() => _announcements = anns);
       } catch (_) {}
 
       final totalPending = await NotificationService.instance.pendingCount();
@@ -337,6 +367,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         }),
         onOpenProfile: _openProfileSheet,
         reminders: _reminders,
+        announcements: _announcements,
         onAddReminder: _openAddReminder,
         onToggleReminder: _toggleReminder,
         onDeleteReminder: _deleteReminder,

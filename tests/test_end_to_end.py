@@ -795,3 +795,46 @@ def test_complete_end_to_end_workflow(client_and_db):
     assert client.patch(f"/api/reminders/{rem_id}", headers=headers, json={"is_active": False}).json()["is_active"] is False
     assert client.delete(f"/api/reminders/{rem_id}", headers=headers).status_code == 204
     assert len(client.get("/api/reminders", headers=headers).json()) == 2
+
+    # ── Stage 18: Device Token (FCM) & Super Admin Broadcast Announcements ──
+    dt_reg = client.post(
+        "/api/notifications/device-token",
+        headers=headers,
+        json={"token": "fcm_test_token_1234567890_abcdef", "platform": "android"},
+    )
+    assert dt_reg.status_code == 201
+    assert dt_reg.json()["status"] == "registered"
+
+    # Non-super-admin cannot broadcast
+    assert client.post(
+        "/api/admin/broadcast",
+        headers=headers,
+        json={"title": "Unauthorized", "message": "Nope"},
+    ).status_code == 403
+
+    # Super Admin broadcasts to all users (gracefully skips FCM when service account env unset)
+    bc_res = client.post(
+        "/api/admin/broadcast",
+        headers=admin_headers,
+        json={
+            "title": "Rain Holiday",
+            "message": "College closed tomorrow due to heavy rain.",
+            "target_scope": "all",
+            "send_push": True,
+            "send_whatsapp": True,
+            "send_sms": False,
+        },
+    )
+    assert bc_res.status_code == 201, bc_res.text
+    assert bc_res.json()["target_users"] >= 2
+    assert bc_res.json()["fcm_status"] == "skipped"
+
+    # Targeted broadcast visible ONLY to recipients (+ super admin)
+    anns = client.get("/api/notifications/announcements", headers=headers).json()
+    assert any(a["title"] == "Rain Holiday" for a in anns)
+
+    assert client.delete(
+        "/api/notifications/device-token",
+        headers=headers,
+        params={"token": "fcm_test_token_1234567890_abcdef"},
+    ).status_code == 204

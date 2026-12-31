@@ -226,6 +226,54 @@ class ApiService {
     _handleResponse(resp);
   }
 
+  // ── FCM Device Token & Broadcast Announcements ──
+  Future<void> registerDeviceToken(String token) async {
+    try {
+      await http
+          .post(
+            Uri.parse('$_baseUrl/api/notifications/device-token'),
+            headers: _headers(),
+            body: jsonEncode({'token': token, 'platform': 'android'}),
+          )
+          .timeout(const Duration(seconds: 10));
+    } catch (_) {}
+  }
+
+  Future<List<Map<String, dynamic>>> fetchAnnouncements() async {
+    final resp = await http
+        .get(Uri.parse('$_baseUrl/api/notifications/announcements'), headers: _headers())
+        .timeout(const Duration(seconds: 12));
+    final list = _handleResponse(resp) as List<dynamic>;
+    return list.cast<Map<String, dynamic>>();
+  }
+
+  Future<Map<String, dynamic>> adminBroadcast({
+    required String title,
+    required String message,
+    String targetScope = 'all',
+    String targetEmails = '',
+    bool sendPush = true,
+    bool sendWhatsapp = true,
+    bool sendSms = false,
+  }) async {
+    final resp = await http
+        .post(
+          Uri.parse('$_baseUrl/api/admin/broadcast'),
+          headers: _headers(),
+          body: jsonEncode({
+            'title': title.trim(),
+            'message': message.trim(),
+            'target_scope': targetScope,
+            'target_emails': targetEmails.trim(),
+            'send_push': sendPush,
+            'send_whatsapp': sendWhatsapp,
+            'send_sms': sendSms,
+          }),
+        )
+        .timeout(const Duration(seconds: 25));
+    return _handleResponse(resp) as Map<String, dynamic>;
+  }
+
   Future<ExtractionDraft> uploadPdfForExtraction(File file) async {
     final req = http.MultipartRequest('POST', Uri.parse('$_baseUrl/api/upload/extract'));
     req.headers.addAll(_headers(json: false));

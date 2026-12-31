@@ -9,17 +9,21 @@ from backend.auth import hash_password, require_admin_or_super, require_super_ad
 from backend.config import get_settings
 from backend.database import DATABASE_URL, get_db
 from backend.models import (
+    Announcement,
     NotificationHistory,
     NotificationSettings,
     Timetable,
     TimetableClass,
     User,
 )
+from backend.schemas import BroadcastRequest
 from backend.services.control_service import is_global_service_paused, set_global_service_paused
+from backend.services.fcm_service import is_fcm_configured, send_fcm_to_users
 from backend.services.notification_scheduler import get_scheduler_status, run_scheduler_tick
 from backend.services.ocr_service import is_ocr_available
-from backend.services.sms_service import is_sms_configured
-from backend.utils.time_utils import now_in_tz
+from backend.services.sms_service import is_sms_configured, send_and_record_sms
+from backend.services.whatsapp_service import send_and_record_notification
+from backend.utils.time_utils import now_in_tz, today_iso
 
 router = APIRouter(prefix="/api/admin", tags=["Super Admin"])
 
@@ -217,6 +221,7 @@ def admin_overview(
             "whatsapp_env_configured": bool(cfg.whatsapp_phone_number_id and cfg.whatsapp_access_token),
             "sms_test_mode": cfg.sms_test_mode,
             "sms_configured": is_sms_configured(),
+            "fcm_configured": is_fcm_configured(),
             "ocr_available": is_ocr_available(),
             "ai_configured": bool(cfg.ai_extraction_api_key),
             "scheduler": get_scheduler_status(),
@@ -347,6 +352,14 @@ def admin_set_user_service(
     target.service_paused = payload.paused
     db.commit()
     db.refresh(target)
+    send_fcm_to_users(
+        db,
+        [target.id],
+        title="Service Stopped" if payload.paused else "Service Resumed",
+        body="Your account was stopped by Super Admin." if payload.paused else "Your account is active again.",
+        data={"type": "service_stopped" if payload.paused else "service_resumed"},
+        notification_type="service_state",
+    )
     return {
         "id": target.id,
         "email": target.email,
@@ -372,6 +385,14 @@ def admin_set_user_service_by_email(
     target.service_paused = payload.paused
     db.commit()
     db.refresh(target)
+    send_fcm_to_users(
+        db,
+        [target.id],
+        title="Service Stopped" if payload.paused else "Service Resumed",
+        body="Your account was stopped by Super Admin." if payload.paused else "Your account is active again.",
+        data={"type": "service_stopped" if payload.paused else "service_resumed"},
+        notification_type="service_state",
+    )
     return {
         "id": target.id,
         "email": target.email,
@@ -408,7 +429,16 @@ def admin_apply_timetable_by_email(
             detail=f"No user found with email '{email_norm}'.",
         )
     source_tt = _resolve_source_timetable(db, actor, payload.source_timetable_id)
-    return _clone_timetable_to_user(db, source_tt, target, actor)
+    res = _clone_timetable_to_user(db, source_tt, target, actor)
+    send_fcm_to_users(
+        db,
+        [target.id],
+        title="Timetable Updated",
+        body=f"{res['filename']} ({res['class_count']} slots) applied by {actor.name}.",
+        data={"type": "timetable_updated", "version": str(res["version"])},
+        notification_type="timetable_sync",
+    )
+    return res
 
 
 @router.patch("/users/{user_id}/reset-password")
@@ -513,3 +543,120 @@ def admin_run_scheduler(
 ) -> dict:
     summary = run_scheduler_tick(db)
     return {"status": "ok", "summary": summary}
+
+
+@router.get("/announcements")
+def admin_list_announcements(
+    _admin: User = Depends(require_super_admin),
+    db: Session = Depends(get_db),
+) -> list[dict]:
+    rows = (
+        db.execute(select(Announcement).order_by(Announcement.created_at.desc(), Announcement.id.desc()).limit(50))
+        .scalars()
+        .all()
+    )
+    return [
+        {
+            "id": a.id,
+            "title": a.title,
+            "message": a.message,
+            "target_scope": a.target_scope,
+            "target_emails": a.target_emails,
+            "channels": a.channels,
+            "created_by_email": a.created_by_email,
+            "sent_count": a.sent_count,
+            "created_at": a.created_at.isoformat() if a.created_at else "",
+        }
+        for a in rows
+    ]
+
+
+@router.post("/broadcast", status_code=status.HTTP_201_CREATED)
+def admin_broadcast_announcement(
+    payload: BroadcastRequest,
+    admin: User = Depends(require_super_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Send a Super Admin broadcast announcement to all users or specific emails via Push, WhatsApp & SMS."""
+    if payload.target_scope == "emails":
+        email_list = [e.strip().lower() for e in payload.target_emails.replace("\n", ",").split(",") if e.strip()]
+        if not email_list:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Enter at least one email address for targeted broadcast.",
+            )
+        targets = (
+            db.execute(select(User).where(func.lower(func.trim(User.email)).in_(email_list)))
+            .scalars()
+            .all()
+        )
+        if not targets:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No matching users found for those emails.")
+        stored_emails = ",".join(email_list)
+    else:
+        targets = db.execute(select(User).where(User.service_paused.is_(False))).scalars().all()
+        stored_emails = ""
+
+    channels_used = []
+    if payload.send_push:
+        channels_used.append("push")
+    if payload.send_whatsapp:
+        channels_used.append("whatsapp")
+    if payload.send_sms:
+        channels_used.append("sms")
+
+    wa_text = f"📢 *{payload.title.strip()}*\n\n{payload.message.strip()}\n\n— {admin.name}"
+    sms_text = f"[{payload.title.strip()}] {payload.message.strip()}"
+    today = today_iso("Asia/Kolkata")
+
+    wa_sent = 0
+    sms_sent = 0
+    if payload.send_whatsapp or payload.send_sms:
+        for u in targets:
+            if payload.send_whatsapp and u.whatsapp_consent and u.phone_number:
+                r = send_and_record_notification(
+                    db, u, message=wa_text, notification_type="broadcast", target_date=today, bypass_enabled_check=True
+                )
+                if r.status in {"sent", "simulated"}:
+                    wa_sent += 1
+            if payload.send_sms and u.phone_number:
+                r = send_and_record_sms(
+                    db, u, message=sms_text, notification_type="broadcast", target_date=today, require_consent=False
+                )
+                if r.status in {"sent", "simulated"}:
+                    sms_sent += 1
+
+    fcm_res = None
+    if payload.send_push:
+        fcm_res = send_fcm_to_users(
+            db,
+            [u.id for u in targets],
+            title=payload.title.strip(),
+            body=payload.message.strip(),
+            data={"type": "broadcast"},
+            notification_type="broadcast",
+        )
+
+    ann = Announcement(
+        title=payload.title.strip(),
+        message=payload.message.strip(),
+        target_scope=payload.target_scope,
+        target_emails=stored_emails,
+        channels=",".join(channels_used) or "in_app",
+        created_by_email=admin.email,
+        sent_count=len(targets),
+    )
+    db.add(ann)
+    db.commit()
+    db.refresh(ann)
+
+    return {
+        "id": ann.id,
+        "status": "sent",
+        "target_users": len(targets),
+        "whatsapp_sent": wa_sent,
+        "sms_sent": sms_sent,
+        "fcm_status": fcm_res.status if fcm_res else "skipped",
+        "fcm_sent": fcm_res.sent_count if fcm_res else 0,
+        "fcm_note": fcm_res.error if fcm_res else "",
+    }

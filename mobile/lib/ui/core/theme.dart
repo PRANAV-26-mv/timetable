@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 enum UserRoleKind { student, admin, superAdmin }
 
@@ -141,9 +142,61 @@ class RolePalette {
 
 /// Role-aware application theme. Call [AppTheme.setRole] whenever the signed-in user changes.
 class AppTheme {
+  static const String _kThemeModeKey = 'st_theme_mode';
   static RolePalette _active = RolePalette.student;
+  static final ValueNotifier<ThemeMode> themeModeNotifier = ValueNotifier(ThemeMode.system);
 
   static RolePalette get current => _active;
+
+  static Future<void> loadThemeMode() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString(_kThemeModeKey) ?? 'system';
+    themeModeNotifier.value = saved == 'dark'
+        ? ThemeMode.dark
+        : saved == 'light'
+            ? ThemeMode.light
+            : ThemeMode.system;
+  }
+
+  static Future<void> setThemeMode(ThemeMode mode) async {
+    themeModeNotifier.value = mode;
+    final prefs = await SharedPreferences.getInstance();
+    final raw = mode == ThemeMode.dark
+        ? 'dark'
+        : mode == ThemeMode.light
+            ? 'light'
+            : 'system';
+    await prefs.setString(_kThemeModeKey, raw);
+  }
+
+  static bool isDark(BuildContext context) => Theme.of(context).brightness == Brightness.dark;
+
+  static Color cardBg(BuildContext context) {
+    if (!isDark(context)) return surface;
+    return switch (_active.kind) {
+      UserRoleKind.superAdmin => const Color(0xFF1E121B),
+      UserRoleKind.admin => const Color(0xFF0E211C),
+      UserRoleKind.student => const Color(0xFF121C30),
+    };
+  }
+
+  static Color sheetBg(BuildContext context) {
+    if (!isDark(context)) return bg;
+    return switch (_active.kind) {
+      UserRoleKind.superAdmin => const Color(0xFF110A0F),
+      UserRoleKind.admin => const Color(0xFF071512),
+      UserRoleKind.student => const Color(0xFF09101E),
+    };
+  }
+
+  static Color cardBorder(BuildContext context) =>
+      isDark(context) ? const Color(0x28FFFFFF) : border;
+
+  static Color inkPrimary(BuildContext context) =>
+      isDark(context) ? const Color(0xFFF1F5F9) : textPrimary;
+
+  static Color inkMuted(BuildContext context) =>
+      isDark(context) ? const Color(0xFF94A3B8) : textMuted;
 
   static void setRole({bool isSuperAdmin = false, bool isAdmin = false}) {
     if (isSuperAdmin) {
@@ -279,6 +332,114 @@ class AppTheme {
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: p.midnight,
+        contentTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+    );
+  }
+
+  static ThemeData get darkTheme {
+    final p = _active;
+    final scaffoldBg = switch (p.kind) {
+      UserRoleKind.superAdmin => const Color(0xFF0E080C),
+      UserRoleKind.admin => const Color(0xFF061310),
+      UserRoleKind.student => const Color(0xFF080E1C),
+    };
+    final cardSurface = switch (p.kind) {
+      UserRoleKind.superAdmin => const Color(0xFF1E121B),
+      UserRoleKind.admin => const Color(0xFF0E211C),
+      UserRoleKind.student => const Color(0xFF121C30),
+    };
+    final scheme = ColorScheme.fromSeed(
+      seedColor: p.accentBright,
+      brightness: Brightness.dark,
+      surface: cardSurface,
+      primary: p.accentBright,
+      secondary: gold,
+    );
+    return ThemeData(
+      useMaterial3: true,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: scaffoldBg,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+        },
+      ),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+        titleTextStyle: TextStyle(
+          color: Color(0xFFF1F5F9),
+          fontSize: 22,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.5,
+        ),
+        iconTheme: IconThemeData(color: Color(0xFFF1F5F9)),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: const Color(0x16FFFFFF),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: const BorderSide(color: Color(0x28FFFFFF)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: const BorderSide(color: Color(0x28FFFFFF)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: BorderSide(color: p.accentBright, width: 1.7),
+        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: p.accent,
+          foregroundColor: Colors.white,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: const Color(0xFFF1F5F9),
+          side: const BorderSide(color: Color(0x30FFFFFF)),
+          backgroundColor: cardSurface,
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        side: const BorderSide(color: Color(0x28FFFFFF)),
+        backgroundColor: cardSurface,
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return TextStyle(
+            fontSize: 10.8,
+            fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+            color: selected ? Colors.white : const Color(0xFFAAB4C8),
+          );
+        }),
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return IconThemeData(
+            size: 21,
+            color: selected ? Colors.white : const Color(0xFFAAB4C8),
+          );
+        }),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: cardSurface,
         contentTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),

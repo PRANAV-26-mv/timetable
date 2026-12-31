@@ -20,6 +20,7 @@ class TodayScreen extends StatelessWidget {
     this.onGoMonthly,
     this.onOpenProfile,
     this.reminders = const [],
+    this.announcements = const [],
     this.onAddReminder,
     this.onToggleReminder,
     this.onDeleteReminder,
@@ -35,9 +36,45 @@ class TodayScreen extends StatelessWidget {
   final VoidCallback? onGoMonthly;
   final VoidCallback? onOpenProfile;
   final List<CustomReminderItem> reminders;
+  final List<Map<String, dynamic>> announcements;
   final VoidCallback? onAddReminder;
   final void Function(CustomReminderItem item, bool active)? onToggleReminder;
   final void Function(CustomReminderItem item)? onDeleteReminder;
+
+  ({ClassSession cls, bool ongoing, double progress, int minsLeft, int minsUntil})? _resolveLiveClass() {
+    final classes = dashboard?.today.classes ?? [];
+    if (classes.isEmpty) return null;
+    final nowIst = DateTime.now().toUtc().add(const Duration(hours: 5, minutes: 30));
+    final nowMin = nowIst.hour * 60 + nowIst.minute;
+
+    int toMin(String hhmm) {
+      final p = hhmm.split(':');
+      if (p.length != 2) return -1;
+      return (int.tryParse(p[0]) ?? 0) * 60 + (int.tryParse(p[1]) ?? 0);
+    }
+
+    for (final c in classes) {
+      if (c.isFree || c.classType == 'break') continue;
+      final s = toMin(c.startTime);
+      final e = toMin(c.endTime);
+      if (s < 0 || e <= s) continue;
+      if (nowMin >= s && nowMin < e) {
+        final prog = ((nowMin - s) / (e - s)).clamp(0.0, 1.0);
+        return (cls: c, ongoing: true, progress: prog, minsLeft: e - nowMin, minsUntil: 0);
+      }
+      if (s > nowMin) {
+        return (cls: c, ongoing: false, progress: 0.0, minsLeft: e - s, minsUntil: s - nowMin);
+      }
+    }
+    return null;
+  }
+
+  String _fmtDurationMin(int mins) {
+    if (mins < 60) return '${mins}m';
+    final h = mins ~/ 60;
+    final m = mins % 60;
+    return m == 0 ? '${h}h' : '${h}h ${m}m';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -46,6 +83,8 @@ class TodayScreen extends StatelessWidget {
     final isGlobalPaused = user?.globalServicePaused == true;
     final isUserPaused = user?.servicePaused == true;
     final isPaused = isGlobalPaused || isUserPaused;
+    final live = _resolveLiveClass();
+    final heroCls = live?.cls ?? dashboard?.nextClass;
 
     return RefreshIndicator(
       onRefresh: onRefresh,
@@ -73,11 +112,11 @@ class TodayScreen extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       'Hi, $firstName',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 28,
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.7,
-                        color: AppTheme.textPrimary,
+                        color: AppTheme.inkPrimary(context),
                       ),
                     ),
                   ],
@@ -136,6 +175,41 @@ class TodayScreen extends StatelessWidget {
               ),
             ),
 
+          if (announcements.isNotEmpty)
+            ...announcements.take(2).map(
+              (a) => Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: GlassCard(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                  borderRadius: 16,
+                  borderColor: AppTheme.accent.withValues(alpha: 0.45),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.campaign_rounded, size: 20, color: AppTheme.accent),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              a['title'] as String? ?? 'Announcement',
+                              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              a['message'] as String? ?? '',
+                              style: TextStyle(fontSize: 12.2, color: AppTheme.inkMuted(context)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+
           if (!hasTimetable) ...[
             const SizedBox(height: 20),
             GlassCard(
@@ -177,13 +251,13 @@ class TodayScreen extends StatelessWidget {
               ),
             ),
           ] else ...[
-            // Next Class Hero Card (tap for venue details)
+            // Next / Live Class Hero Card (tap for venue details)
             GlassCard(
               gradient: AppTheme.heroGradient,
               padding: const EdgeInsets.all(20),
               borderRadius: 24,
-              onTap: dashboard!.nextClass != null
-                  ? () => showVenueDetailSheet(context, dashboard!.nextClass!)
+              onTap: heroCls != null
+                  ? () => showVenueDetailSheet(context, heroCls)
                   : (user != null
                       ? () => showVirtualCardSheet(
                             context,
@@ -199,10 +273,16 @@ class TodayScreen extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       StatusBadge(
-                        label: dashboard!.nextClass != null ? 'UP NEXT' : 'DONE',
-                        color: Colors.white,
-                        background: const Color(0x28FFFFFF),
-                        icon: dashboard!.nextClass != null ? Icons.bolt_rounded : Icons.check_circle_rounded,
+                        label: live != null
+                            ? (live.ongoing
+                                ? 'LIVE · ${_fmtDurationMin(live.minsLeft)} left'
+                                : 'UP NEXT · in ${_fmtDurationMin(live.minsUntil)}')
+                            : (heroCls != null ? 'UP NEXT' : 'DONE'),
+                        color: live?.ongoing == true ? const Color(0xFFFEF08A) : Colors.white,
+                        background: live?.ongoing == true ? const Color(0x33F59E0B) : const Color(0x28FFFFFF),
+                        icon: live?.ongoing == true
+                            ? Icons.play_circle_filled_rounded
+                            : (heroCls != null ? Icons.bolt_rounded : Icons.check_circle_rounded),
                       ),
                       StatusBadge(
                         label: '$scheduledAlarmCount alarms',
@@ -213,9 +293,9 @@ class TodayScreen extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 14),
-                  if (dashboard!.nextClass != null) ...[
+                  if (heroCls != null) ...[
                     Text(
-                      dashboard!.nextClass!.subject,
+                      heroCls.subject,
                       style: const TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
@@ -230,21 +310,47 @@ class TodayScreen extends StatelessWidget {
                       children: [
                         _HeroMeta(
                           icon: Icons.schedule_rounded,
-                          text: '${dashboard!.nextClass!.startDisplay} – ${dashboard!.nextClass!.endDisplay}',
+                          text: '${heroCls.startDisplay} – ${heroCls.endDisplay}',
                         ),
                         _HeroMeta(
                           icon: Icons.room_outlined,
-                          text: dashboard!.nextClass!.classroom.isNotEmpty
-                              ? dashboard!.nextClass!.classroom
+                          text: heroCls.classroom.isNotEmpty
+                              ? heroCls.classroom
                               : 'As assigned',
                         ),
-                        if (dashboard!.nextClass!.faculty.isNotEmpty)
+                        if (heroCls.faculty.isNotEmpty)
                           _HeroMeta(
                             icon: Icons.person_outline_rounded,
-                            text: dashboard!.nextClass!.faculty,
+                            text: heroCls.faculty,
                           ),
                       ],
                     ),
+                    if (live != null && live.ongoing) ...[
+                      const SizedBox(height: 14),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(99),
+                        child: LinearProgressIndicator(
+                          value: live.progress,
+                          minHeight: 7,
+                          backgroundColor: const Color(0x30FFFFFF),
+                          valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFFDE68A)),
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            '${(live.progress * 100).round()}% completed',
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xDDFFFFFF)),
+                          ),
+                          Text(
+                            'Ends ${heroCls.endDisplay}',
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFFFDE68A)),
+                          ),
+                        ],
+                      ),
+                    ],
                   ] else ...[
                     const Text(
                       'No classes left today',
