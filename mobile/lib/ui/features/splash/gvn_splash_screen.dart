@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Full-screen animated **Daymark** entry splash shown when launching the APK.
+/// Full-screen animated **Daymark** welcome screen shown when launching the APK.
 class GvnSplashScreen extends StatefulWidget {
   const GvnSplashScreen({super.key});
 
@@ -8,27 +8,37 @@ class GvnSplashScreen extends StatefulWidget {
   State<GvnSplashScreen> createState() => _GvnSplashScreenState();
 }
 
-class _GvnSplashScreenState extends State<GvnSplashScreen> with SingleTickerProviderStateMixin {
+class _GvnSplashScreenState extends State<GvnSplashScreen> with TickerProviderStateMixin {
   late final AnimationController _ctrl;
+  late final AnimationController _pulseCtrl;
   late final Animation<double> _scale;
   late final Animation<double> _fade;
   late final Animation<double> _textSlide;
+  late final Animation<double> _bgZoom;
 
   @override
   void initState() {
     super.initState();
     _ctrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 900),
+      duration: const Duration(milliseconds: 950),
     )..forward();
+    _pulseCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1800),
+    )..repeat(reverse: true);
     _scale = CurvedAnimation(parent: _ctrl, curve: Curves.easeOutBack);
     _fade = CurvedAnimation(parent: _ctrl, curve: const Interval(0.0, 0.6, curve: Curves.easeOut));
-    _textSlide = CurvedAnimation(parent: _ctrl, curve: const Interval(0.3, 1.0, curve: Curves.easeOutCubic));
+    _textSlide = CurvedAnimation(parent: _ctrl, curve: const Interval(0.28, 1.0, curve: Curves.easeOutCubic));
+    _bgZoom = Tween<double>(begin: 1.08, end: 1.0).animate(
+      CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic),
+    );
   }
 
   @override
   void dispose() {
     _ctrl.dispose();
+    _pulseCtrl.dispose();
     super.dispose();
   }
 
@@ -42,38 +52,47 @@ class _GvnSplashScreenState extends State<GvnSplashScreen> with SingleTickerProv
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0xFF23164C), Color(0xFF4833B5), Color(0xFF5942D4)],
+              colors: [Color(0xFF1A103B), Color(0xFF3E299E), Color(0xFF5942D4)],
             ),
           ),
           child: Stack(
             fit: StackFit.expand,
             children: [
-              // Subtle campus twilight backdrop
+              // Animated subtle campus parallax backdrop
               Positioned.fill(
-                child: Opacity(
-                  opacity: 0.22,
-                  child: Image.asset(
-                    'assets/images/campus_hero.webp',
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                child: ScaleTransition(
+                  scale: _bgZoom,
+                  child: Opacity(
+                    opacity: 0.28,
+                    child: Image.asset(
+                      'assets/images/campus_hero.webp',
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
                   ),
                 ),
               ),
-              // Top-right warm peach-gold sunrise halo
+              // Breathing warm peach-gold sunrise halo
               Positioned(
-                top: -80,
-                right: -70,
+                top: -85,
+                right: -65,
                 child: IgnorePointer(
-                  child: Container(
-                    width: 280,
-                    height: 280,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: RadialGradient(
-                        colors: [
-                          const Color(0xFFFFC87A).withValues(alpha: 0.28),
-                          Colors.transparent,
-                        ],
+                  child: AnimatedBuilder(
+                    animation: _pulseCtrl,
+                    builder: (_, _) => Transform.scale(
+                      scale: 0.94 + (_pulseCtrl.value * 0.14),
+                      child: Container(
+                        width: 300,
+                        height: 300,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: RadialGradient(
+                            colors: [
+                              const Color(0xFFFFC87A).withValues(alpha: 0.24 + (_pulseCtrl.value * 0.14)),
+                              Colors.transparent,
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -88,18 +107,26 @@ class _GvnSplashScreenState extends State<GvnSplashScreen> with SingleTickerProv
                       children: [
                         ScaleTransition(
                           scale: _scale,
-                          child: Container(
-                            width: 124,
-                            height: 124,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(32),
-                              boxShadow: const [
-                                BoxShadow(color: Color(0x55000000), blurRadius: 34, offset: Offset(0, 16)),
-                                BoxShadow(color: Color(0x40FFC87A), blurRadius: 28, spreadRadius: 1),
-                              ],
+                          child: AnimatedBuilder(
+                            animation: _pulseCtrl,
+                            builder: (_, child) => Container(
+                              width: 126,
+                              height: 126,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(33),
+                                boxShadow: [
+                                  const BoxShadow(color: Color(0x66000000), blurRadius: 34, offset: Offset(0, 16)),
+                                  BoxShadow(
+                                    color: const Color(0xFFFFC87A).withValues(alpha: 0.20 + (_pulseCtrl.value * 0.22)),
+                                    blurRadius: 24 + (_pulseCtrl.value * 14),
+                                    spreadRadius: 1,
+                                  ),
+                                ],
+                              ),
+                              child: child,
                             ),
                             child: ClipRRect(
-                              borderRadius: BorderRadius.circular(32),
+                              borderRadius: BorderRadius.circular(33),
                               child: Image.asset(
                                 'assets/images/daymark_logo.webp',
                                 fit: BoxFit.cover,
@@ -123,9 +150,9 @@ class _GvnSplashScreenState extends State<GvnSplashScreen> with SingleTickerProv
                             child: const Column(
                               children: [
                                 Text(
-                                  'Daymark',
+                                  'Welcome to Daymark',
                                   style: TextStyle(
-                                    fontSize: 30,
+                                    fontSize: 27,
                                     fontWeight: FontWeight.w800,
                                     letterSpacing: -0.6,
                                     color: Colors.white,
@@ -133,11 +160,11 @@ class _GvnSplashScreenState extends State<GvnSplashScreen> with SingleTickerProv
                                 ),
                                 SizedBox(height: 6),
                                 Text(
-                                  'SMART CAMPUS SCHEDULE · IST',
+                                  'YOUR DAY, CLEARLY MARKED · IST',
                                   style: TextStyle(
-                                    fontSize: 11.5,
+                                    fontSize: 11.2,
                                     fontWeight: FontWeight.w700,
-                                    letterSpacing: 2.0,
+                                    letterSpacing: 1.9,
                                     color: Color(0xFFFFD699),
                                   ),
                                 ),

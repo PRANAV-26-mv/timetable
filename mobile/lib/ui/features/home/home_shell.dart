@@ -538,25 +538,27 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       ),
       bottomNavigationBar: Padding(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-        child: GlassCard(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-          borderRadius: 28,
-          useBlur: true,
-          tintColor: AppTheme.navTint,
-          borderColor: AppTheme.ringColor.withValues(alpha: 0.35),
-          child: NavigationBar(
-            height: 62,
-            backgroundColor: Colors.transparent,
-            elevation: 0,
-            indicatorColor: AppTheme.accent,
-            selectedIndex: safeIndex,
-            onDestinationSelected: (i) {
-              if (i != safeIndex) {
-                HapticFeedback.selectionClick();
-                _navigateTo(i, monthly: false);
-              }
-            },
-            destinations: destinations,
+        child: RepaintBoundary(
+          child: GlassCard(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+            borderRadius: 28,
+            useBlur: true,
+            tintColor: AppTheme.navTint,
+            borderColor: AppTheme.ringColor.withValues(alpha: 0.35),
+            child: NavigationBar(
+              height: 62,
+              backgroundColor: Colors.transparent,
+              elevation: 0,
+              indicatorColor: AppTheme.accent,
+              selectedIndex: safeIndex,
+              onDestinationSelected: (i) {
+                if (i != safeIndex) {
+                  HapticFeedback.selectionClick();
+                  _navigateTo(i, monthly: false);
+                }
+              },
+              destinations: destinations,
+            ),
           ),
         ),
       ),

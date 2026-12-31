@@ -90,54 +90,57 @@ class _SmartTimetableAppState extends State<SmartTimetableApp> {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<ThemeMode>(
-      valueListenable: AppTheme.themeModeNotifier,
-      builder: (context, themeMode, _) => MaterialApp(
-      title: 'Daymark',
-      debugShowCheckedModeBanner: false,
-      themeMode: themeMode,
-      theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
-      scrollBehavior: const MaterialScrollBehavior().copyWith(
-        physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+    return ValueListenableBuilder<int>(
+      valueListenable: AppTheme.revisionNotifier,
+      builder: (context, _, _) => ValueListenableBuilder<ThemeMode>(
+        valueListenable: AppTheme.themeModeNotifier,
+        builder: (context, themeMode, _) => MaterialApp(
+          title: 'Daymark',
+          debugShowCheckedModeBanner: false,
+          themeMode: themeMode,
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          scrollBehavior: const MaterialScrollBehavior().copyWith(
+            physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+          ),
+          home: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 380),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            child: _checking
+                ? const GvnSplashScreen(key: ValueKey('splash'))
+                : _user == null
+                    ? AuthScreen(
+                        key: const ValueKey('auth'),
+                        api: widget.api,
+                        initialNotice: _logoutNotice,
+                        onAuthenticated: (u) async {
+                          AppTheme.setRole(isSuperAdmin: u.isSuperAdmin, isAdmin: u.isAdmin);
+                          await widget.cache.saveUser(u);
+                          if (mounted) {
+                            setState(() {
+                              _user = u;
+                              _logoutNotice = null;
+                            });
+                          }
+                        },
+                      )
+                    : HomeShell(
+                        key: ValueKey('home_${AppTheme.current.kind.name}_${AppTheme.accentPreset.name}'),
+                        api: widget.api,
+                        cache: widget.cache,
+                        initialUser: _user!,
+                        onLoggedOut: ({String? notice}) {
+                          AppTheme.setRole();
+                          setState(() {
+                            _user = null;
+                            _logoutNotice = notice;
+                          });
+                        },
+                      ),
+          ),
+        ),
       ),
-      home: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 380),
-        switchInCurve: Curves.easeOutCubic,
-        switchOutCurve: Curves.easeInCubic,
-        child: _checking
-            ? const GvnSplashScreen(key: ValueKey('splash'))
-            : _user == null
-                ? AuthScreen(
-                    key: const ValueKey('auth'),
-                    api: widget.api,
-                    initialNotice: _logoutNotice,
-                    onAuthenticated: (u) async {
-                      AppTheme.setRole(isSuperAdmin: u.isSuperAdmin, isAdmin: u.isAdmin);
-                      await widget.cache.saveUser(u);
-                      if (mounted) {
-                        setState(() {
-                          _user = u;
-                          _logoutNotice = null;
-                        });
-                      }
-                    },
-                  )
-                : HomeShell(
-                    key: ValueKey('home_${AppTheme.current.kind.name}'),
-                    api: widget.api,
-                    cache: widget.cache,
-                    initialUser: _user!,
-                    onLoggedOut: ({String? notice}) {
-                      AppTheme.setRole();
-                      setState(() {
-                        _user = null;
-                        _logoutNotice = notice;
-                      });
-                    },
-                  ),
-      ),
-    ),
     );
   }
 }

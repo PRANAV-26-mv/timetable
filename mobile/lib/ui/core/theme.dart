@@ -3,6 +3,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 enum UserRoleKind { student, admin, superAdmin }
 
+enum AccentPreset {
+  auto('Auto', Color(0xFF5942D4)),
+  daymark('Indigo', Color(0xFF5942D4)),
+  ocean('Ocean', Color(0xFF1C3D72)),
+  emerald('Emerald', Color(0xFF0B6E58)),
+  rose('Rose', Color(0xFF9F1D48)),
+  sunset('Sunset', Color(0xFFC2590A));
+
+  const AccentPreset(this.label, this.swatch);
+  final String label;
+  final Color swatch;
+}
+
 class RolePalette {
   const RolePalette({
     required this.kind,
@@ -138,15 +151,98 @@ class RolePalette {
       colors: [Color(0xFF110A0F), Color(0xFF47122B), Color(0xFFA05424), Color(0xFF1A0F16)],
     ),
   );
+  /// Custom Daymark Indigo × Warm Peach Gold
+  static const RolePalette daymarkPreset = RolePalette(
+    kind: UserRoleKind.student,
+    label: 'DAYMARK',
+    bg: Color(0xFFF5F3FC),
+    bgTop: Color(0xFFEEE8FD),
+    bgBottom: Color(0xFFFFF4E4),
+    surface: Color(0xFFFFFFFF),
+    midnight: Color(0xFF23164C),
+    midnightEnd: Color(0xFF5942D4),
+    border: Color(0xFFE3DDF5),
+    textPrimary: Color(0xFF16102A),
+    textSecondary: Color(0xFF473E63),
+    textMuted: Color(0xFF696086),
+    accent: Color(0xFF5942D4),
+    accentBright: Color(0xFF9B87FF),
+    accentSoft: Color(0x1A5942D4),
+    ringColor: Color(0xFFFFC87A),
+    navTint: Color(0xEE23164C),
+    heroGradient: LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [Color(0xFF23164C), Color(0xFF4833B5), Color(0xFF5942D4)],
+    ),
+    cardGradientDark: LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [Color(0xFF180E36), Color(0xFF3E299E), Color(0xFF5942D4), Color(0xFF23164C)],
+    ),
+  );
+
+  /// Custom Sunset Amber × Charcoal
+  static const RolePalette sunsetPreset = RolePalette(
+    kind: UserRoleKind.student,
+    label: 'SUNSET',
+    bg: Color(0xFFFAF5F0),
+    bgTop: Color(0xFFFCEFE2),
+    bgBottom: Color(0xFFF5EFE9),
+    surface: Color(0xFFFFFFFF),
+    midnight: Color(0xFF24160F),
+    midnightEnd: Color(0xFFC2590A),
+    border: Color(0xFFEADED3),
+    textPrimary: Color(0xFF1F140E),
+    textSecondary: Color(0xFF5B4336),
+    textMuted: Color(0xFF7B6052),
+    accent: Color(0xFFC2590A),
+    accentBright: Color(0xFFFF9E5E),
+    accentSoft: Color(0x1AC2590A),
+    ringColor: Color(0xFFFFC28A),
+    navTint: Color(0xEE24160F),
+    heroGradient: LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [Color(0xFF24160F), Color(0xFF7A3210), Color(0xFFD96D1F)],
+    ),
+    cardGradientDark: LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [Color(0xFF1A0F0A), Color(0xFF63280B), Color(0xFFB55415), Color(0xFF24160F)],
+    ),
+  );
 }
 
-/// Role-aware application theme. Call [AppTheme.setRole] whenever the signed-in user changes.
+/// Role-aware application theme with custom accent presets and true AMOLED pure-black mode.
 class AppTheme {
   static const String _kThemeModeKey = 'st_theme_mode';
-  static RolePalette _active = RolePalette.student;
+  static const String _kAmoledKey = 'st_amoled_mode';
+  static const String _kAccentKey = 'st_accent_preset';
+
+  static RolePalette _rolePalette = RolePalette.daymarkPreset;
+  static RolePalette _active = RolePalette.daymarkPreset;
+  static AccentPreset _preset = AccentPreset.auto;
+
   static final ValueNotifier<ThemeMode> themeModeNotifier = ValueNotifier(ThemeMode.system);
+  static final ValueNotifier<bool> amoledNotifier = ValueNotifier(false);
+  static final ValueNotifier<int> revisionNotifier = ValueNotifier(0);
 
   static RolePalette get current => _active;
+  static AccentPreset get accentPreset => _preset;
+
+  static void _bumpRevision() => revisionNotifier.value++;
+
+  static void _recomputeActive() {
+    _active = switch (_preset) {
+      AccentPreset.auto => _rolePalette,
+      AccentPreset.daymark => RolePalette.daymarkPreset,
+      AccentPreset.ocean => RolePalette.student,
+      AccentPreset.emerald => RolePalette.admin,
+      AccentPreset.rose => RolePalette.superAdmin,
+      AccentPreset.sunset => RolePalette.sunsetPreset,
+    };
+  }
 
   static Future<void> loadThemeMode() async {
     final prefs = await SharedPreferences.getInstance();
@@ -156,6 +252,14 @@ class AppTheme {
         : saved == 'light'
             ? ThemeMode.light
             : ThemeMode.system;
+    amoledNotifier.value = prefs.getBool(_kAmoledKey) ?? false;
+    final savedPreset = prefs.getString(_kAccentKey) ?? 'auto';
+    _preset = AccentPreset.values.firstWhere(
+      (e) => e.name == savedPreset,
+      orElse: () => AccentPreset.auto,
+    );
+    _recomputeActive();
+    _bumpRevision();
   }
 
   static Future<void> setThemeMode(ThemeMode mode) async {
@@ -167,12 +271,37 @@ class AppTheme {
             ? 'light'
             : 'system';
     await prefs.setString(_kThemeModeKey, raw);
+    _bumpRevision();
+  }
+
+  static Future<void> setAmoled(bool enabled) async {
+    amoledNotifier.value = enabled;
+    if (enabled && themeModeNotifier.value != ThemeMode.dark) {
+      themeModeNotifier.value = ThemeMode.dark;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kAmoledKey, enabled);
+    if (enabled) await prefs.setString(_kThemeModeKey, 'dark');
+    _bumpRevision();
+  }
+
+  static Future<void> setAccentPreset(AccentPreset preset) async {
+    _preset = preset;
+    _recomputeActive();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kAccentKey, preset.name);
+    _bumpRevision();
   }
 
   static bool isDark(BuildContext context) => Theme.of(context).brightness == Brightness.dark;
+  static bool isAmoled(BuildContext context) => isDark(context) && amoledNotifier.value;
 
   static Color cardBg(BuildContext context) {
     if (!isDark(context)) return surface;
+    if (amoledNotifier.value) return const Color(0xFF0C0C10);
+    if (_preset == AccentPreset.daymark || (_preset == AccentPreset.auto && _rolePalette.label == 'DAYMARK')) {
+      return const Color(0xFF1A1434);
+    }
     return switch (_active.kind) {
       UserRoleKind.superAdmin => const Color(0xFF1E121B),
       UserRoleKind.admin => const Color(0xFF0E211C),
@@ -182,6 +311,10 @@ class AppTheme {
 
   static Color sheetBg(BuildContext context) {
     if (!isDark(context)) return bg;
+    if (amoledNotifier.value) return const Color(0xFF000000);
+    if (_preset == AccentPreset.daymark || (_preset == AccentPreset.auto && _rolePalette.label == 'DAYMARK')) {
+      return const Color(0xFF0E0921);
+    }
     return switch (_active.kind) {
       UserRoleKind.superAdmin => const Color(0xFF110A0F),
       UserRoleKind.admin => const Color(0xFF071512),
@@ -189,8 +322,9 @@ class AppTheme {
     };
   }
 
-  static Color cardBorder(BuildContext context) =>
-      isDark(context) ? const Color(0x28FFFFFF) : border;
+  static Color cardBorder(BuildContext context) => isDark(context)
+      ? (amoledNotifier.value ? const Color(0x22FFFFFF) : const Color(0x28FFFFFF))
+      : border;
 
   static Color inkPrimary(BuildContext context) =>
       isDark(context) ? const Color(0xFFF1F5F9) : textPrimary;
@@ -200,12 +334,14 @@ class AppTheme {
 
   static void setRole({bool isSuperAdmin = false, bool isAdmin = false}) {
     if (isSuperAdmin) {
-      _active = RolePalette.superAdmin;
+      _rolePalette = RolePalette.superAdmin;
     } else if (isAdmin) {
-      _active = RolePalette.admin;
+      _rolePalette = RolePalette.admin;
     } else {
-      _active = RolePalette.student;
+      _rolePalette = RolePalette.daymarkPreset;
     }
+    _recomputeActive();
+    _bumpRevision();
   }
 
   // Neutral readable ink constants (crisp contrast on every role theme)
@@ -340,16 +476,25 @@ class AppTheme {
 
   static ThemeData get darkTheme {
     final p = _active;
-    final scaffoldBg = switch (p.kind) {
-      UserRoleKind.superAdmin => const Color(0xFF0E080C),
-      UserRoleKind.admin => const Color(0xFF061310),
-      UserRoleKind.student => const Color(0xFF080E1C),
-    };
-    final cardSurface = switch (p.kind) {
-      UserRoleKind.superAdmin => const Color(0xFF1E121B),
-      UserRoleKind.admin => const Color(0xFF0E211C),
-      UserRoleKind.student => const Color(0xFF121C30),
-    };
+    final amoled = amoledNotifier.value;
+    final scaffoldBg = amoled
+        ? const Color(0xFF000000)
+        : (p.label == 'DAYMARK'
+            ? const Color(0xFF0E0921)
+            : switch (p.kind) {
+                UserRoleKind.superAdmin => const Color(0xFF0E080C),
+                UserRoleKind.admin => const Color(0xFF061310),
+                UserRoleKind.student => const Color(0xFF080E1C),
+              });
+    final cardSurface = amoled
+        ? const Color(0xFF0C0C10)
+        : (p.label == 'DAYMARK'
+            ? const Color(0xFF1A1434)
+            : switch (p.kind) {
+                UserRoleKind.superAdmin => const Color(0xFF1E121B),
+                UserRoleKind.admin => const Color(0xFF0E211C),
+                UserRoleKind.student => const Color(0xFF121C30),
+              });
     final scheme = ColorScheme.fromSeed(
       seedColor: p.accentBright,
       brightness: Brightness.dark,

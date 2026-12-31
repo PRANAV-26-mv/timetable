@@ -507,96 +507,117 @@ class _WeeklyScreenState extends State<WeeklyScreen> {
                   .toList(),
             ),
             const SizedBox(height: 6),
-            // 7-Column Calendar Rows
-            for (int r = 0; r < rowsCount; r++)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Row(
-                  children: List.generate(7, (c) {
-                    final idx = r * 7 + c - data.firstWeekday;
-                    if (idx < 0 || idx >= data.days.length) {
-                      return const Expanded(child: SizedBox(height: 48));
-                    }
-                    final d = data.days[idx];
-                    final isSelected = d.date == _selectedDateIso;
-                    final isToday = d.date == data.todayIso;
-                    final bg = isSelected
-                        ? AppTheme.midnight
-                        : d.isHoliday
-                            ? AppTheme.amberSoft
-                            : d.isSpecialWorkingDay
-                                ? AppTheme.greenSoft
-                                : (d.totalClasses > 0 ? AppTheme.accentSoft : Colors.transparent);
-                    final borderColor = isSelected
-                        ? AppTheme.midnight
-                        : isToday
-                            ? AppTheme.gold
-                            : Colors.transparent;
-                    return Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 2),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(12),
-                          onTap: () {
-                            HapticFeedback.selectionClick();
-                            _loadDateSchedule(d.date);
-                          },
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 160),
-                            height: 48,
-                            decoration: BoxDecoration(
-                              color: bg,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: borderColor,
-                                width: isToday && !isSelected ? 1.8 : 1.0,
-                              ),
-                            ),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Text(
-                                  '${d.day}',
-                                  style: TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: isSelected || isToday ? FontWeight.w800 : FontWeight.w600,
-                                    color: isSelected
-                                        ? Colors.white
-                                        : d.isHoliday
-                                            ? AppTheme.amber
-                                            : AppTheme.textPrimary,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                if (d.isHoliday)
-                                  Container(
-                                    width: 5,
-                                    height: 5,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: isSelected ? AppTheme.gold : AppTheme.amber,
-                                    ),
-                                  )
-                                else if (d.totalClasses > 0)
-                                  Text(
-                                    '${d.totalClasses}',
-                                    style: TextStyle(
-                                      fontSize: 9.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: isSelected ? const Color(0xFF5EEAD4) : AppTheme.accent,
-                                    ),
-                                  )
-                                else
-                                  const SizedBox(height: 11),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  }),
+            // 7-Column Animated Calendar Grid (smooth fade + slide between months)
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 240),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, anim) => FadeTransition(
+                opacity: anim,
+                child: SlideTransition(
+                  position: Tween<Offset>(begin: const Offset(0, 0.04), end: Offset.zero).animate(anim),
+                  child: child,
                 ),
               ),
+              child: Column(
+                key: ValueKey('cal_${data.year}_${data.month}'),
+                children: [
+                  for (int r = 0; r < rowsCount; r++)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Row(
+                        children: List.generate(7, (c) {
+                          final idx = r * 7 + c - data.firstWeekday;
+                          if (idx < 0 || idx >= data.days.length) {
+                            return const Expanded(child: SizedBox(height: 48));
+                          }
+                          final d = data.days[idx];
+                          final isSelected = d.date == _selectedDateIso;
+                          final isToday = d.date == data.todayIso;
+                          final bg = isSelected
+                              ? AppTheme.accent
+                              : d.isHoliday
+                                  ? AppTheme.amberSoft
+                                  : d.isSpecialWorkingDay
+                                      ? AppTheme.greenSoft
+                                      : (d.totalClasses > 0 ? AppTheme.accentSoft : Colors.transparent);
+                          final borderColor = isSelected
+                              ? AppTheme.accent
+                              : isToday
+                                  ? AppTheme.gold
+                                  : Colors.transparent;
+                          return Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 2),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(12),
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  _loadDateSchedule(d.date);
+                                },
+                                child: AnimatedScale(
+                                  duration: const Duration(milliseconds: 160),
+                                  scale: isSelected ? 1.05 : 1.0,
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 180),
+                                    height: 48,
+                                    decoration: BoxDecoration(
+                                      color: bg,
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(
+                                        color: borderColor,
+                                        width: isToday && !isSelected ? 1.8 : 1.0,
+                                      ),
+                                    ),
+                                    child: Column(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Text(
+                                          '${d.day}',
+                                          style: TextStyle(
+                                            fontSize: 13.5,
+                                            fontWeight: isSelected || isToday ? FontWeight.w800 : FontWeight.w600,
+                                            color: isSelected
+                                                ? Colors.white
+                                                : d.isHoliday
+                                                    ? AppTheme.amber
+                                                    : AppTheme.inkPrimary(context),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        if (d.isHoliday)
+                                          Container(
+                                            width: 5,
+                                            height: 5,
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              color: isSelected ? AppTheme.gold : AppTheme.amber,
+                                            ),
+                                          )
+                                        else if (d.totalClasses > 0)
+                                          Text(
+                                            '${d.totalClasses}',
+                                            style: TextStyle(
+                                              fontSize: 9.5,
+                                              fontWeight: FontWeight.w800,
+                                              color: isSelected ? const Color(0xFFFFE0AD) : AppTheme.accent,
+                                            ),
+                                          )
+                                        else
+                                          const SizedBox(height: 11),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        }),
+                      ),
+                    ),
+                ],
+              ),
+            ),
             const SizedBox(height: 4),
             Wrap(
               spacing: 12,

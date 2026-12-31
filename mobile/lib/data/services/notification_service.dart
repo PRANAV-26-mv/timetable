@@ -24,9 +24,9 @@ class NotificationService {
   static const String _reminderChannelId = 'class_reminders_ist';
   static const String _reminderChannelName = 'Upcoming Class Reminders';
   static const String _tzName = 'Asia/Kolkata';
-  static const String _groupDaily = 'com.smarttimetable.DAILY';
-  static const String _groupReminders = 'com.smarttimetable.REMINDERS';
-  static const Color _brandColor = Color(0xFF0D7E76);
+  static const String _groupDaily = 'com.daymark.DAILY';
+  static const String _groupReminders = 'com.daymark.REMINDERS';
+  static const Color _brandColor = Color(0xFF5942D4);
 
   static const int _dailyBaseId = 1000;
   static const int _firstClassBaseId = 3000;
@@ -117,6 +117,10 @@ class NotificationService {
         visibility: NotificationVisibility.public,
         category: AndroidNotificationCategory.alarm,
         color: _brandColor,
+        colorized: false,
+        ongoing: false,
+        autoCancel: true,
+        ticker: title,
         subText: subText,
         groupKey: _groupDaily,
         showWhen: true,
@@ -147,6 +151,9 @@ class NotificationService {
         visibility: NotificationVisibility.public,
         category: AndroidNotificationCategory.reminder,
         color: _brandColor,
+        ongoing: false,
+        autoCancel: true,
+        ticker: title,
         subText: subText,
         groupKey: _groupReminders,
         showWhen: true,
@@ -264,10 +271,10 @@ class NotificationService {
                   ? 'Good Morning · No Classes'
                   : 'Good Morning · ${realClasses.length} Class${realClasses.length == 1 ? '' : 'es'}';
           final summaryText = isHoliday
-              ? 'Smart Timetable AI'
+              ? 'Daymark · IST'
               : realClasses.isEmpty
                   ? '$dayName · Free Day'
-                  : '$dayName · First class ${realClasses.first.startDisplay}';
+                  : 'Daymark · First ${realClasses.first.startDisplay}';
           final shortBody = isHoliday || realClasses.isEmpty
               ? lines.first
               : 'First: ${realClasses.first.subject} at ${realClasses.first.startDisplay} (expand for all)';

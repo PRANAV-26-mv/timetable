@@ -239,40 +239,126 @@ Future<void> showProfileSheet(
             ),
             const SizedBox(height: 16),
 
-            // Dark Mode Toggle (Light / Dark / System)
-            ValueListenableBuilder<ThemeMode>(
-              valueListenable: AppTheme.themeModeNotifier,
-              builder: (ctx, mode, _) => GlassCard(
-                padding: const EdgeInsets.all(12),
-                borderRadius: 16,
-                child: Row(
-                  children: [
-                    Icon(
-                      mode == ThemeMode.dark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
-                      size: 19,
-                      color: AppTheme.accent,
-                    ),
-                    const SizedBox(width: 8),
-                    const Text('Theme', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-                    const Spacer(),
-                    SegmentedButton<ThemeMode>(
-                      showSelectedIcon: false,
-                      style: ButtonStyle(
-                        visualDensity: VisualDensity.compact,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        padding: WidgetStateProperty.all(const EdgeInsets.symmetric(horizontal: 8)),
+            // Appearance: Light / Dark / Auto + AMOLED Black + Custom Colour Themes
+            ValueListenableBuilder<int>(
+              valueListenable: AppTheme.revisionNotifier,
+              builder: (ctx, _, _) {
+                final mode = AppTheme.themeModeNotifier.value;
+                final amoled = AppTheme.amoledNotifier.value;
+                final preset = AppTheme.accentPreset;
+                return GlassCard(
+                  padding: const EdgeInsets.all(14),
+                  borderRadius: 18,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            mode == ThemeMode.dark ? Icons.dark_mode_rounded : Icons.palette_rounded,
+                            size: 19,
+                            color: AppTheme.accent,
+                          ),
+                          const SizedBox(width: 8),
+                          const Text('Appearance', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
+                          const Spacer(),
+                          SegmentedButton<ThemeMode>(
+                            showSelectedIcon: false,
+                            style: ButtonStyle(
+                              visualDensity: VisualDensity.compact,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              padding: WidgetStateProperty.all(const EdgeInsets.symmetric(horizontal: 8)),
+                            ),
+                            segments: const [
+                              ButtonSegment(value: ThemeMode.light, label: Text('Light', style: TextStyle(fontSize: 11))),
+                              ButtonSegment(value: ThemeMode.dark, label: Text('Dark', style: TextStyle(fontSize: 11))),
+                              ButtonSegment(value: ThemeMode.system, label: Text('Auto', style: TextStyle(fontSize: 11))),
+                            ],
+                            selected: {mode},
+                            onSelectionChanged: (s) {
+                              HapticFeedback.selectionClick();
+                              AppTheme.setThemeMode(s.first);
+                            },
+                          ),
+                        ],
                       ),
-                      segments: const [
-                        ButtonSegment(value: ThemeMode.light, label: Text('Light', style: TextStyle(fontSize: 11.5))),
-                        ButtonSegment(value: ThemeMode.dark, label: Text('Dark', style: TextStyle(fontSize: 11.5))),
-                        ButtonSegment(value: ThemeMode.system, label: Text('Auto', style: TextStyle(fontSize: 11.5))),
-                      ],
-                      selected: {mode},
-                      onSelectionChanged: (s) => AppTheme.setThemeMode(s.first),
-                    ),
-                  ],
-                ),
-              ),
+                      const Divider(height: 18),
+                      Row(
+                        children: [
+                          const Icon(Icons.contrast_rounded, size: 18, color: AppTheme.textMuted),
+                          const SizedBox(width: 8),
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('AMOLED Pure Black', style: TextStyle(fontSize: 12.8, fontWeight: FontWeight.w700)),
+                                Text('True #000000 battery-saving dark', style: TextStyle(fontSize: 10.8, color: AppTheme.textMuted)),
+                              ],
+                            ),
+                          ),
+                          Switch.adaptive(
+                            value: amoled,
+                            onChanged: (v) {
+                              HapticFeedback.selectionClick();
+                              AppTheme.setAmoled(v);
+                            },
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      const Text('Colour Theme', style: TextStyle(fontSize: 11.8, fontWeight: FontWeight.w700, color: AppTheme.textMuted)),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: AccentPreset.values.map((p) {
+                          final active = preset == p;
+                          return GestureDetector(
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              AppTheme.setAccentPreset(p);
+                            },
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 180),
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: active ? p.swatch.withValues(alpha: 0.16) : Colors.transparent,
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: active ? p.swatch : AppTheme.cardBorder(ctx),
+                                  width: active ? 1.8 : 1.0,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 14,
+                                    height: 14,
+                                    decoration: BoxDecoration(color: p.swatch, shape: BoxShape.circle),
+                                    child: active
+                                        ? const Icon(Icons.check_rounded, size: 10, color: Colors.white)
+                                        : null,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    p.label,
+                                    style: TextStyle(
+                                      fontSize: 11.2,
+                                      fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                                      color: AppTheme.inkPrimary(ctx),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ],
+                  ),
+                );
+              },
             ),
             const SizedBox(height: 14),
 
@@ -375,7 +461,7 @@ class _DetailRow extends StatelessWidget {
           child: Text(
             value,
             textAlign: TextAlign.right,
-            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: AppTheme.textPrimary),
+            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: AppTheme.inkPrimary(context)),
             overflow: TextOverflow.ellipsis,
           ),
         ),
@@ -405,7 +491,7 @@ class _QuickTile extends StatelessWidget {
         children: [
           Icon(icon, size: 22, color: AppTheme.accent),
           const SizedBox(height: 6),
-          Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+          Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.inkPrimary(context))),
         ],
       ),
     );

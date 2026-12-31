@@ -129,6 +129,9 @@ class LiquidBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = AppTheme.isDark(context);
+    if (AppTheme.isAmoled(context)) {
+      return ColoredBox(color: const Color(0xFF000000), child: child);
+    }
     final colors = dark
         ? [AppTheme.sheetBg(context), Theme.of(context).scaffoldBackgroundColor, AppTheme.sheetBg(context)]
         : [AppTheme.bgTop, AppTheme.bg, AppTheme.bgBottom];

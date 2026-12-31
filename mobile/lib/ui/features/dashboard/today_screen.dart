@@ -82,6 +82,42 @@ class TodayScreen extends StatelessWidget {
     return m == 0 ? '${h}h' : '${h}h ${m}m';
   }
 
+  ({String label, IconData icon}) _istGreeting() {
+    final nowIst = DateTime.now().toUtc().add(const Duration(hours: 5, minutes: 30));
+    final h = nowIst.hour;
+    if (h < 12) return (label: 'Good morning', icon: Icons.wb_sunny_rounded);
+    if (h < 17) return (label: 'Good afternoon', icon: Icons.light_mode_rounded);
+    return (label: 'Good evening', icon: Icons.nights_stay_rounded);
+  }
+
+  ({int done, int total, double ratio}) _dayProgress() {
+    final classes = (dashboard?.today.classes ?? []).where((c) => !c.isFree && c.classType != 'break').toList();
+    if (classes.isEmpty) return (done: 0, total: 0, ratio: 0.0);
+    final nowIst = DateTime.now().toUtc().add(const Duration(hours: 5, minutes: 30));
+    final nowMin = nowIst.hour * 60 + nowIst.minute;
+    int done = 0;
+    for (final c in classes) {
+      final p = c.endTime.split(':');
+      if (p.length == 2 && (int.tryParse(p[0]) ?? 0) * 60 + (int.tryParse(p[1]) ?? 0) <= nowMin) {
+        done++;
+      }
+    }
+    return (done: done, total: classes.length, ratio: (done / classes.length).clamp(0.0, 1.0));
+  }
+
+  double? _classLiveProgress(ClassSession c) {
+    if (c.isFree || c.classType == 'break') return null;
+    final nowIst = DateTime.now().toUtc().add(const Duration(hours: 5, minutes: 30));
+    final nowMin = nowIst.hour * 60 + nowIst.minute;
+    final sp = c.startTime.split(':');
+    final ep = c.endTime.split(':');
+    if (sp.length != 2 || ep.length != 2) return null;
+    final s = (int.tryParse(sp[0]) ?? 0) * 60 + (int.tryParse(sp[1]) ?? 0);
+    final e = (int.tryParse(ep[0]) ?? 0) * 60 + (int.tryParse(ep[1]) ?? 0);
+    if (e <= s || nowMin < s || nowMin >= e) return null;
+    return ((nowMin - s) / (e - s)).clamp(0.0, 1.0);
+  }
+
   @override
   Widget build(BuildContext context) {
     final firstName = (user?.name ?? 'Student').split(' ').first;
@@ -91,33 +127,45 @@ class TodayScreen extends StatelessWidget {
     final isPaused = isGlobalPaused || isUserPaused;
     final live = _resolveLiveClass();
     final heroCls = live?.cls ?? dashboard?.nextClass;
+    final greeting = _istGreeting();
+    final dayProg = _dayProgress();
 
     return RefreshIndicator(
       onRefresh: onRefresh,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(18, 14, 18, 118),
         children: [
-          // Clean Top Header: Greeting + Round Profile Avatar
+          // Personalized Time-of-Day Header + Round Profile Avatar
           Row(
             children: [
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      dashboard?.today.dayName.isNotEmpty == true
-                          ? '${dashboard!.today.dayName.toUpperCase()} · ${dashboard!.today.date}'
-                          : 'GVN · IST',
-                      style: const TextStyle(
-                        fontSize: 11.2,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.9,
-                        color: AppTheme.textMuted,
-                      ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(greeting.icon, size: 14, color: AppTheme.accent),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            dashboard?.today.dayName.isNotEmpty == true
+                                ? '${greeting.label} · ${dashboard!.today.dayName}'
+                                : '${greeting.label} · IST',
+                            style: TextStyle(
+                              fontSize: 11.6,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.4,
+                              color: AppTheme.inkMuted(context),
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Hi, $firstName',
+                      firstName,
                       style: TextStyle(
                         fontSize: 28,
                         fontWeight: FontWeight.w800,
@@ -567,16 +615,56 @@ class TodayScreen extends StatelessWidget {
               const SizedBox(height: 12),
             ],
 
-            // Compact KPI Row
+            // Compact KPI Row + Daily Completion Live Progress Bar
             Row(
               children: [
                 Expanded(child: _KpiTile(label: 'Today', value: '${dashboard!.totalClassesToday}', accent: AppTheme.accent)),
                 const SizedBox(width: 10),
                 Expanded(child: _KpiTile(label: 'Breaks', value: '${dashboard!.freePeriodsToday}', accent: AppTheme.green)),
                 const SizedBox(width: 10),
-                Expanded(child: _KpiTile(label: 'Version', value: 'v${dashboard!.timetableVersion}', accent: AppTheme.midnight)),
+                Expanded(child: _KpiTile(label: 'Version', value: 'v${dashboard!.timetableVersion}', accent: AppTheme.inkPrimary(context))),
               ],
             ),
+            if (dayProg.total > 0) ...[
+              const SizedBox(height: 10),
+              GlassCard(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                borderRadius: 16,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Day Progress',
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.inkPrimary(context)),
+                        ),
+                        Text(
+                          '${dayProg.done}/${dayProg.total} done · ${(dayProg.ratio * 100).round()}%',
+                          style: TextStyle(fontSize: 11.8, fontWeight: FontWeight.w800, color: AppTheme.accent),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(99),
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween<double>(begin: 0, end: dayProg.ratio),
+                        duration: const Duration(milliseconds: 550),
+                        curve: Curves.easeOutCubic,
+                        builder: (_, val, _) => LinearProgressIndicator(
+                          value: val,
+                          minHeight: 7,
+                          backgroundColor: AppTheme.accentSoft,
+                          valueColor: AlwaysStoppedAnimation<Color>(AppTheme.accent),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 18),
 
             // Custom Reminders (Extra Class / Daily / Specific Date)
@@ -651,7 +739,7 @@ class TodayScreen extends StatelessWidget {
                 ),
               )
             else
-              ...dashboard!.today.classes.map((c) => _ClassTimelineCard(cls: c)),
+              ...dashboard!.today.classes.map((c) => _ClassTimelineCard(cls: c, liveProgress: _classLiveProgress(c))),
 
             const SizedBox(height: 18),
             Text(
@@ -722,7 +810,7 @@ class _QuickActionChip extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             label,
-            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppTheme.textPrimary),
+            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppTheme.inkPrimary(context)),
           ),
         ],
       ),
@@ -778,59 +866,78 @@ class _KpiTile extends StatelessWidget {
 }
 
 class _ClassTimelineCard extends StatelessWidget {
-  const _ClassTimelineCard({required this.cls});
+  const _ClassTimelineCard({required this.cls, this.liveProgress});
   final ClassSession cls;
+  final double? liveProgress;
 
   @override
   Widget build(BuildContext context) {
     final isLab = cls.classType.toLowerCase() == 'lab';
+    final isLive = liveProgress != null;
     return GlassCard(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       borderRadius: 18,
+      borderColor: isLive ? AppTheme.accent : null,
       onTap: () => showVenueDetailSheet(context, cls),
-      child: Row(
+      child: Column(
         children: [
-          Container(
-            width: 4,
-            height: 44,
-            decoration: BoxDecoration(
-              color: isLab ? AppTheme.gold : AppTheme.accent,
-              borderRadius: BorderRadius.circular(4),
-            ),
-          ),
-          const SizedBox(width: 12),
-          SizedBox(
-            width: 78,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(cls.startDisplay, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppTheme.accent)),
-                Text(cls.endDisplay, style: const TextStyle(fontSize: 11.5, color: AppTheme.textMuted)),
-              ],
-            ),
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(cls.subject, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 2),
-                Text(
-                  '${cls.classroom.isNotEmpty ? cls.classroom : "As assigned"}${cls.faculty.isNotEmpty ? " · ${cls.faculty}" : ""}',
-                  style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+          Row(
+            children: [
+              Container(
+                width: 4,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: isLive ? AppTheme.accent : (isLab ? AppTheme.gold : AppTheme.accent.withValues(alpha: 0.72)),
+                  borderRadius: BorderRadius.circular(4),
                 ),
-              ],
+              ),
+              const SizedBox(width: 12),
+              SizedBox(
+                width: 78,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(cls.startDisplay, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppTheme.accent)),
+                    Text(cls.endDisplay, style: TextStyle(fontSize: 11.5, color: AppTheme.inkMuted(context))),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(cls.subject, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppTheme.inkPrimary(context))),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${cls.classroom.isNotEmpty ? cls.classroom : "As assigned"}${cls.faculty.isNotEmpty ? " · ${cls.faculty}" : ""}',
+                      style: TextStyle(fontSize: 12, color: AppTheme.inkMuted(context)),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              StatusBadge(
+                label: isLive ? 'LIVE' : cls.classType.toUpperCase(),
+                color: isLive ? Colors.white : (isLab ? AppTheme.amber : AppTheme.accent),
+                background: isLive ? AppTheme.accent : (isLab ? AppTheme.goldSoft : AppTheme.accentSoft),
+              ),
+            ],
+          ),
+          if (isLive) ...[
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(99),
+              child: LinearProgressIndicator(
+                value: liveProgress,
+                minHeight: 5,
+                backgroundColor: AppTheme.accentSoft,
+                valueColor: AlwaysStoppedAnimation<Color>(AppTheme.accent),
+              ),
             ),
-          ),
-          const SizedBox(width: 6),
-          StatusBadge(
-            label: cls.classType.toUpperCase(),
-            color: isLab ? AppTheme.amber : AppTheme.accent,
-            background: isLab ? AppTheme.goldSoft : AppTheme.accentSoft,
-          ),
+          ],
         ],
       ),
     );
