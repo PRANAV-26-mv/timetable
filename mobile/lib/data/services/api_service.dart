@@ -625,4 +625,58 @@ class ApiService {
         .timeout(const Duration(seconds: 25));
     return _handleResponse(resp) as Map<String, dynamic>;
   }
+
+  Future<Map<String, dynamic>> fetchNotificationStudioPolicy() async {
+    final resp = await http
+        .get(Uri.parse('$_baseUrl/api/notifications/studio-policy'), headers: _headers())
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(resp) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> adminUpdateStudioPolicy(Map<String, dynamic> payload) async {
+    final resp = await http
+        .put(
+          Uri.parse('$_baseUrl/api/admin/notification-studio/policy'),
+          headers: _headers(),
+          body: jsonEncode(payload),
+        )
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(resp) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> adminFetchDeliveryReport() async {
+    final resp = await http
+        .get(Uri.parse('$_baseUrl/api/admin/notification-studio/report'), headers: _headers())
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(resp) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> adminSendTypedNotification({
+    required String notificationType,
+    required String title,
+    required String message,
+    String targetScope = 'all',
+    String targetEmails = '',
+    bool sendPush = true,
+    bool sendWhatsapp = false,
+    bool sendSms = false,
+  }) async {
+    final resp = await http
+        .post(
+          Uri.parse('$_baseUrl/api/admin/notification-studio/send-typed'),
+          headers: _headers(),
+          body: jsonEncode({
+            'notification_type': notificationType,
+            'title': title,
+            'message': message,
+            'target_scope': targetScope,
+            'target_emails': targetEmails,
+            'send_push': sendPush,
+            'send_whatsapp': sendWhatsapp,
+            'send_sms': sendSms,
+          }),
+        )
+        .timeout(const Duration(seconds: 30));
+    return _handleResponse(resp) as Map<String, dynamic>;
+  }
 }

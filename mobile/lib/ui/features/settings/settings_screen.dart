@@ -6,6 +6,7 @@ import '../../../data/services/api_service.dart';
 import '../../../data/services/notification_service.dart';
 import '../../core/glass_widgets.dart';
 import '../../core/theme.dart';
+import 'notification_theme_studio_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
@@ -579,7 +580,45 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
         ),
         const SizedBox(height: 14),
 
-        // 5. Test Notifications
+        // 5. Notification Theme Studio (Live Lock-Screen Card Designer)
+        GlassCard(
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => NotificationThemeStudioScreen(
+                api: widget.api,
+                dashboard: widget.dashboard,
+              ),
+            ),
+          ),
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  gradient: AppTheme.heroGradient,
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: const Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 22),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Notification Theme Studio', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800)),
+                    Text('8 themes · 10 card designs · quiet hours & sounds', style: TextStyle(fontSize: 11.5, color: AppTheme.textMuted)),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // 6. Test Notifications
         GlassCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -26,6 +26,12 @@ from backend.services.backup_service import (
 from backend.services.control_service import is_global_service_paused, set_global_service_paused
 from backend.services.fcm_service import is_fcm_configured, send_fcm_to_users
 from backend.services.notification_scheduler import get_scheduler_status, run_scheduler_tick
+from backend.services.notification_studio_service import (
+    ALLOWED_NOTIFICATION_TYPES,
+    build_delivery_report,
+    get_studio_policy,
+    save_studio_policy,
+)
 from backend.services.ocr_service import is_ocr_available
 from backend.services.sms_service import is_sms_configured, send_and_record_sms
 from backend.services.whatsapp_service import send_and_record_notification
@@ -735,6 +741,137 @@ def admin_broadcast_announcement(
         "fcm_status": fcm_res.status if fcm_res else "skipped",
         "fcm_sent": fcm_res.sent_count if fcm_res else 0,
         "fcm_note": fcm_res.error if fcm_res else "",
+    }
+
+
+class TypedNotificationRequest(BaseModel):
+    notification_type: str = Field(default="announcement", max_length=40)
+    title: str = Field(min_length=1, max_length=160)
+    message: str = Field(min_length=1, max_length=1000)
+    target_scope: str = Field(default="all", max_length=16)  # all | emails
+    target_emails: str = Field(default="", max_length=2000)
+    send_push: bool = True
+    send_whatsapp: bool = False
+    send_sms: bool = False
+    priority: str = Field(default="high", max_length=16)
+
+
+# --- Super Admin Notification Studio (Centralized Themes, Templates, Reports & Typed Alerts) ---
+@router.get("/notification-studio/policy")
+def admin_get_studio_policy(
+    _admin: User = Depends(require_super_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    return get_studio_policy(db)
+
+
+@router.put("/notification-studio/policy")
+def admin_update_studio_policy(
+    payload: dict,
+    _admin: User = Depends(require_super_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    return save_studio_policy(db, payload)
+
+
+@router.get("/notification-studio/report")
+def admin_get_delivery_report(
+    _admin: User = Depends(require_super_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    return build_delivery_report(db)
+
+
+@router.post("/notification-studio/send-typed")
+def admin_send_typed_notification(
+    payload: TypedNotificationRequest,
+    admin: User = Depends(require_super_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    ntype = payload.notification_type.strip().lower()
+    if ntype not in ALLOWED_NOTIFICATION_TYPES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unknown notification_type '{ntype}'.",
+        )
+    all_users = db.execute(select(User)).scalars().all()
+    if payload.target_scope == "emails":
+        wanted = {e.strip().lower() for e in payload.target_emails.split(",") if e.strip()}
+        targets = [u for u in all_users if u.email.strip().lower() in wanted]
+    else:
+        targets = [u for u in all_users if not getattr(u, "service_paused", False)]
+
+    if not targets:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No matching target users found.")
+
+    channels_used: list[str] = []
+    wa_sent = 0
+    sms_sent = 0
+    fcm_res = None
+    target_date = today_iso("Asia/Kolkata")
+    formatted = f"[{ntype.replace('_', ' ').upper()}] {payload.title}\n{payload.message}"
+
+    if payload.send_whatsapp:
+        channels_used.append("whatsapp")
+        for u in targets:
+            res = send_and_record_notification(
+                db,
+                u,
+                message=formatted,
+                notification_type=ntype,
+                target_date=target_date,
+                dedupe_key=None,
+                bypass_enabled_check=True,
+            )
+            if res.status in {"sent", "simulated"}:
+                wa_sent += 1
+
+    if payload.send_sms:
+        channels_used.append("sms")
+        for u in targets:
+            res = send_and_record_sms(
+                db,
+                u,
+                message=formatted,
+                notification_type=ntype,
+                target_date=target_date,
+                dedupe_key=None,
+            )
+            if res.status in {"sent", "simulated"}:
+                sms_sent += 1
+
+    if payload.send_push:
+        channels_used.append("push")
+        fcm_res = send_fcm_to_users(
+            db,
+            [u.id for u in targets],
+            title=payload.title,
+            body=payload.message,
+            data={"notification_type": ntype, "priority": payload.priority},
+            notification_type=ntype,
+        )
+
+    ann = Announcement(
+        title=f"[{ntype.replace('_', ' ').upper()}] {payload.title}",
+        message=payload.message,
+        target_scope="emails" if payload.target_scope == "emails" else "all",
+        target_emails=payload.target_emails.strip() if payload.target_scope == "emails" else "",
+        channels=",".join(channels_used) or "in_app",
+        created_by_email=admin.email,
+        sent_count=len(targets),
+    )
+    db.add(ann)
+    db.commit()
+    db.refresh(ann)
+
+    return {
+        "id": ann.id,
+        "notification_type": ntype,
+        "target_users": len(targets),
+        "whatsapp_sent": wa_sent,
+        "sms_sent": sms_sent,
+        "fcm_status": fcm_res.status if fcm_res else "skipped",
+        "fcm_sent": fcm_res.sent_count if fcm_res else 0,
     }
 
 

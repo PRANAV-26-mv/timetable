@@ -4,6 +4,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../models/notification_studio_models.dart';
 import '../models/timetable_models.dart';
 import 'android_system_service.dart';
 import 'local_cache_service.dart';
@@ -218,6 +219,10 @@ class NotificationService {
 
     final location = tz.getLocation(_tzName);
     final now = tz.TZDateTime.now(location);
+    final studioPrefs = await NotificationStudioPrefs.load();
+    final privacyVis = studioPrefs.lockScreenPrivacy == 'private'
+        ? NotificationVisibility.private
+        : NotificationVisibility.public;
 
     final timeParts = settings.notificationTime.split(':');
     final notifHour = int.tryParse(timeParts.isNotEmpty ? timeParts[0] : '7') ?? 7;
@@ -353,7 +358,7 @@ class NotificationService {
             sh,
             sm,
           ).subtract(Duration(minutes: lead));
-          if (alertTime.isAfter(now.add(const Duration(seconds: 5)))) {
+          if (alertTime.isAfter(now.add(const Duration(seconds: 5))) && !studioPrefs.isInQuietHours(alertTime)) {
             final title = 'In $lead min · ${cls.subject}';
             final body = _buildClassBody(cls);
             await _plugin.zonedSchedule(
@@ -361,11 +366,28 @@ class NotificationService {
               title: title,
               body: body,
               scheduledDate: alertTime,
-              notificationDetails: _classAlertDetails(
-                title: title,
-                subText: 'Upcoming · $dayName',
-                body: body,
-                summaryText: 'Room ${_compactRoom(cls.classroom)}',
+              notificationDetails: NotificationDetails(
+                android: AndroidNotificationDetails(
+                  _reminderChannelId,
+                  _reminderChannelName,
+                  channelDescription: 'Alerts before individual classes and when each class starts.',
+                  importance: Importance.high,
+                  priority: Priority.high,
+                  visibility: privacyVis,
+                  category: AndroidNotificationCategory.reminder,
+                  color: studioPrefs.accentColor,
+                  subText: 'Upcoming · $dayName',
+                  groupKey: _groupReminders,
+                  autoCancel: true,
+                  timeoutAfter: studioPrefs.autoRemoveCompleted ? lead * 60 * 1000 : null,
+                  playSound: studioPrefs.soundProfile != 'silent',
+                  enableVibration: studioPrefs.vibrationPattern != 'off',
+                  styleInformation: BigTextStyleInformation(
+                    body,
+                    contentTitle: title,
+                    summaryText: 'Room ${_compactRoom(cls.classroom)}',
+                  ),
+                ),
               ),
               androidScheduleMode: mode,
               payload: 'cls:${cls.id}:${targetDate.toIso8601String().substring(0, 10)}',
@@ -390,7 +412,19 @@ class NotificationService {
           sh,
           sm,
         );
-        if (startDt.isAfter(now.add(const Duration(seconds: 5)))) {
+        if (startDt.isAfter(now.add(const Duration(seconds: 5))) && !studioPrefs.isInQuietHours(startDt)) {
+          final ep = cls.endTime.split(':');
+          final endDt = ep.length == 2
+              ? tz.TZDateTime(
+                  location,
+                  targetDate.year,
+                  targetDate.month,
+                  targetDate.day,
+                  int.tryParse(ep[0]) ?? 0,
+                  int.tryParse(ep[1]) ?? 0,
+                )
+              : startDt.add(const Duration(minutes: 60));
+          final durationMs = endDt.difference(startDt).inMilliseconds.clamp(5 * 60 * 1000, 4 * 3600 * 1000);
           final title = 'Starting Now · ${cls.subject}';
           final body = _buildClassBody(cls);
           await _plugin.zonedSchedule(
@@ -398,11 +432,28 @@ class NotificationService {
             title: title,
             body: body,
             scheduledDate: startDt,
-            notificationDetails: _classAlertDetails(
-              title: title,
-              subText: 'Live · ${cls.classType.toUpperCase()}',
-              body: body,
-              summaryText: 'Room ${_compactRoom(cls.classroom)}',
+            notificationDetails: NotificationDetails(
+              android: AndroidNotificationDetails(
+                _reminderChannelId,
+                _reminderChannelName,
+                channelDescription: 'Alerts when each class starts and auto-removes when done.',
+                importance: Importance.high,
+                priority: Priority.high,
+                visibility: privacyVis,
+                category: AndroidNotificationCategory.event,
+                color: studioPrefs.accentColor,
+                subText: 'Live · ${cls.classType.toUpperCase()}',
+                groupKey: _groupReminders,
+                autoCancel: true,
+                timeoutAfter: studioPrefs.autoRemoveCompleted ? durationMs : null,
+                playSound: studioPrefs.soundProfile != 'silent',
+                enableVibration: studioPrefs.vibrationPattern != 'off',
+                styleInformation: BigTextStyleInformation(
+                  body,
+                  contentTitle: title,
+                  summaryText: 'Room ${_compactRoom(cls.classroom)}',
+                ),
+              ),
             ),
             androidScheduleMode: mode,
             payload: 'start:${cls.id}:${targetDate.toIso8601String().substring(0, 10)}',
@@ -576,37 +627,76 @@ class NotificationService {
     required int id,
     required String title,
     required String body,
+    String notificationType = 'announcement',
   }) async {
     await init();
-    await _plugin.show(
+    final prefs = await NotificationStudioPrefs.load();
+    final nowIst = DateTime.now().toUtc().add(const Duration(hours: 5, minutes: 30));
+    final isEmergency = notificationType == 'emergency_alert';
+    if (!isEmergency && prefs.isInQuietHours(nowIst)) {
+      return; // Respect user quiet hours for non-emergency broadcasts
+    }
+    await _androidSystem.showRichNotification(
       id: 7000 + (id % 500),
-      title: 'Announcement · $title',
-      body: body,
-      notificationDetails: NotificationDetails(
-        android: AndroidNotificationDetails(
-          _reminderChannelId,
-          _reminderChannelName,
-          channelDescription: 'Alerts and announcements from Smart Timetable AI.',
-          importance: Importance.high,
-          priority: Priority.high,
-          visibility: NotificationVisibility.public,
-          category: AndroidNotificationCategory.message,
-          color: _brandColor,
-          subText: 'Broadcast',
-          groupKey: _groupReminders,
-          autoCancel: true,
-          ongoing: false,
-          showWhen: true,
-          playSound: true,
-          enableVibration: true,
-          styleInformation: BigTextStyleInformation(
-            body,
-            contentTitle: title,
-            summaryText: 'Smart Timetable AI',
-          ),
-        ),
-      ),
-      payload: 'broadcast:$id',
+      title: title,
+      timingRoom: body,
+      faculty: 'From Daymark Admin',
+      countdown: isEmergency ? 'URGENT' : 'NOW',
+      progress: -1,
+      notifType: notificationType,
+      theme: prefs.themeId,
+      accentHex: prefs.accentHex,
+      soundProfile: isEmergency ? 'urgent' : prefs.soundProfile,
+      vibrationPattern: isEmergency ? 'pulse' : prefs.vibrationPattern,
+      privacy: prefs.lockScreenPrivacy,
+      itemKey: 'broadcast_$id',
+    );
+  }
+
+  /// Sends a live native Kotlin RemoteViews card previewing any of the 10 card designs
+  /// directly onto the Android notification shade & lock screen.
+  Future<bool> showRichPreview({
+    required NotificationStudioPrefs prefs,
+    required NotifCardType type,
+    DashboardData? dashboard,
+  }) async {
+    await init();
+    final sampleCls = dashboard?.nextClass ?? (dashboard?.today.classes.isNotEmpty == true ? dashboard!.today.classes.first : null);
+    final subject = sampleCls?.subject ?? 'Data Structures & Algorithms';
+    final timingRoom = sampleCls != null
+        ? '${sampleCls.startDisplay} – ${sampleCls.endDisplay}  ·  ${sampleCls.classroom.isNotEmpty ? sampleCls.classroom : "Room IT-204"}'
+        : '8:45 AM – 10:25 AM  ·  Room IT-204';
+    final faculty = sampleCls?.faculty.isNotEmpty == true ? 'Faculty: ${sampleCls!.faculty}' : 'Faculty: Dr. Arun Kumar';
+
+    final (title, sub, extra, countdown, prog, nextTxt) = switch (type) {
+      NotifCardType.upcomingClass => (subject, timingRoom, faculty, 'in 10m', -1, 'Next: Python Programming · 10:40 AM'),
+      NotifCardType.ongoingClass => (subject, timingRoom, faculty, '24m left', 62, 'Next: Web Technology · 10:40 AM'),
+      NotifCardType.exam => ('Mid-Sem Exam · $subject', '9:30 AM – 12:30 PM  ·  Hall B-12', 'Bring ID Card & Hall Ticket', 'Tomorrow', -1, 'Seat No: IT-42'),
+      NotifCardType.assignment => ('Lab Record Submission', 'Due 5:00 PM Today  ·  CS304', 'Submit PDF on portal', '3h left', 75, 'Unit 3 · Trees & Graphs'),
+      NotifCardType.messMenu => ('Lunch Menu · Special', '12:30 PM – 2:00 PM  ·  Hostel Mess', 'Saffron Rice, Paneer Butter Masala, Roti, Raita', 'Lunch', -1, 'Dinner starts 7:30 PM'),
+      NotifCardType.holiday => ('Holiday Declared', 'No scheduled classes today', 'Campus closed · Enjoy your free day', 'Free Day', -1, 'Classes resume tomorrow'),
+      NotifCardType.cancellation => ('Cancelled · $subject', '1:40 PM – 3:10 PM slot cancelled', 'Faculty on conference duty', 'Off', -1, 'Next: Software Engg · 3:25 PM'),
+      NotifCardType.personalReminder => ('Extra Class Reminder', '4:30 PM – 5:30 PM  ·  Lab 2', 'Bring laptop & notebook', 'in 30m', -1, 'Daily reminder active'),
+      NotifCardType.announcement => ('Seminar Today at 3 PM', 'Auditorium Block A', 'Attendance mandatory for 3rd year', 'NEW', -1, 'Posted by Super Admin'),
+      NotifCardType.emergencyAlert => ('Campus Weather Alert', 'Afternoon classes shifted online', 'Heavy rain advisory issued', 'URGENT', -1, 'Stay safe & check dashboard'),
+    };
+
+    return _androidSystem.showRichNotification(
+      id: 8900 + type.index,
+      title: title,
+      timingRoom: sub,
+      faculty: extra,
+      countdown: prefs.showCountdown ? countdown : '',
+      progress: prefs.showProgressBar ? prog : -1,
+      nextClass: prefs.showNextClass ? nextTxt : '',
+      notifType: type.id,
+      theme: prefs.themeId,
+      accentHex: prefs.accentHex,
+      soundProfile: type == NotifCardType.emergencyAlert ? 'urgent' : prefs.soundProfile,
+      vibrationPattern: type == NotifCardType.emergencyAlert ? 'pulse' : prefs.vibrationPattern,
+      privacy: prefs.lockScreenPrivacy,
+      autoTimeoutMs: (type == NotifCardType.ongoingClass && prefs.autoRemoveCompleted) ? 1000 * 60 * 45 : 0,
+      itemKey: 'preview_${type.id}',
     );
   }
 

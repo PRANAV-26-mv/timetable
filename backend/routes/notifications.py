@@ -19,6 +19,7 @@ from backend.schemas import (
 )
 from backend.services.fcm_service import is_fcm_configured
 from backend.services.delivery_service import dispatch_schedule_notification
+from backend.services.notification_studio_service import get_studio_policy
 from backend.services.notification_scheduler import get_scheduler_status, run_scheduler_tick
 from backend.services.schedule_service import resolve_schedule_for_date
 from backend.services.sms_service import format_sms_schedule_message, send_and_record_sms
@@ -31,6 +32,15 @@ from backend.utils.time_utils import today_iso
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/notifications", tags=["WhatsApp & SMS Notifications"])
+
+
+@router.get("/studio-policy")
+def read_notification_studio_policy(
+    _current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Return the centralized Super Admin notification theme/policy & templates."""
+    return get_studio_policy(db)
 
 
 @router.get("/preview")

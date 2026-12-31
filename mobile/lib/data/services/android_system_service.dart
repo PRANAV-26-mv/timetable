@@ -57,4 +57,63 @@ class AndroidSystemService {
       await _channel.invokeMethod('openAppNotificationSettings');
     } catch (_) {}
   }
+
+  Future<bool> showRichNotification({
+    required int id,
+    required String title,
+    required String timingRoom,
+    String faculty = '',
+    String countdown = '',
+    int progress = -1,
+    String nextClass = '',
+    String notifType = 'upcoming_class',
+    String theme = 'premium_purple',
+    String accentHex = '#5942D4',
+    String soundProfile = 'default',
+    String vibrationPattern = 'default',
+    String privacy = 'public',
+    int autoTimeoutMs = 0,
+    String itemKey = '',
+  }) async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await _channel.invokeMethod<bool>('showRichNotification', {
+            'id': id,
+            'title': title,
+            'timingRoom': timingRoom,
+            'faculty': faculty,
+            'countdown': countdown,
+            'progress': progress,
+            'nextClass': nextClass,
+            'notifType': notifType,
+            'theme': theme,
+            'accentHex': accentHex,
+            'soundProfile': soundProfile,
+            'vibrationPattern': vibrationPattern,
+            'privacy': privacy,
+            'autoTimeoutMs': autoTimeoutMs,
+            'itemKey': itemKey,
+          }) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> cancelRichNotification(int id) async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _channel.invokeMethod('cancelRichNotification', {'id': id});
+    } catch (_) {}
+  }
+
+  Future<List<String>> consumeCompletedActionIds() async {
+    if (!Platform.isAndroid) return const [];
+    try {
+      final res = await _channel.invokeMethod<List<dynamic>>('consumeCompletedActionIds');
+      return res?.map((e) => e.toString()).toList() ?? const [];
+    } catch (_) {
+      return const [];
+    }
+  }
 }

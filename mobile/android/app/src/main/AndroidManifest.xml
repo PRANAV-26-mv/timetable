@@ -57,6 +57,11 @@
             </intent-filter>
         </receiver>
 
+        <!-- Interactive RemoteViews notification actions (Snooze / Done / Dismiss) -->
+        <receiver
+            android:exported="false"
+            android:name=".NotificationActionReceiver" />
+
         <!-- Re-register exact alarms whenever device time or timezone changes -->
         <receiver
             android:exported="false"

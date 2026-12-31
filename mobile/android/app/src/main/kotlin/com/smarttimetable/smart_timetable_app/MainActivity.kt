@@ -1,6 +1,7 @@
 package com.smarttimetable.smart_timetable_app
 
 import android.app.AlarmManager
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -70,6 +71,43 @@ class MainActivity : FlutterActivity() {
                         }
                         startActivity(intent)
                         result.success(true)
+                    }
+
+                    "showRichNotification" -> {
+                        RichNotificationHelper.showRichNotification(
+                            context = this,
+                            notifId = call.argument<Int>("id") ?: 8801,
+                            title = call.argument<String>("title") ?: "Daymark",
+                            timingRoom = call.argument<String>("timingRoom") ?: "",
+                            faculty = call.argument<String>("faculty") ?: "",
+                            countdown = call.argument<String>("countdown") ?: "",
+                            progress = call.argument<Int>("progress") ?: -1,
+                            nextClass = call.argument<String>("nextClass") ?: "",
+                            notifType = call.argument<String>("notifType") ?: "upcoming_class",
+                            theme = call.argument<String>("theme") ?: "premium_purple",
+                            accentHex = call.argument<String>("accentHex") ?: "#5942D4",
+                            soundProfile = call.argument<String>("soundProfile") ?: "default",
+                            vibrationPattern = call.argument<String>("vibrationPattern") ?: "default",
+                            privacy = call.argument<String>("privacy") ?: "public",
+                            autoTimeoutMs = (call.argument<Number>("autoTimeoutMs") ?: 0L).toLong(),
+                            itemKey = call.argument<String>("itemKey") ?: "",
+                        )
+                        result.success(true)
+                    }
+
+                    "cancelRichNotification" -> {
+                        val id = call.argument<Int>("id") ?: 0
+                        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                        if (id != 0) nm.cancel(id)
+                        result.success(true)
+                    }
+
+                    "consumeCompletedActionIds" -> {
+                        val prefs = getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+                        val raw = prefs.getString("flutter.completed_notif_keys", "") ?: ""
+                        prefs.edit().remove("flutter.completed_notif_keys").apply()
+                        val list = raw.split(",").filter { it.isNotBlank() }
+                        result.success(list)
                     }
 
                     else -> result.notImplemented()
