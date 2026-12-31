@@ -98,6 +98,7 @@ def _run_column_migrations() -> None:
             "ALTER TABLE notification_settings ADD COLUMN IF NOT EXISTS delivery_mode VARCHAR(24) NOT NULL DEFAULT 'whatsapp_only'",
             "ALTER TABLE notification_history ADD COLUMN IF NOT EXISTS channel VARCHAR(24) NOT NULL DEFAULT 'whatsapp'",
             "ALTER TABLE classes ADD COLUMN IF NOT EXISTS class_date VARCHAR(10) NOT NULL DEFAULT ''",
+            "ALTER TABLE system_control ALTER COLUMN value TYPE TEXT",
         ]
         with engine.begin() as conn:
             for sql in pg_migrations:

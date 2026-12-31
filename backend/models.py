@@ -226,7 +226,7 @@ class SystemControl(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     key: Mapped[str] = mapped_column(String(80), unique=True, index=True, nullable=False)
-    value: Mapped[str] = mapped_column(String(255), default="", nullable=False)
+    value: Mapped[str] = mapped_column(Text, default="", nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
 
 

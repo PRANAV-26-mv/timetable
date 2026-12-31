@@ -108,7 +108,7 @@ def export_mysql_dump(db: Session) -> str:
 
     ddl_map = {
         "system_control": """CREATE TABLE IF NOT EXISTS `system_control` (
-  `id` INT PRIMARY KEY, `key` VARCHAR(80) UNIQUE, `value` VARCHAR(255), `updated_at` VARCHAR(64)
+  `id` INT PRIMARY KEY, `key` VARCHAR(80) UNIQUE, `value` TEXT, `updated_at` VARCHAR(64)
 );""",
         "users": """CREATE TABLE IF NOT EXISTS `users` (
   `id` INT PRIMARY KEY, `name` VARCHAR(120), `email` VARCHAR(255) UNIQUE, `password_hash` VARCHAR(255),
