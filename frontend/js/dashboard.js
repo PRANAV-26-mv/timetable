@@ -157,7 +157,12 @@ const Dashboard = (() => {
     }
 
     if (!today.classes || today.classes.length === 0) {
-      timeline.innerHTML = `<div class="empty-inline">No classes scheduled today. Enjoy your day!</div>`;
+      timeline.innerHTML = `
+        <div class="empty-state-visual">
+          <img src="/assets/images/empty_day.webp" alt="Calm desk — no classes today" width="720" height="540" loading="lazy" fetchpriority="low">
+          <p>No classes scheduled today. Enjoy your day!</p>
+        </div>
+      `;
       return;
     }
 
@@ -331,13 +336,16 @@ const Dashboard = (() => {
       }
       const items = (m.items || "").split(",").map((x) => x.trim()).filter(Boolean);
       resEl.innerHTML = `
-        <div style="padding:12px 14px;border-radius:14px;background:var(--accent-soft);">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <strong style="text-transform:capitalize;">${escHtml(m.meal_type)} · ${escHtml(m.day)}</strong>
-            <span class="badge badge-neutral">${escHtml(m.timing || "")}</span>
-          </div>
-          <div style="display:flex;flex-wrap:wrap;gap:6px;">
-            ${items.map((it) => `<span class="badge badge-blue">${escHtml(it)}</span>`).join("")}
+        <div class="mess-menu-banner-card">
+          <img src="/assets/images/mess_menu_banner.webp" alt="" width="960" height="540" loading="lazy" fetchpriority="low" class="mess-menu-banner-img">
+          <div class="mess-menu-banner-scrim">
+            <div class="mess-menu-banner-head">
+              <strong style="text-transform:capitalize;">${escHtml(m.meal_type)} · ${escHtml(m.day)}</strong>
+              ${m.timing ? `<span class="mess-timing-pill">${escHtml(m.timing)}</span>` : ""}
+            </div>
+            <div class="mess-dish-chips">
+              ${items.map((it) => `<span class="mess-dish-pill">${escHtml(it)}</span>`).join("")}
+            </div>
           </div>
         </div>
       `;

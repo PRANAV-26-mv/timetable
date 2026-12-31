@@ -213,52 +213,86 @@ class _MessMenuModalState extends State<_MessMenuModal> {
                 ),
               )
             else
-              GlassCard(
-                gradient: AppTheme.heroGradient,
-                padding: const EdgeInsets.all(18),
-                borderRadius: 22,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        StatusBadge(
-                          label: '$_day · ${_meal.toUpperCase()}',
-                          color: Colors.white,
-                          background: const Color(0x28FFFFFF),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(22),
+                child: Container(
+                  decoration: BoxDecoration(
+                    gradient: AppTheme.heroGradient,
+                    borderRadius: BorderRadius.circular(22),
+                  ),
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: Image.asset(
+                          'assets/images/mess_menu_banner.webp',
+                          fit: BoxFit.cover,
+                          alignment: Alignment.centerRight,
+                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
                         ),
-                        if (timing.isNotEmpty)
-                          StatusBadge(
-                            label: timing,
-                            color: const Color(0xFFFDE68A),
-                            background: const Color(0x26F5B942),
+                      ),
+                      Positioned.fill(
+                        child: const DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.centerLeft,
+                              end: Alignment.centerRight,
+                              colors: [
+                                Color(0xF00B132B),
+                                Color(0xC80F1B33),
+                                Color(0x330F1B33),
+                              ],
+                            ),
                           ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    ...dishes.map(
-                      (dish) => Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 5),
-                        child: Row(
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Icon(Icons.circle, size: 7, color: Color(0xFFFDE68A)),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                dish,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                StatusBadge(
+                                  label: '$_day · ${_meal.toUpperCase()}',
                                   color: Colors.white,
+                                  background: const Color(0x33FFFFFF),
+                                ),
+                                if (timing.isNotEmpty)
+                                  StatusBadge(
+                                    label: timing,
+                                    color: const Color(0xFFFDE68A),
+                                    background: const Color(0x33F5B942),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 14),
+                            ...dishes.map(
+                              (dish) => Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 5),
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.circle, size: 7, color: Color(0xFFFDE68A)),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        dish,
+                                        style: const TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w700,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ),
                           ],
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
           ],

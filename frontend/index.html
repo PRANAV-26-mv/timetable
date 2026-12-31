@@ -50,29 +50,17 @@
           Drop your timetable PDF once. Our extraction engine reads subjects, timings, labs, and classrooms—then sends a crisp daily schedule at your preferred time.
         </p>
 
-        <div class="hero-preview glass-card">
-          <div class="preview-header">
-            <span class="preview-pill">7:00 AM · IST</span>
-            <span class="preview-status">WhatsApp Cloud API</span>
-          </div>
-          <div class="wa-mini-bubble">
-            <div class="wa-mini-title">Good Morning! ☀️</div>
-            <p class="wa-mini-sub">Here is your college schedule for today.</p>
-            <div class="wa-mini-row">
-              <span class="wa-time">8:45 AM – 10:25 AM</span>
-              <strong>Mathematics</strong>
-            </div>
-            <div class="wa-mini-row">
-              <span class="wa-time">10:40 AM – 12:40 PM</span>
-              <strong>Data Structures</strong>
-            </div>
-            <div class="wa-mini-row">
-              <span class="wa-time">1:40 PM – 3:10 PM</span>
-              <strong>Python Programming</strong>
-            </div>
-            <div class="wa-mini-footer">Total Classes: 3 · Have a productive day!</div>
-          </div>
-        </div>
+        <figure class="hero-visual glass-card">
+          <img src="/assets/images/hero_schedule.webp"
+               alt="Smart Time frosted-glass weekly timetable preview with reminder badges"
+               width="1120" height="630"
+               fetchpriority="high"
+               class="hero-visual-img">
+          <figcaption class="hero-visual-overlay">
+            <span class="preview-pill-glass">7:00 AM · IST</span>
+            <span class="preview-status-glass">WhatsApp · Alarms · SMS</span>
+          </figcaption>
+        </figure>
 
         <div class="hero-features">
           <div class="feature-chip">PyMuPDF &amp; OCR</div>
@@ -260,9 +248,11 @@
         </div>
 
         <div id="dashboard-empty" class="glass-card empty-hero hidden">
-          <div class="empty-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
-          </div>
+          <img src="/assets/images/empty_day.webp"
+               alt="Calm desk with frosted notebook and morning coffee"
+               width="720" height="540"
+               loading="lazy" fetchpriority="low"
+               class="empty-hero-img">
           <h2>Upload your college timetable to begin</h2>
           <p>Drop a searchable or scanned PDF. We’ll extract your Monday–Saturday schedule, let you verify it, and automate your morning WhatsApp message.</p>
           <button type="button" class="btn btn-primary" data-nav="upload">Upload Timetable PDF</button>
@@ -359,13 +349,11 @@
           <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="Drop timetable PDF, Excel, or CSV file here or click to browse">
             <input type="file" id="pdf-file-input" accept=".pdf,.xlsx,.csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" class="visually-hidden">
             <div class="scanner-beam" aria-hidden="true"></div>
-            <div class="dropzone-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                <polyline points="14 2 14 8 20 8"/>
-                <path d="M12 18v-6M9 15l3-3 3 3"/>
-              </svg>
-            </div>
+            <img src="/assets/images/upload_drop.webp"
+                 alt=""
+                 width="640" height="640"
+                 loading="lazy" fetchpriority="low"
+                 class="dropzone-art">
             <h2 id="dropzone-title">Drop your timetable PDF, Excel (.xlsx), or CSV here</h2>
             <p id="dropzone-sub">Supports Excel sheets with merged cells, CSV schedules, bordered PDF grids, lists &amp; scanned PDFs (OCR). Max 20 MB.</p>
             <div class="dropzone-actions">

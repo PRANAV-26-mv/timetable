@@ -100,23 +100,41 @@ class _UploadScreenState extends State<UploadScreen> {
         ),
         const SizedBox(height: 16),
         GlassCard(
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 30),
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 26),
           onTap: _extracting ? null : _pickAndExtract,
           child: Column(
             children: [
-              Container(
-                width: 58,
-                height: 58,
-                decoration: BoxDecoration(
-                  color: AppTheme.accentSoft,
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: _extracting
-                    ? const Padding(
-                        padding: EdgeInsets.all(16),
-                        child: CircularProgressIndicator(strokeWidth: 2.5),
-                      )
-                    : Icon(Icons.picture_as_pdf_rounded, color: AppTheme.accent, size: 30),
+              Stack(
+                alignment: Alignment.center,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(24),
+                    child: Opacity(
+                      opacity: _extracting ? 0.45 : 1.0,
+                      child: Image.asset(
+                        'assets/images/upload_drop.webp',
+                        width: 132,
+                        height: 132,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Container(
+                          width: 58,
+                          height: 58,
+                          decoration: BoxDecoration(
+                            color: AppTheme.accentSoft,
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          child: Icon(Icons.picture_as_pdf_rounded, color: AppTheme.accent, size: 30),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (_extracting)
+                    const SizedBox(
+                      width: 34,
+                      height: 34,
+                      child: CircularProgressIndicator(strokeWidth: 3),
+                    ),
+                ],
               ),
               const SizedBox(height: 14),
               Text(

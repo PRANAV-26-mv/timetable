@@ -211,73 +211,111 @@ class _AuthScreenState extends State<AuthScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Sleek Midnight Hero Banner (no backend URL exposed!)
-                    GlassCard(
-                      gradient: AppTheme.heroGradient,
-                      padding: const EdgeInsets.all(24),
-                      borderRadius: 26,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                width: 52,
-                                height: 52,
+                    // Sleek Midnight Hero Banner with custom liquid-glass artwork (no backend URL exposed!)
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(26),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          gradient: AppTheme.heroGradient,
+                          borderRadius: BorderRadius.circular(26),
+                          border: Border.all(color: const Color(0x38FFFFFF)),
+                          boxShadow: const [
+                            BoxShadow(color: Color(0x2E0B132B), blurRadius: 28, offset: Offset(0, 14)),
+                          ],
+                        ),
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
+                              child: Image.asset(
+                                'assets/images/hero_schedule.webp',
+                                fit: BoxFit.cover,
+                                alignment: Alignment.centerRight,
+                                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                              ),
+                            ),
+                            Positioned.fill(
+                              child: DecoratedBox(
                                 decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(16),
-                                  color: const Color(0x28FFFFFF),
-                                  border: Border.all(color: const Color(0x99F5C76B), width: 1.4),
-                                ),
-                                child: const Center(
-                                  child: Text(
-                                    'GVN',
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w900,
-                                      letterSpacing: 1.2,
-                                      color: Colors.white,
-                                    ),
+                                  gradient: LinearGradient(
+                                    begin: Alignment.centerLeft,
+                                    end: Alignment.centerRight,
+                                    colors: [
+                                      const Color(0xEC0B132B),
+                                      const Color(0xBC102246),
+                                      const Color(0x551C3D72),
+                                    ],
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 12),
-                              const Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Smart Timetable AI',
-                                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    Text(
-                                      'Automated Daily Schedule Messenger',
-                                      style: TextStyle(fontSize: 11.5, color: Color(0xBBFFFFFF)),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 20),
-                          const Text(
-                            'Upload once.\nNever miss a class.',
-                            style: TextStyle(
-                              fontSize: 28,
-                              fontWeight: FontWeight.w800,
-                              height: 1.12,
-                              letterSpacing: -0.7,
-                              color: Colors.white,
                             ),
-                          ),
-                          const SizedBox(height: 8),
-                          const Text(
-                            'Android alarms · WhatsApp · SMS · IST',
-                            style: TextStyle(fontSize: 12.8, color: Color(0xCCFFFFFF)),
-                          ),
-                        ],
+                            Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Container(
+                                        width: 52,
+                                        height: 52,
+                                        decoration: BoxDecoration(
+                                          borderRadius: BorderRadius.circular(16),
+                                          color: const Color(0x28FFFFFF),
+                                          border: Border.all(color: const Color(0x99F5C76B), width: 1.4),
+                                        ),
+                                        child: const Center(
+                                          child: Text(
+                                            'GVN',
+                                            style: TextStyle(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w900,
+                                              letterSpacing: 1.2,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      const Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              'Smart Time',
+                                              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white),
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                            Text(
+                                              'Automated Daily Schedule Messenger',
+                                              style: TextStyle(fontSize: 11.5, color: Color(0xCCFFFFFF)),
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 22),
+                                  const Text(
+                                    'Upload once.\nNever miss a class.',
+                                    style: TextStyle(
+                                      fontSize: 28,
+                                      fontWeight: FontWeight.w800,
+                                      height: 1.12,
+                                      letterSpacing: -0.7,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  const Text(
+                                    'Android alarms · WhatsApp · SMS · IST',
+                                    style: TextStyle(fontSize: 12.8, color: Color(0xDDFFFFFF)),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     const SizedBox(height: 18),

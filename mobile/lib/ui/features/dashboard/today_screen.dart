@@ -260,19 +260,28 @@ class TodayScreen extends StatelessWidget {
             const SizedBox(height: 20),
             GlassCard(
               gradient: AppTheme.heroGradient,
-              padding: const EdgeInsets.all(26),
+              padding: const EdgeInsets.all(24),
               child: Column(
                 children: [
-                  Container(
-                    width: 58,
-                    height: 58,
-                    decoration: BoxDecoration(
-                      color: const Color(0x26FFFFFF),
-                      borderRadius: BorderRadius.circular(18),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(22),
+                    child: Image.asset(
+                      'assets/images/upload_drop.webp',
+                      width: 126,
+                      height: 126,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => Container(
+                        width: 58,
+                        height: 58,
+                        decoration: BoxDecoration(
+                          color: const Color(0x26FFFFFF),
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: const Icon(Icons.upload_file_rounded, color: Colors.white, size: 28),
+                      ),
                     ),
-                    child: const Icon(Icons.upload_file_rounded, color: Colors.white, size: 28),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 16),
                   const Text(
                     'Upload Timetable',
                     style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Colors.white),
@@ -549,14 +558,49 @@ class TodayScreen extends StatelessWidget {
               GlassCard(
                 tintColor: AppTheme.amberSoft,
                 borderColor: const Color(0x33D97706),
-                child: Text(
-                  'Holiday: ${dashboard!.today.holidayTitle.isNotEmpty ? dashboard!.today.holidayTitle : "No classes"}',
-                  style: const TextStyle(fontWeight: FontWeight.w700, color: AppTheme.amber),
+                child: Column(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: Image.asset(
+                        'assets/images/empty_day.webp',
+                        height: 128,
+                        width: 170,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      'Holiday: ${dashboard!.today.holidayTitle.isNotEmpty ? dashboard!.today.holidayTitle : "No classes"}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontWeight: FontWeight.w700, color: AppTheme.amber),
+                    ),
+                  ],
                 ),
               )
             else if (dashboard!.today.classes.isEmpty)
-              const GlassCard(
-                child: Text('No classes today.', style: TextStyle(color: AppTheme.textSecondary)),
+              GlassCard(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: Image.asset(
+                        'assets/images/empty_day.webp',
+                        height: 128,
+                        width: 170,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      'No classes today. Enjoy your day!',
+                      style: TextStyle(fontWeight: FontWeight.w600, color: AppTheme.inkMuted(context)),
+                    ),
+                  ],
+                ),
               )
             else
               ...dashboard!.today.classes.map((c) => _ClassTimelineCard(cls: c)),
