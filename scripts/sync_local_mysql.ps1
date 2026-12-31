@@ -31,7 +31,8 @@ param(
   [int]$MysqlPort = 3306,
   [string]$MysqlUser = "root",
   [string]$MysqlDatabase = "smart_time",
-  [switch]$SkipMysqlImport
+  [switch]$SkipMysqlImport,
+  [switch]$SkipDownload
 )
 
 $ErrorActionPreference = "Stop"
@@ -135,23 +136,32 @@ if ($Action -eq "pull") {
     Write-Host "Using MySQL client : $resolvedMysql" -ForegroundColor DarkGray
   }
 
-  $jwt = Get-SmartTimeToken
-  $stamp = Get-Date -Format "yyyyMMdd_HHmmss"
-  $jsonStamped = Join-Path $backupDir "smart_time_backup_$stamp.json"
-  $sqlStamped  = Join-Path $backupDir "smart_time_mysql_$stamp.sql"
   $jsonLatest  = Join-Path $backupDir "smart_time_backup_latest.json"
   $sqlLatest   = Join-Path $backupDir "smart_time_mysql_latest.sql"
 
-  Write-Host "Downloading live JSON backup from Render ..." -ForegroundColor Cyan
-  Invoke-CurlDownload -Url "$base/api/admin/backup/export" -BearerToken $jwt -OutFile $jsonStamped
-  Copy-Item -Path $jsonStamped -Destination $jsonLatest -Force
+  if ($SkipDownload) {
+    if (-not (Test-Path $sqlLatest)) {
+      throw "No local backup found at $sqlLatest. Run without -SkipDownload first."
+    }
+    Write-Host "Using existing local SQL dump : $sqlLatest" -ForegroundColor Cyan
+  }
+  else {
+    $jwt = Get-SmartTimeToken
+    $stamp = Get-Date -Format "yyyyMMdd_HHmmss"
+    $jsonStamped = Join-Path $backupDir "smart_time_backup_$stamp.json"
+    $sqlStamped  = Join-Path $backupDir "smart_time_mysql_$stamp.sql"
 
-  Write-Host "Downloading live MySQL .sql dump from Render ..." -ForegroundColor Cyan
-  Invoke-CurlDownload -Url "$base/api/admin/backup/export-mysql" -BearerToken $jwt -OutFile $sqlStamped
-  Copy-Item -Path $sqlStamped -Destination $sqlLatest -Force
+    Write-Host "Downloading live JSON backup from Render ..." -ForegroundColor Cyan
+    Invoke-CurlDownload -Url "$base/api/admin/backup/export" -BearerToken $jwt -OutFile $jsonStamped
+    Copy-Item -Path $jsonStamped -Destination $jsonLatest -Force
 
-  Write-Host "Saved JSON backup : $jsonLatest" -ForegroundColor Green
-  Write-Host "Saved MySQL .sql  : $sqlLatest" -ForegroundColor Green
+    Write-Host "Downloading live MySQL .sql dump from Render ..." -ForegroundColor Cyan
+    Invoke-CurlDownload -Url "$base/api/admin/backup/export-mysql" -BearerToken $jwt -OutFile $sqlStamped
+    Copy-Item -Path $sqlStamped -Destination $sqlLatest -Force
+
+    Write-Host "Saved JSON backup : $jsonLatest" -ForegroundColor Green
+    Write-Host "Saved MySQL .sql  : $sqlLatest" -ForegroundColor Green
+  }
 
   if ($SkipMysqlImport) {
     Write-Host "Skipped local MySQL import (-SkipMysqlImport)." -ForegroundColor Yellow
@@ -204,6 +214,9 @@ if ($Action -eq "pull") {
 
     if ($proc.ExitCode -ne 0) {
       $errText = Get-Content -Path $errLog -Raw -ErrorAction SilentlyContinue
+      if ($errText -match "ERROR 1045") {
+        throw "MySQL login failed (ERROR 1045) for '$MysqlUser'@$MysqlHost. Enter your LOCAL MySQL Workbench password (not your Smart Time password), or pass -MysqlUser <user>. Tip: add -SkipDownload to retry importing without re-downloading from Render."
+      }
       throw "MySQL import failed (exit $($proc.ExitCode)). $errText"
     }
 
