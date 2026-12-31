@@ -44,6 +44,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   int _tabIndex = 0;
   bool _openMonthly = false;
+  final List<(int, bool)> _navHistory = [];
+  DateTime? _lastBackPress;
   late UserProfile _user;
   DashboardData? _dashboard;
   NotificationSettingsModel? _settings;
@@ -325,6 +327,57 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     }
   }
 
+  void _navigateTo(int index, {bool monthly = false}) {
+    if (_tabIndex == index && _openMonthly == monthly) return;
+    _navHistory.add((_tabIndex, _openMonthly));
+    if (_navHistory.length > 25) {
+      _navHistory.removeAt(0);
+    }
+    setState(() {
+      _tabIndex = index;
+      _openMonthly = monthly;
+    });
+  }
+
+  void _handleBackPress() {
+    // 1. Step back through every previously visited screen/tab
+    if (_navHistory.isNotEmpty) {
+      final prev = _navHistory.removeLast();
+      HapticFeedback.selectionClick();
+      setState(() {
+        _tabIndex = prev.$1;
+        _openMonthly = prev.$2;
+      });
+      return;
+    }
+    // 2. If not on Home (Today) yet, return to Today first
+    if (_tabIndex != 0 || _openMonthly) {
+      HapticFeedback.selectionClick();
+      setState(() {
+        _tabIndex = 0;
+        _openMonthly = false;
+      });
+      return;
+    }
+    // 3. Already at root Today screen -> double-back within 2s exits APK cleanly
+    final now = DateTime.now();
+    if (_lastBackPress != null && now.difference(_lastBackPress!) < const Duration(seconds: 2)) {
+      SystemNavigator.pop();
+      return;
+    }
+    _lastBackPress = now;
+    if (mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            duration: Duration(seconds: 2),
+            content: Text('Press back again to exit'),
+          ),
+        );
+    }
+  }
+
   void _openProfileSheet() {
     showProfileSheet(
       context,
@@ -338,14 +391,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         scheduledAlarmCount: _scheduledAlarmCount,
       ),
       onAddReminder: _openAddReminder,
-      onGoMonthly: () => setState(() {
-        _openMonthly = true;
-        _tabIndex = 1;
-      }),
-      onGoUpload: () => setState(() => _tabIndex = 2),
-      onGoSettings: () => setState(() => _tabIndex = 3),
-      onGoHistory: () => setState(() => _tabIndex = 4),
-      onGoAdmin: _user.canShareTimetable ? () => setState(() => _tabIndex = 5) : null,
+      onGoMonthly: () => _navigateTo(1, monthly: true),
+      onGoUpload: () => _navigateTo(2),
+      onGoSettings: () => _navigateTo(3),
+      onGoHistory: () => _navigateTo(4),
+      onGoAdmin: _user.canShareTimetable ? () => _navigateTo(5) : null,
       onLogout: _logout,
     );
   }
@@ -359,12 +409,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         isOffline: _isOffline,
         scheduledAlarmCount: _scheduledAlarmCount,
         onRefresh: _syncFromBackend,
-        onGoUpload: () => setState(() => _tabIndex = 2),
-        onGoSettings: () => setState(() => _tabIndex = 3),
-        onGoMonthly: () => setState(() {
-          _openMonthly = true;
-          _tabIndex = 1;
-        }),
+        onGoUpload: () => _navigateTo(2),
+        onGoSettings: () => _navigateTo(3),
+        onGoMonthly: () => _navigateTo(1, monthly: true),
         onOpenProfile: _openProfileSheet,
         reminders: _reminders,
         announcements: _announcements,
@@ -382,7 +429,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         api: widget.api,
         onSaved: () async {
           await _syncFromBackend();
-          if (mounted) setState(() => _tabIndex = 0);
+          if (mounted) {
+            _navHistory.clear();
+            setState(() {
+              _tabIndex = 0;
+              _openMonthly = false;
+            });
+          }
         },
       ),
       SettingsScreen(
@@ -392,7 +445,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         scheduledAlarmCount: _scheduledAlarmCount,
         onSettingsSaved: (updated, {bool syncedToCloud = false}) =>
             _handleSettingsSaved(updated, syncedToCloud: syncedToCloud),
-        onOpenHistory: () => setState(() => _tabIndex = 4),
+        onOpenHistory: () => _navigateTo(4),
         onLogout: _logout,
       ),
       HistoryScreen(api: widget.api),
@@ -420,7 +473,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
     final safeIndex = _tabIndex.clamp(0, pages.length - 1);
 
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _handleBackPress();
+      },
+      child: Scaffold(
       extendBody: true,
       body: LiquidBackground(
         child: SafeArea(
@@ -463,15 +521,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             onDestinationSelected: (i) {
               if (i != safeIndex) {
                 HapticFeedback.selectionClick();
-                setState(() {
-                  if (i == 1) _openMonthly = false;
-                  _tabIndex = i;
-                });
+                _navigateTo(i, monthly: false);
               }
             },
             destinations: destinations,
           ),
         ),
+      ),
       ),
     );
   }

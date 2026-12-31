@@ -63,9 +63,9 @@ class _WeeklyScreenState extends State<WeeklyScreen> {
   @override
   void didUpdateWidget(covariant WeeklyScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.initialMonthly && !oldWidget.initialMonthly && !_monthlyMode) {
-      setState(() => _monthlyMode = true);
-      if (_monthData == null) {
+    if (widget.initialMonthly != oldWidget.initialMonthly) {
+      setState(() => _monthlyMode = widget.initialMonthly);
+      if (widget.initialMonthly && _monthData == null) {
         _loadMonth(_calYear, _calMonth, focusDate: _selectedDateIso);
       }
     }
