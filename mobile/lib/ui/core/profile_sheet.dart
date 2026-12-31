@@ -93,32 +93,49 @@ Future<void> showProfileSheet(
           ? AppTheme.accentBright
           : const Color(0xFF99F6E4);
 
-  await showModalBottomSheet<void>(
+  await showGeneralDialog<void>(
     context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (ctx) => Container(
-      constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.88),
-      decoration: BoxDecoration(
-        color: AppTheme.sheetBg(ctx),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 16),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFCBD5E1),
-                  borderRadius: BorderRadius.circular(99),
-                ),
-              ),
-            ),
+    barrierDismissible: true,
+    barrierLabel: 'Close profile',
+    barrierColor: const Color(0x73000000),
+    transitionDuration: const Duration(milliseconds: 280),
+    transitionBuilder: (ctx, anim, _, child) {
+      final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+      return SlideTransition(
+        position: Tween<Offset>(begin: const Offset(1, 0), end: Offset.zero).animate(curved),
+        child: child,
+      );
+    },
+    pageBuilder: (ctx, _, _) => Align(
+      alignment: Alignment.centerRight,
+      child: Material(
+        color: Colors.transparent,
+        child: Container(
+          width: (MediaQuery.of(ctx).size.width * 0.86).clamp(280.0, 360.0),
+          height: MediaQuery.of(ctx).size.height,
+          decoration: BoxDecoration(
+            color: AppTheme.sheetBg(ctx),
+            borderRadius: const BorderRadius.horizontal(left: Radius.circular(28)),
+            boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 28, offset: Offset(-8, 0))],
+          ),
+          child: SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Profile', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                      IconButton(
+                        tooltip: 'Close',
+                        onPressed: () => Navigator.pop(ctx),
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
 
             // Profile Header Card
             GlassCard(
@@ -330,6 +347,9 @@ Future<void> showProfileSheet(
               label: const Text('Sign Out'),
             ),
           ],
+        ),
+            ),
+          ),
         ),
       ),
     ),

@@ -23,14 +23,29 @@ Future<void> showMessMenuSheet(
   required String initialMeal, // 'breakfast' | 'lunch' | 'dinner'
   String? initialDay,
 }) async {
-  await showModalBottomSheet<void>(
+  await showGeneralDialog<void>(
     context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (ctx) => _MessMenuModal(
-      api: api,
-      initialMeal: initialMeal,
-      initialDay: initialDay,
+    barrierDismissible: true,
+    barrierLabel: 'Close menu',
+    barrierColor: const Color(0x66000000),
+    transitionDuration: const Duration(milliseconds: 280),
+    transitionBuilder: (ctx, anim, _, child) {
+      final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+      return SlideTransition(
+        position: Tween<Offset>(begin: const Offset(0, -1), end: Offset.zero).animate(curved),
+        child: child,
+      );
+    },
+    pageBuilder: (ctx, _, _) => Align(
+      alignment: Alignment.topCenter,
+      child: Material(
+        color: Colors.transparent,
+        child: _MessMenuModal(
+          api: api,
+          initialMeal: initialMeal,
+          initialDay: initialDay,
+        ),
+      ),
     ),
   );
 }
@@ -106,35 +121,37 @@ class _MessMenuModalState extends State<_MessMenuModal> {
     final timing = _entry?['timing'] as String? ?? '';
 
     return Container(
-      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.80),
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.78),
       decoration: BoxDecoration(
         color: AppTheme.sheetBg(context),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
+        boxShadow: const [BoxShadow(color: Color(0x3D000000), blurRadius: 28, offset: Offset(0, 12))],
       ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 14),
-                decoration: BoxDecoration(color: const Color(0xFFCBD5E1), borderRadius: BorderRadius.circular(99)),
+      child: SafeArea(
+        bottom: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(_mealIcon(_meal), color: AppTheme.accent, size: 24),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${_meal[0].toUpperCase()}${_meal.substring(1)} Menu',
+                      style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, letterSpacing: -0.4),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Close',
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
               ),
-            ),
-            Row(
-              children: [
-                Icon(_mealIcon(_meal), color: AppTheme.accent, size: 24),
-                const SizedBox(width: 8),
-                Text(
-                  '${_meal[0].toUpperCase()}${_meal.substring(1)} Menu',
-                  style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, letterSpacing: -0.4),
-                ),
-              ],
-            ),
             const SizedBox(height: 12),
 
             // Specific Meal Switcher (Breakfast / Lunch / Dinner)
@@ -245,6 +262,7 @@ class _MessMenuModalState extends State<_MessMenuModal> {
                 ),
               ),
           ],
+        ),
         ),
       ),
     );

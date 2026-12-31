@@ -37,35 +37,59 @@ Future<bool> showCreateReminderSheet(
   String fmtTime(TimeOfDay t) =>
       '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
-  final saved = await showModalBottomSheet<bool>(
+  final saved = await showGeneralDialog<bool>(
     context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setModal) => Container(
-        constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.90),
-        padding: EdgeInsets.fromLTRB(20, 14, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
-        decoration: BoxDecoration(
-          color: AppTheme.sheetBg(ctx),
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+    barrierDismissible: true,
+    barrierLabel: 'Close reminder',
+    barrierColor: const Color(0x73000000),
+    transitionDuration: const Duration(milliseconds: 280),
+    transitionBuilder: (ctx, anim, _, child) {
+      final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutBack, reverseCurve: Curves.easeInCubic);
+      return FadeTransition(
+        opacity: anim,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.88, end: 1.0).animate(curved),
+          child: child,
         ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 14),
-                  decoration: BoxDecoration(color: const Color(0xFFCBD5E1), borderRadius: BorderRadius.circular(99)),
-                ),
+      );
+    },
+    pageBuilder: (ctx, _, _) => StatefulBuilder(
+      builder: (ctx, setModal) => AnimatedPadding(
+        duration: const Duration(milliseconds: 160),
+        padding: EdgeInsets.fromLTRB(18, 24, 18, MediaQuery.of(ctx).viewInsets.bottom + 24),
+        child: Center(
+          child: Material(
+            color: Colors.transparent,
+            child: Container(
+              constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.84, maxWidth: 460),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+              decoration: BoxDecoration(
+                color: AppTheme.sheetBg(ctx),
+                borderRadius: BorderRadius.circular(26),
+                border: Border.all(color: const Color(0x28FFFFFF)),
+                boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 30, offset: Offset(0, 14))],
               ),
-              const Text(
-                'Create Reminder',
-                style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, letterSpacing: -0.4),
-              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Create Reminder',
+                            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.4),
+                          ),
+                        ),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          tooltip: 'Close',
+                          onPressed: () => Navigator.pop(ctx, false),
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                      ],
+                    ),
               const SizedBox(height: 4),
               const Text(
                 'Add extra class, exam, or daily alert.',
@@ -268,6 +292,9 @@ Future<bool> showCreateReminderSheet(
                 label: const Text('Save Reminder & Set Alarm'),
               ),
             ],
+          ),
+              ),
+            ),
           ),
         ),
       ),

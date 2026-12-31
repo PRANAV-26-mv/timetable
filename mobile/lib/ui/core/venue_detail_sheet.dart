@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -109,32 +110,34 @@ Future<void> showVenueDetailSheet(
     for (final e in entries) '${e.label}: ${e.room} | Faculty: ${e.faculty}',
   ].join('\n');
 
-  await showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (ctx) => Container(
-      constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.85),
-      decoration: BoxDecoration(
-        color: AppTheme.sheetBg(ctx),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 16),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFCBD5E1),
-                  borderRadius: BorderRadius.circular(99),
-                ),
-              ),
-            ),
+  await Navigator.of(context).push<void>(
+    PageRouteBuilder<void>(
+      transitionDuration: const Duration(milliseconds: 280),
+      reverseTransitionDuration: const Duration(milliseconds: 240),
+      transitionsBuilder: (ctx, anim, _, child) {
+        final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+        return SlideTransition(
+          position: Tween<Offset>(begin: const Offset(1, 0), end: Offset.zero).animate(curved),
+          child: child,
+        );
+      },
+      pageBuilder: (ctx, _, _) => Scaffold(
+        backgroundColor: AppTheme.sheetBg(ctx),
+        appBar: AppBar(
+          title: const Text('Class & Venue'),
+          leading: IconButton(
+            tooltip: 'Back',
+            icon: const Icon(Icons.arrow_back_rounded),
+            onPressed: () => Navigator.pop(ctx),
+          ),
+        ),
+        body: LiquidBackground(
+          child: SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
 
             // Premium Dark Hero Header
             GlassCard(
@@ -318,6 +321,9 @@ Future<void> showVenueDetailSheet(
             ),
           ],
         ),
+            ),
+          ),
+        ),
       ),
     ),
   );
@@ -359,14 +365,37 @@ Future<void> showVirtualCardSheet(
   required DashboardData? dashboard,
   required int scheduledAlarmCount,
 }) async {
-  await showModalBottomSheet<void>(
+  await showGeneralDialog<void>(
     context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (ctx) => _VirtualCardModal(
-      user: user,
-      dashboard: dashboard,
-      scheduledAlarmCount: scheduledAlarmCount,
+    barrierDismissible: true,
+    barrierLabel: 'Close card',
+    barrierColor: const Color(0x88000000),
+    transitionDuration: const Duration(milliseconds: 300),
+    transitionBuilder: (ctx, anim, _, child) {
+      final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutBack, reverseCurve: Curves.easeInCubic);
+      return BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 10 * anim.value, sigmaY: 10 * anim.value),
+        child: FadeTransition(
+          opacity: anim,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.84, end: 1.0).animate(curved),
+            child: child,
+          ),
+        ),
+      );
+    },
+    pageBuilder: (ctx, _, _) => Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
+        child: Material(
+          color: Colors.transparent,
+          child: _VirtualCardModal(
+            user: user,
+            dashboard: dashboard,
+            scheduledAlarmCount: scheduledAlarmCount,
+          ),
+        ),
+      ),
     ),
   );
 }
@@ -395,35 +424,36 @@ class _VirtualCardModalState extends State<_VirtualCardModal> {
     final todayClasses = dash?.today.classes ?? [];
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
       decoration: BoxDecoration(
         color: AppTheme.sheetBg(context),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: const Color(0x33FFFFFF)),
+        boxShadow: const [BoxShadow(color: Color(0x55000000), blurRadius: 34, offset: Offset(0, 16))],
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 40,
-            height: 4,
-            margin: const EdgeInsets.only(bottom: 16),
-            decoration: BoxDecoration(
-              color: const Color(0xFFCBD5E1),
-              borderRadius: BorderRadius.circular(99),
-            ),
-          ),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'Virtual Timetable Card',
-                style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, letterSpacing: -0.4),
+              const Expanded(
+                child: Text(
+                  'GVN Virtual Card',
+                  style: TextStyle(fontSize: 18.5, fontWeight: FontWeight.w800, letterSpacing: -0.4),
+                ),
               ),
               StatusBadge(
                 label: _showBack ? 'SCHEDULE' : 'TAP TO FLIP',
                 color: AppTheme.accent,
                 background: AppTheme.accentSoft,
                 icon: Icons.flip_rounded,
+              ),
+              const SizedBox(width: 4),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: 'Close',
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.close_rounded, size: 20),
               ),
             ],
           ),
