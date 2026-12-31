@@ -93,7 +93,7 @@ class _SmartTimetableAppState extends State<SmartTimetableApp> {
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: AppTheme.themeModeNotifier,
       builder: (context, themeMode, _) => MaterialApp(
-      title: 'Smart Time',
+      title: 'Daymark',
       debugShowCheckedModeBanner: false,
       themeMode: themeMode,
       theme: AppTheme.lightTheme,

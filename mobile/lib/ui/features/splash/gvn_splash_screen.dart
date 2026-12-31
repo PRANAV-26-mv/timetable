@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme.dart';
-
-/// Full-screen animated **GVN** monogram entry splash shown when launching the APK.
+/// Full-screen animated **Daymark** entry splash shown when launching the APK.
 class GvnSplashScreen extends StatefulWidget {
   const GvnSplashScreen({super.key});
 
@@ -37,46 +35,43 @@ class _GvnSplashScreenState extends State<GvnSplashScreen> with SingleTickerProv
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.midnight,
+      backgroundColor: const Color(0xFF23164C),
       body: SizedBox.expand(
         child: DecoratedBox(
-          decoration: BoxDecoration(gradient: AppTheme.cardGradientDark),
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF23164C), Color(0xFF4833B5), Color(0xFF5942D4)],
+            ),
+          ),
           child: Stack(
             fit: StackFit.expand,
             children: [
-              // Top-right soft emerald aurora halo
-              Positioned(
-                top: -90,
-                right: -70,
-                child: IgnorePointer(
-                  child: Container(
-                    width: 300,
-                    height: 300,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: RadialGradient(
-                        colors: [
-                          const Color(0xFF2DD4BF).withValues(alpha: 0.28),
-                          Colors.transparent,
-                        ],
-                      ),
-                    ),
+              // Subtle campus twilight backdrop
+              Positioned.fill(
+                child: Opacity(
+                  opacity: 0.22,
+                  child: Image.asset(
+                    'assets/images/campus_hero.webp',
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
                   ),
                 ),
               ),
-              // Bottom-left soft champagne-gold halo
+              // Top-right warm peach-gold sunrise halo
               Positioned(
-                bottom: -95,
-                left: -75,
+                top: -80,
+                right: -70,
                 child: IgnorePointer(
                   child: Container(
-                    width: 300,
-                    height: 300,
+                    width: 280,
+                    height: 280,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       gradient: RadialGradient(
                         colors: [
-                          AppTheme.gold.withValues(alpha: 0.22),
+                          const Color(0xFFFFC87A).withValues(alpha: 0.28),
                           Colors.transparent,
                         ],
                       ),
@@ -94,48 +89,33 @@ class _GvnSplashScreenState extends State<GvnSplashScreen> with SingleTickerProv
                         ScaleTransition(
                           scale: _scale,
                           child: Container(
-                            width: 132,
-                            height: 132,
+                            width: 124,
+                            height: 124,
                             decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(36),
-                              gradient: const LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [Color(0xFF0A4B46), Color(0xFF0D7E76), Color(0xFF052320)],
-                              ),
-                              border: Border.all(color: const Color(0xCCF5C76B), width: 2.2),
+                              borderRadius: BorderRadius.circular(32),
                               boxShadow: const [
                                 BoxShadow(color: Color(0x55000000), blurRadius: 34, offset: Offset(0, 16)),
-                                BoxShadow(color: Color(0x382DD4BF), blurRadius: 28, spreadRadius: 2),
+                                BoxShadow(color: Color(0x40FFC87A), blurRadius: 28, spreadRadius: 1),
                               ],
                             ),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Text(
-                                  'GVN',
-                                  style: TextStyle(
-                                    fontSize: 40,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: 3.0,
-                                    color: Colors.white,
-                                    height: 1.0,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(32),
+                              child: Image.asset(
+                                'assets/images/daymark_logo.webp',
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => Container(
+                                  color: const Color(0xFF5942D4),
+                                  alignment: Alignment.center,
+                                  child: const Text(
+                                    'D',
+                                    style: TextStyle(fontSize: 52, fontWeight: FontWeight.w900, color: Colors.white),
                                   ),
                                 ),
-                                const SizedBox(height: 8),
-                                Container(
-                                  width: 46,
-                                  height: 4,
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFF5C76B),
-                                    borderRadius: BorderRadius.circular(99),
-                                  ),
-                                ),
-                              ],
+                              ),
                             ),
                           ),
                         ),
-                        const SizedBox(height: 26),
+                        const SizedBox(height: 24),
                         SlideTransition(
                           position: Tween<Offset>(begin: const Offset(0, 0.35), end: Offset.zero).animate(_textSlide),
                           child: FadeTransition(
@@ -143,35 +123,35 @@ class _GvnSplashScreenState extends State<GvnSplashScreen> with SingleTickerProv
                             child: const Column(
                               children: [
                                 Text(
-                                  'Smart Timetable AI',
+                                  'Daymark',
                                   style: TextStyle(
-                                    fontSize: 23,
+                                    fontSize: 30,
                                     fontWeight: FontWeight.w800,
-                                    letterSpacing: -0.4,
+                                    letterSpacing: -0.6,
                                     color: Colors.white,
                                   ),
                                 ),
                                 SizedBox(height: 6),
                                 Text(
-                                  'GVN SCHEDULE SUITE · IST',
+                                  'SMART CAMPUS SCHEDULE · IST',
                                   style: TextStyle(
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w700,
-                                    letterSpacing: 2.1,
-                                    color: Color(0xFF5EEAD4),
+                                    letterSpacing: 2.0,
+                                    color: Color(0xFFFFD699),
                                   ),
                                 ),
                               ],
                             ),
                           ),
                         ),
-                        const SizedBox(height: 36),
+                        const SizedBox(height: 34),
                         const SizedBox(
                           width: 24,
                           height: 24,
                           child: CircularProgressIndicator(
                             strokeWidth: 2.4,
-                            valueColor: AlwaysStoppedAnimation<Color>(Color(0xFFF5C76B)),
+                            valueColor: AlwaysStoppedAnimation<Color>(Color(0xFFFFC87A)),
                           ),
                         ),
                       ],

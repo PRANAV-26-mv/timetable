@@ -222,6 +222,22 @@ p { margin: 0; line-height: 1.55; }
 
 /* ── Brand ───────────────────────────────────────────── */
 .brand { display: flex; align-items: center; gap: 10px; }
+.brand-logo-img {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  object-fit: cover;
+  box-shadow: 0 6px 14px rgba(89, 66, 212, 0.28);
+  flex-shrink: 0;
+}
+.brand-logo-img-sm {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  object-fit: cover;
+  box-shadow: 0 4px 10px rgba(89, 66, 212, 0.24);
+  flex-shrink: 0;
+}
 .brand-mark {
   display: inline-flex;
   align-items: center;
@@ -299,9 +315,9 @@ p { margin: 0; line-height: 1.55; }
   max-width: 520px;
   overflow: hidden;
   border-radius: 24px;
-  background: #0b132b;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  box-shadow: 0 22px 48px rgba(11, 19, 43, 0.24);
+  background: #23164c;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 22px 48px rgba(35, 22, 76, 0.28);
 }
 .hero-visual-img {
   display: block;

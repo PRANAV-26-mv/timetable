@@ -307,119 +307,167 @@ class TodayScreen extends StatelessWidget {
             ),
           ] else ...[
             // Next / Live Class Hero Card (tap for venue details)
-            GlassCard(
-              gradient: AppTheme.heroGradient,
-              padding: const EdgeInsets.all(20),
-              borderRadius: 24,
-              onTap: heroCls != null
-                  ? () => showVenueDetailSheet(context, heroCls)
-                  : (user != null
-                      ? () => showVirtualCardSheet(
-                            context,
-                            user: user!,
-                            dashboard: dashboard,
-                            scheduledAlarmCount: scheduledAlarmCount,
-                          )
-                      : null),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      StatusBadge(
-                        label: live != null
-                            ? (live.ongoing
-                                ? 'LIVE · ${_fmtDurationMin(live.minsLeft)} left'
-                                : 'UP NEXT · in ${_fmtDurationMin(live.minsUntil)}')
-                            : (heroCls != null ? 'UP NEXT' : 'DONE'),
-                        color: live?.ongoing == true ? const Color(0xFFFEF08A) : Colors.white,
-                        background: live?.ongoing == true ? const Color(0x33F59E0B) : const Color(0x28FFFFFF),
-                        icon: live?.ongoing == true
-                            ? Icons.play_circle_filled_rounded
-                            : (heroCls != null ? Icons.bolt_rounded : Icons.check_circle_rounded),
-                      ),
-                      StatusBadge(
-                        label: '$scheduledAlarmCount alarms',
-                        color: const Color(0xFFA7F3D0),
-                        background: const Color(0x22059669),
-                        icon: Icons.alarm_on_rounded,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  if (heroCls != null) ...[
-                    Text(
-                      heroCls.subject,
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.5,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 6,
-                      children: [
-                        _HeroMeta(
-                          icon: Icons.schedule_rounded,
-                          text: '${heroCls.startDisplay} – ${heroCls.endDisplay}',
-                        ),
-                        _HeroMeta(
-                          icon: Icons.room_outlined,
-                          text: heroCls.classroom.isNotEmpty
-                              ? heroCls.classroom
-                              : 'As assigned',
-                        ),
-                        if (heroCls.faculty.isNotEmpty)
-                          _HeroMeta(
-                            icon: Icons.person_outline_rounded,
-                            text: heroCls.faculty,
-                          ),
+            // Next / Live Class Hero Card with Campus Clock-Tower Banner (tap for venue details)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(24),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(24),
+                  onTap: heroCls != null
+                      ? () => showVenueDetailSheet(context, heroCls)
+                      : (user != null
+                          ? () => showVirtualCardSheet(
+                                context,
+                                user: user!,
+                                dashboard: dashboard,
+                                scheduledAlarmCount: scheduledAlarmCount,
+                              )
+                          : null),
+                  child: Ink(
+                    decoration: BoxDecoration(
+                      gradient: AppTheme.heroGradient,
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: const Color(0x30FFFFFF)),
+                      boxShadow: const [
+                        BoxShadow(color: Color(0x2823164C), blurRadius: 22, offset: Offset(0, 10)),
                       ],
                     ),
-                    if (live != null && live.ongoing) ...[
-                      const SizedBox(height: 14),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(99),
-                        child: LinearProgressIndicator(
-                          value: live.progress,
-                          minHeight: 7,
-                          backgroundColor: const Color(0x30FFFFFF),
-                          valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFFDE68A)),
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: Opacity(
+                            opacity: 0.45,
+                            child: Image.asset(
+                              'assets/images/campus_hero.webp',
+                              fit: BoxFit.cover,
+                              alignment: Alignment.centerRight,
+                              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                            ),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 5),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            '${(live.progress * 100).round()}% completed',
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xDDFFFFFF)),
+                        Positioned.fill(
+                          child: const DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.centerLeft,
+                                end: Alignment.centerRight,
+                                colors: [
+                                  Color(0xD823164C),
+                                  Color(0x9E23164C),
+                                  Color(0x2223164C),
+                                ],
+                              ),
+                            ),
                           ),
-                          Text(
-                            'Ends ${heroCls.endDisplay}',
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFFFDE68A)),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  StatusBadge(
+                                    label: live != null
+                                        ? (live.ongoing
+                                            ? 'LIVE · ${_fmtDurationMin(live.minsLeft)} left'
+                                            : 'UP NEXT · in ${_fmtDurationMin(live.minsUntil)}')
+                                        : (heroCls != null ? 'UP NEXT' : 'DONE'),
+                                    color: live?.ongoing == true ? const Color(0xFFFEF08A) : Colors.white,
+                                    background: live?.ongoing == true ? const Color(0x33F59E0B) : const Color(0x30FFFFFF),
+                                    icon: live?.ongoing == true
+                                        ? Icons.play_circle_filled_rounded
+                                        : (heroCls != null ? Icons.bolt_rounded : Icons.check_circle_rounded),
+                                  ),
+                                  StatusBadge(
+                                    label: '$scheduledAlarmCount alarms',
+                                    color: const Color(0xFFA7F3D0),
+                                    background: const Color(0x30059669),
+                                    icon: Icons.alarm_on_rounded,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 14),
+                              if (heroCls != null) ...[
+                                Text(
+                                  heroCls.subject,
+                                  style: const TextStyle(
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -0.5,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Wrap(
+                                  spacing: 12,
+                                  runSpacing: 6,
+                                  children: [
+                                    _HeroMeta(
+                                      icon: Icons.schedule_rounded,
+                                      text: '${heroCls.startDisplay} – ${heroCls.endDisplay}',
+                                    ),
+                                    _HeroMeta(
+                                      icon: Icons.room_outlined,
+                                      text: heroCls.classroom.isNotEmpty
+                                          ? heroCls.classroom
+                                          : 'As assigned',
+                                    ),
+                                    if (heroCls.faculty.isNotEmpty)
+                                      _HeroMeta(
+                                        icon: Icons.person_outline_rounded,
+                                        text: heroCls.faculty,
+                                      ),
+                                  ],
+                                ),
+                                if (live != null && live.ongoing) ...[
+                                  const SizedBox(height: 14),
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(99),
+                                    child: LinearProgressIndicator(
+                                      value: live.progress,
+                                      minHeight: 7,
+                                      backgroundColor: const Color(0x30FFFFFF),
+                                      valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFFDE68A)),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 5),
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(
+                                        '${(live.progress * 100).round()}% completed',
+                                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xDDFFFFFF)),
+                                      ),
+                                      Text(
+                                        'Ends ${heroCls.endDisplay}',
+                                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFFFDE68A)),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ] else ...[
+                                const Text(
+                                  'No classes left today',
+                                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Colors.white),
+                                ),
+                                if (dashboard!.today.isHoliday && dashboard!.today.holidayTitle.isNotEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Holiday: ${dashboard!.today.holidayTitle}',
+                                    style: const TextStyle(fontSize: 13, color: Color(0xCCFFFFFF)),
+                                  ),
+                                ],
+                              ],
+                            ],
                           ),
-                        ],
-                      ),
-                    ],
-                  ] else ...[
-                    const Text(
-                      'No classes left today',
-                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Colors.white),
+                        ),
+                      ],
                     ),
-                    if (dashboard!.today.isHoliday && dashboard!.today.holidayTitle.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        'Holiday: ${dashboard!.today.holidayTitle}',
-                        style: const TextStyle(fontSize: 13, color: Color(0xCCFFFFFF)),
-                      ),
-                    ],
-                  ],
-                ],
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 12),

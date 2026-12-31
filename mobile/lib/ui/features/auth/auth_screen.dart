@@ -211,38 +211,42 @@ class _AuthScreenState extends State<AuthScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Sleek Midnight Hero Banner with custom liquid-glass artwork (no backend URL exposed!)
+                    // Sleek Daymark Hero Banner with Campus Clock Tower Illustration (no backend URL exposed!)
                     ClipRRect(
                       borderRadius: BorderRadius.circular(26),
                       child: Container(
                         decoration: BoxDecoration(
-                          gradient: AppTheme.heroGradient,
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [Color(0xFF281957), Color(0xFF5942D4)],
+                          ),
                           borderRadius: BorderRadius.circular(26),
                           border: Border.all(color: const Color(0x38FFFFFF)),
                           boxShadow: const [
-                            BoxShadow(color: Color(0x2E0B132B), blurRadius: 28, offset: Offset(0, 14)),
+                            BoxShadow(color: Color(0x33281957), blurRadius: 28, offset: Offset(0, 14)),
                           ],
                         ),
                         child: Stack(
                           children: [
                             Positioned.fill(
                               child: Image.asset(
-                                'assets/images/hero_schedule.webp',
+                                'assets/images/campus_hero.webp',
                                 fit: BoxFit.cover,
                                 alignment: Alignment.centerRight,
                                 errorBuilder: (_, _, _) => const SizedBox.shrink(),
                               ),
                             ),
                             Positioned.fill(
-                              child: DecoratedBox(
+                              child: const DecoratedBox(
                                 decoration: BoxDecoration(
                                   gradient: LinearGradient(
                                     begin: Alignment.centerLeft,
                                     end: Alignment.centerRight,
                                     colors: [
-                                      const Color(0xEC0B132B),
-                                      const Color(0xBC102246),
-                                      const Color(0x551C3D72),
+                                      Color(0xE823164C),
+                                      Color(0xAD3D2A96),
+                                      Color(0x285942D4),
                                     ],
                                   ),
                                 ),
@@ -255,23 +259,19 @@ class _AuthScreenState extends State<AuthScreen> {
                                 children: [
                                   Row(
                                     children: [
-                                      Container(
-                                        width: 52,
-                                        height: 52,
-                                        decoration: BoxDecoration(
-                                          borderRadius: BorderRadius.circular(16),
-                                          color: const Color(0x28FFFFFF),
-                                          border: Border.all(color: const Color(0x99F5C76B), width: 1.4),
-                                        ),
-                                        child: const Center(
-                                          child: Text(
-                                            'GVN',
-                                            style: TextStyle(
-                                              fontSize: 15,
-                                              fontWeight: FontWeight.w900,
-                                              letterSpacing: 1.2,
-                                              color: Colors.white,
-                                            ),
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(15),
+                                        child: Image.asset(
+                                          'assets/images/daymark_logo.webp',
+                                          width: 50,
+                                          height: 50,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, _, _) => Container(
+                                            width: 50,
+                                            height: 50,
+                                            color: const Color(0xFF5942D4),
+                                            alignment: Alignment.center,
+                                            child: const Text('D', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Colors.white)),
                                           ),
                                         ),
                                       ),
@@ -281,13 +281,13 @@ class _AuthScreenState extends State<AuthScreen> {
                                           crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
                                             Text(
-                                              'Smart Time',
-                                              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white),
+                                              'Daymark',
+                                              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Colors.white),
                                               overflow: TextOverflow.ellipsis,
                                             ),
                                             Text(
-                                              'Automated Daily Schedule Messenger',
-                                              style: TextStyle(fontSize: 11.5, color: Color(0xCCFFFFFF)),
+                                              'Smart Campus Schedule',
+                                              style: TextStyle(fontSize: 11.8, color: Color(0xDDFFE0AD)),
                                               overflow: TextOverflow.ellipsis,
                                             ),
                                           ],
@@ -309,7 +309,7 @@ class _AuthScreenState extends State<AuthScreen> {
                                   const SizedBox(height: 8),
                                   const Text(
                                     'Android alarms · WhatsApp · SMS · IST',
-                                    style: TextStyle(fontSize: 12.8, color: Color(0xDDFFFFFF)),
+                                    style: TextStyle(fontSize: 12.8, color: Color(0xEEFFFFFF)),
                                   ),
                                 ],
                               ),
