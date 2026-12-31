@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -17,6 +18,11 @@ from backend.models import (
     User,
 )
 from backend.schemas import BroadcastRequest
+from backend.services.backup_service import (
+    export_mysql_dump,
+    import_backup_json,
+    serialize_backup_pretty,
+)
 from backend.services.control_service import is_global_service_paused, set_global_service_paused
 from backend.services.fcm_service import is_fcm_configured, send_fcm_to_users
 from backend.services.notification_scheduler import get_scheduler_status, run_scheduler_tick
@@ -673,3 +679,53 @@ def admin_broadcast_announcement(
         "fcm_sent": fcm_res.sent_count if fcm_res else 0,
         "fcm_note": fcm_res.error if fcm_res else "",
     }
+
+
+# --- Database Backup & Restore (Super Admin Only — JSON & MySQL Workbench .sql) ---
+@router.get("/backup/export")
+def admin_export_backup_json(
+    _admin: User = Depends(require_super_admin),
+    db: Session = Depends(get_db),
+) -> Response:
+    stamp = now_in_tz("Asia/Kolkata").strftime("%Y%m%d_%H%M%S")
+    content = serialize_backup_pretty(db)
+    return Response(
+        content=content,
+        media_type="application/json",
+        headers={"Content-Disposition": f'attachment; filename="smart_time_backup_{stamp}.json"'},
+    )
+
+
+@router.get("/backup/export-mysql")
+def admin_export_backup_mysql(
+    _admin: User = Depends(require_super_admin),
+    db: Session = Depends(get_db),
+) -> Response:
+    stamp = now_in_tz("Asia/Kolkata").strftime("%Y%m%d_%H%M%S")
+    sql = export_mysql_dump(db)
+    return Response(
+        content=sql,
+        media_type="application/sql; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="smart_time_mysql_{stamp}.sql"'},
+    )
+
+
+@router.post("/backup/import")
+async def admin_import_backup_json(
+    file: UploadFile = File(...),
+    _admin: User = Depends(require_super_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    import json
+
+    raw = await file.read()
+    if not raw:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Backup file is empty.")
+    try:
+        payload = json.loads(raw.decode("utf-8"))
+        summary = import_backup_json(db, payload, merge_by_email=True)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Restore failed: {exc}") from exc
+    return {"status": "restored", "summary": summary}

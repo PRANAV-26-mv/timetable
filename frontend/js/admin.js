@@ -317,6 +317,59 @@ const AdminView = (() => {
         showToast(err.message, "error");
       }
     });
+    async function downloadProtected(url, fallbackName) {
+      const token = API.getToken();
+      const resp = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+      if (!resp.ok) {
+        const txt = await resp.text();
+        throw new Error(txt || `Download failed (${resp.status})`);
+      }
+      const disp = resp.headers.get("Content-Disposition") || "";
+      const match = disp.match(/filename="([^"]+)"/);
+      const fname = match ? match[1] : fallbackName;
+      const blob = await resp.blob();
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = fname;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+    }
+
+    document.getElementById("admin-backup-json-btn")?.addEventListener("click", async () => {
+      try {
+        await downloadProtected("/api/admin/backup/export", "smart_time_backup.json");
+        showToast("JSON backup downloaded!", "success");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+    document.getElementById("admin-backup-mysql-btn")?.addEventListener("click", async () => {
+      try {
+        await downloadProtected("/api/admin/backup/export-mysql", "smart_time_mysql.sql");
+        showToast("MySQL Workbench .sql backup downloaded!", "success");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+    document.getElementById("admin-backup-restore-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const input = document.getElementById("admin-backup-file");
+      if (!input.files.length) return;
+      if (!confirm("Restore this JSON backup into the current database? Existing users/settings will be merged by email.")) return;
+      const fd = new FormData();
+      fd.append("file", input.files[0]);
+      try {
+        const res = await API.upload("/api/admin/backup/import", fd);
+        input.value = "";
+        showToast(`Backup restored! ${JSON.stringify(res.summary)}`, "success");
+        await loadAll();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+
     document.getElementById("admin-toggle-mess-btn")?.addEventListener("click", async () => {
       try {
         const res = await API.post("/api/mess-menu/toggle", { enabled: !messMenuEnabled });

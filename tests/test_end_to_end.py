@@ -885,3 +885,28 @@ def test_complete_end_to_end_workflow(client_and_db):
     assert din_only.status_code == 200
     assert len(din_only.json()["meals"]) == 1
     assert "Dosa" in din_only.json()["meals"][0]["items"]
+
+    # ── Stage 20: Super Admin Database Backup & Restore (JSON + MySQL Workbench .sql) ──
+    assert client.get("/api/admin/backup/export", headers=headers).status_code == 403
+    assert client.get("/api/admin/backup/export-mysql", headers=headers).status_code == 403
+
+    bj = client.get("/api/admin/backup/export", headers=admin_headers)
+    assert bj.status_code == 200
+    snap = bj.json()
+    assert snap["format"] == "smart_time_backup"
+    assert len(snap["tables"]["users"]) >= 2
+    assert len(snap["tables"]["mess_menu_items"]) == 6
+
+    msql = client.get("/api/admin/backup/export-mysql", headers=admin_headers)
+    assert msql.status_code == 200
+    assert "CREATE DATABASE IF NOT EXISTS `smart_time`" in msql.text
+    assert "INSERT INTO `mess_menu_items`" in msql.text
+
+    # Re-importing the JSON snapshot cleanly merges with zero duplicates/errors
+    imp = client.post(
+        "/api/admin/backup/import",
+        headers=admin_headers,
+        files={"file": ("backup.json", bj.content, "application/json")},
+    )
+    assert imp.status_code == 200, imp.text
+    assert imp.json()["status"] == "restored"

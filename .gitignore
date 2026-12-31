@@ -14,6 +14,12 @@ mobile/android/key.properties
 backend/uploads/*
 !backend/uploads/.gitkeep
 
+# Local database backups (never commit user data!)
+backups/
+*.dump
+smart_time_backup_*.json
+smart_time_mysql_*.sql
+
 # Python
 __pycache__/
 *.py[cod]

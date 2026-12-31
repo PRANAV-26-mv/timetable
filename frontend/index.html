@@ -950,6 +950,24 @@
           </form>
         </div>
 
+        <!-- Super Admin Database Backup & Restore (JSON & MySQL Workbench .sql) -->
+        <div class="glass-card" style="margin-bottom:18px;padding:18px 20px;">
+          <div class="card-header-inline" style="flex-wrap:wrap;">
+            <div>
+              <h3>Database Backup &amp; Restore</h3>
+              <span class="muted-text">Download JSON (restore to any new DB) or MySQL <code>.sql</code> (open in MySQL Workbench).</span>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="admin-backup-json-btn" class="btn btn-primary">Download JSON Backup</button>
+              <button type="button" id="admin-backup-mysql-btn" class="btn btn-glass">Export MySQL .sql</button>
+            </div>
+          </div>
+          <form id="admin-backup-restore-form" class="inline-form" style="margin-top:12px;grid-template-columns:1fr auto;">
+            <input type="file" id="admin-backup-file" accept=".json,application/json" required>
+            <button type="submit" class="btn btn-danger">Restore JSON Backup</button>
+          </form>
+        </div>
+
         <div class="kpi-grid" id="admin-kpi-grid">
           <div class="kpi-card glass-card"><span class="kpi-label">Total Users</span><span class="kpi-value" id="adm-users">0</span><span class="kpi-sub" id="adm-admins-sub">0 super admins</span></div>
           <div class="kpi-card glass-card"><span class="kpi-label">Active Timetables</span><span class="kpi-value" id="adm-tt">0</span><span class="kpi-sub" id="adm-classes-sub">0 total classes</span></div>
