@@ -568,6 +568,28 @@ class ApiService {
     _handleResponse(resp);
   }
 
+  Future<Map<String, dynamic>> adminSetUserTheme(int userId, String theme) async {
+    final resp = await http
+        .patch(
+          Uri.parse('$_baseUrl/api/admin/users/$userId/theme'),
+          headers: _headers(),
+          body: jsonEncode({'theme': theme}),
+        )
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(resp) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> adminSetUserThemeByEmail(String email, String theme) async {
+    final resp = await http
+        .patch(
+          Uri.parse('$_baseUrl/api/admin/users/theme-by-email'),
+          headers: _headers(),
+          body: jsonEncode({'email': email.trim(), 'theme': theme}),
+        )
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(resp) as Map<String, dynamic>;
+  }
+
   Future<void> adminDeleteUser(int userId) async {
     final resp = await http
         .delete(Uri.parse('$_baseUrl/api/admin/users/$userId'), headers: _headers())

@@ -79,6 +79,7 @@ Future<void> showProfileSheet(
   required VoidCallback onGoSettings,
   required VoidCallback onGoHistory,
   VoidCallback? onGoAdmin,
+  Future<void> Function(String themeKey)? onSetOwnTheme,
   required Future<void> Function() onLogout,
 }) async {
   final initial = user.name.trim().isNotEmpty ? user.name.trim()[0].toUpperCase() : 'U';
@@ -306,55 +307,79 @@ Future<void> showProfileSheet(
                         ],
                       ),
                       const SizedBox(height: 10),
-                      const Text('Colour Theme', style: TextStyle(fontSize: 11.8, fontWeight: FontWeight.w700, color: AppTheme.textMuted)),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: AccentPreset.values.map((p) {
-                          final active = preset == p;
-                          return GestureDetector(
-                            onTap: () {
-                              HapticFeedback.selectionClick();
-                              AppTheme.setAccentPreset(p);
-                            },
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 180),
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                              decoration: BoxDecoration(
-                                color: active ? p.swatch.withValues(alpha: 0.16) : Colors.transparent,
-                                borderRadius: BorderRadius.circular(999),
-                                border: Border.all(
-                                  color: active ? p.swatch : AppTheme.cardBorder(ctx),
-                                  width: active ? 1.8 : 1.0,
+                      if (user.isSuperAdmin) ...[
+                        const Text('Colour Theme (Super Admin)', style: TextStyle(fontSize: 11.8, fontWeight: FontWeight.w700, color: AppTheme.textMuted)),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: AccentPreset.values.map((p) {
+                            final active = preset == p;
+                            return GestureDetector(
+                              onTap: () async {
+                                HapticFeedback.selectionClick();
+                                await AppTheme.setAccentPreset(p);
+                                if (onSetOwnTheme != null) {
+                                  try {
+                                    await onSetOwnTheme(p.name);
+                                  } catch (_) {}
+                                }
+                              },
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 180),
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: active ? p.swatch.withValues(alpha: 0.16) : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
+                                    color: active ? p.swatch : AppTheme.cardBorder(ctx),
+                                    width: active ? 1.8 : 1.0,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      width: 14,
+                                      height: 14,
+                                      decoration: BoxDecoration(color: p.swatch, shape: BoxShape.circle),
+                                      child: active
+                                          ? const Icon(Icons.check_rounded, size: 10, color: Colors.white)
+                                          : null,
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      p.label,
+                                      style: TextStyle(
+                                        fontSize: 11.2,
+                                        fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                                        color: AppTheme.inkPrimary(ctx),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Container(
-                                    width: 14,
-                                    height: 14,
-                                    decoration: BoxDecoration(color: p.swatch, shape: BoxShape.circle),
-                                    child: active
-                                        ? const Icon(Icons.check_rounded, size: 10, color: Colors.white)
-                                        : null,
-                                  ),
-                                  const SizedBox(width: 5),
-                                  Text(
-                                    p.label,
-                                    style: TextStyle(
-                                      fontSize: 11.2,
-                                      fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-                                      color: AppTheme.inkPrimary(ctx),
-                                    ),
-                                  ),
-                                ],
+                            );
+                          }).toList(),
+                        ),
+                      ] else ...[
+                        Row(
+                          children: [
+                            Container(
+                              width: 12,
+                              height: 12,
+                              decoration: BoxDecoration(color: AppTheme.accent, shape: BoxShape.circle),
+                            ),
+                            const SizedBox(width: 7),
+                            Expanded(
+                              child: Text(
+                                'Colour theme (${preset.label}) · Managed by Super Admin',
+                                style: const TextStyle(fontSize: 11.2, color: AppTheme.textMuted, fontWeight: FontWeight.w600),
                               ),
                             ),
-                          );
-                        }).toList(),
-                      ),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 );

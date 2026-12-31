@@ -65,11 +65,19 @@ class _SmartTimetableAppState extends State<SmartTimetableApp> {
         final cachedUser = await widget.cache.loadUser();
         if (cachedUser != null) {
           _user = cachedUser;
-          AppTheme.setRole(isSuperAdmin: _user!.isSuperAdmin, isAdmin: _user!.isAdmin);
+          AppTheme.setRole(
+            isSuperAdmin: _user!.isSuperAdmin,
+            isAdmin: _user!.isAdmin,
+            assignedTheme: _user!.assignedTheme,
+          );
         } else {
           // Bound startup network check so Render cold-start never traps user on splash
           _user = await widget.api.fetchMe().timeout(const Duration(seconds: 3));
-          AppTheme.setRole(isSuperAdmin: _user!.isSuperAdmin, isAdmin: _user!.isAdmin);
+          AppTheme.setRole(
+            isSuperAdmin: _user!.isSuperAdmin,
+            isAdmin: _user!.isAdmin,
+            assignedTheme: _user!.assignedTheme,
+          );
           await widget.cache.saveUser(_user!);
         }
       }
@@ -115,7 +123,11 @@ class _SmartTimetableAppState extends State<SmartTimetableApp> {
                         api: widget.api,
                         initialNotice: _logoutNotice,
                         onAuthenticated: (u) async {
-                          AppTheme.setRole(isSuperAdmin: u.isSuperAdmin, isAdmin: u.isAdmin);
+                          AppTheme.setRole(
+                            isSuperAdmin: u.isSuperAdmin,
+                            isAdmin: u.isAdmin,
+                            assignedTheme: u.assignedTheme,
+                          );
                           await widget.cache.saveUser(u);
                           if (mounted) {
                             setState(() {

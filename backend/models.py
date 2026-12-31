@@ -38,6 +38,7 @@ class User(Base):
     is_super_admin: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     service_paused: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    assigned_theme: Mapped[str] = mapped_column(String(24), default="auto", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
 
     timetables: Mapped[list[Timetable]] = relationship("Timetable", back_populates="user", cascade="all, delete-orphan")

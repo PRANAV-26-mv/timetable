@@ -10,6 +10,7 @@ class UserProfile {
     this.isSuperAdmin = false,
     this.isAdmin = false,
     this.servicePaused = false,
+    this.assignedTheme = 'auto',
     this.globalServicePaused = false,
     this.messMenuEnabled = false,
   });
@@ -24,6 +25,7 @@ class UserProfile {
   final bool isSuperAdmin;
   final bool isAdmin;
   final bool servicePaused;
+  final String assignedTheme;
   final bool globalServicePaused;
   final bool messMenuEnabled;
 
@@ -41,6 +43,7 @@ class UserProfile {
         isSuperAdmin: json['is_super_admin'] as bool? ?? false,
         isAdmin: json['is_admin'] as bool? ?? false,
         servicePaused: json['service_paused'] as bool? ?? false,
+        assignedTheme: json['assigned_theme'] as String? ?? 'auto',
         globalServicePaused: json['global_service_paused'] as bool? ?? false,
         messMenuEnabled: json['mess_menu_enabled'] as bool? ?? false,
       );
@@ -56,6 +59,7 @@ class UserProfile {
         'is_super_admin': isSuperAdmin,
         'is_admin': isAdmin,
         'service_paused': servicePaused,
+        'assigned_theme': assignedTheme,
         'global_service_paused': globalServicePaused,
         'mess_menu_enabled': messMenuEnabled,
       };

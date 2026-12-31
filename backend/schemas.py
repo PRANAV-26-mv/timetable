@@ -54,6 +54,7 @@ class UserResponse(BaseModel):
     is_super_admin: bool = False
     is_admin: bool = False
     service_paused: bool = False
+    assigned_theme: str = "auto"
     global_service_paused: bool = False
     mess_menu_enabled: bool = False
     created_at: datetime

@@ -332,13 +332,22 @@ class AppTheme {
   static Color inkMuted(BuildContext context) =>
       isDark(context) ? const Color(0xFF94A3B8) : textMuted;
 
-  static void setRole({bool isSuperAdmin = false, bool isAdmin = false}) {
+  static void setRole({bool isSuperAdmin = false, bool isAdmin = false, String? assignedTheme}) {
     if (isSuperAdmin) {
       _rolePalette = RolePalette.superAdmin;
     } else if (isAdmin) {
       _rolePalette = RolePalette.admin;
     } else {
       _rolePalette = RolePalette.daymarkPreset;
+    }
+    if (assignedTheme != null) {
+      final key = assignedTheme.trim().toLowerCase();
+      _preset = AccentPreset.values.firstWhere(
+        (e) => e.name == key,
+        orElse: () => AccentPreset.auto,
+      );
+    } else {
+      _preset = AccentPreset.auto;
     }
     _recomputeActive();
     _bumpRevision();

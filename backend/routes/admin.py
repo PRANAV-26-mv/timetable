@@ -56,6 +56,18 @@ class ApplyTimetableRequest(BaseModel):
     source_timetable_id: int | None = None
 
 
+ALLOWED_USER_THEMES = {"auto", "daymark", "ocean", "emerald", "rose", "sunset"}
+
+
+class ThemeUpdateRequest(BaseModel):
+    theme: str = Field(min_length=2, max_length=24)
+
+
+class ThemeByEmailRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=255)
+    theme: str = Field(min_length=2, max_length=24)
+
+
 class ApplyTimetableByEmailRequest(BaseModel):
     email: str = Field(min_length=3, max_length=255)
     source_timetable_id: int | None = None
@@ -267,6 +279,7 @@ def admin_list_users(
             "is_super_admin": bool(u.is_super_admin),
             "is_admin": bool(u.is_admin),
             "service_paused": bool(u.service_paused),
+            "assigned_theme": getattr(u, "assigned_theme", "auto") or "auto",
             "created_at": u.created_at.isoformat() if u.created_at else "",
             "delivery_mode": ns.delivery_mode if ns else "whatsapp_only",
             "notification_time": ns.notification_time if ns else "07:00",
@@ -328,6 +341,50 @@ def admin_update_role(
         "is_admin": bool(target.is_admin),
         "is_super_admin": bool(target.is_super_admin),
     }
+
+
+@router.patch("/users/{user_id}/theme")
+def admin_set_user_theme(
+    user_id: int,
+    payload: ThemeUpdateRequest,
+    _admin: User = Depends(require_super_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    theme_key = payload.theme.strip().lower()
+    if theme_key not in ALLOWED_USER_THEMES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid theme '{theme_key}'. Allowed: {', '.join(sorted(ALLOWED_USER_THEMES))}",
+        )
+    target = db.get(User, user_id)
+    if not target:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+    target.assigned_theme = theme_key
+    db.commit()
+    db.refresh(target)
+    return {"id": target.id, "email": target.email, "assigned_theme": target.assigned_theme}
+
+
+@router.patch("/users/theme-by-email")
+def admin_set_user_theme_by_email(
+    payload: ThemeByEmailRequest,
+    _admin: User = Depends(require_super_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    theme_key = payload.theme.strip().lower()
+    if theme_key not in ALLOWED_USER_THEMES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid theme '{theme_key}'. Allowed: {', '.join(sorted(ALLOWED_USER_THEMES))}",
+        )
+    email_norm = payload.email.strip().lower()
+    target = db.execute(select(User).where(func.lower(User.email) == email_norm)).scalar_one_or_none()
+    if not target:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"No user found with email '{email_norm}'.")
+    target.assigned_theme = theme_key
+    db.commit()
+    db.refresh(target)
+    return {"id": target.id, "email": target.email, "assigned_theme": target.assigned_theme}
 
 
 @router.post("/service-control")

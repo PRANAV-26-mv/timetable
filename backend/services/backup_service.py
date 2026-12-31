@@ -115,7 +115,7 @@ def export_mysql_dump(db: Session) -> str:
   `phone_number` VARCHAR(32), `phone_verified` TINYINT(1), `phone_verified_at` VARCHAR(64),
   `phone_otp_hash` VARCHAR(255), `phone_otp_expires_at` VARCHAR(64), `timezone` VARCHAR(64),
   `whatsapp_consent` TINYINT(1), `whatsapp_consent_at` VARCHAR(64),
-  `is_super_admin` TINYINT(1), `is_admin` TINYINT(1), `service_paused` TINYINT(1), `created_at` VARCHAR(64)
+  `is_super_admin` TINYINT(1), `is_admin` TINYINT(1), `service_paused` TINYINT(1), `assigned_theme` VARCHAR(24), `created_at` VARCHAR(64)
 );""",
         "notification_settings": """CREATE TABLE IF NOT EXISTS `notification_settings` (
   `id` INT PRIMARY KEY, `user_id` INT, `notification_time` VARCHAR(8), `whatsapp_enabled` TINYINT(1),

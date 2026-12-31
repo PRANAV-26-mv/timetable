@@ -1413,3 +1413,15 @@ dialog::backdrop {
 :root[data-role="super_admin"] .ambient-bg {
   background: linear-gradient(155deg, #f6e7ec 0%, #f9f4f5 52%, #f7efe6 100%);
 }
+
+/* ── Super Admin-Assigned Per-User Colour Theme Overrides ── */
+:root[data-theme-preset="daymark"] { --bg: #f5f3fc; --accent: #5942d4; --accent-hover: #4833b5; --accent-soft: rgba(89, 66, 212, 0.12); }
+:root[data-theme-preset="daymark"] .ambient-bg { background: linear-gradient(155deg, #eee8fd 0%, #f5f3fc 52%, #fff4e4 100%); }
+:root[data-theme-preset="ocean"] { --bg: #f4f6fa; --accent: #1c3d72; --accent-hover: #142c54; --accent-soft: rgba(28, 61, 114, 0.12); }
+:root[data-theme-preset="ocean"] .ambient-bg { background: linear-gradient(155deg, #e7eef9 0%, #f4f6fa 52%, #fceee9 100%); }
+:root[data-theme-preset="emerald"] { --bg: #f3f7f4; --accent: #0b6e58; --accent-hover: #085644; --accent-soft: rgba(11, 110, 88, 0.12); }
+:root[data-theme-preset="emerald"] .ambient-bg { background: linear-gradient(155deg, #e6f3ec 0%, #f3f7f4 52%, #faf4e6 100%); }
+:root[data-theme-preset="rose"] { --bg: #f9f4f5; --accent: #9f1d48; --accent-hover: #7e1639; --accent-soft: rgba(159, 29, 72, 0.12); }
+:root[data-theme-preset="rose"] .ambient-bg { background: linear-gradient(155deg, #f6e7ec 0%, #f9f4f5 52%, #f7efe6 100%); }
+:root[data-theme-preset="sunset"] { --bg: #faf5f0; --accent: #c2590a; --accent-hover: #9f4607; --accent-soft: rgba(194, 89, 10, 0.12); }
+:root[data-theme-preset="sunset"] .ambient-bg { background: linear-gradient(155deg, #fcefe2 0%, #faf5f0 52%, #f5efe9 100%); }

@@ -777,6 +777,11 @@ class _AdminScreenState extends State<AdminScreen> {
         final isSuperAdmin = u['is_super_admin'] == true;
         final isAdmin = u['is_admin'] == true;
         final isPaused = u['service_paused'] == true;
+        final assignedTheme = (u['assigned_theme'] as String? ?? 'auto').toLowerCase();
+        final themePreset = AccentPreset.values.firstWhere(
+          (p) => p.name == assignedTheme,
+          orElse: () => AccentPreset.auto,
+        );
         return GlassCard(
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.all(14),
@@ -880,6 +885,55 @@ class _AdminScreenState extends State<AdminScreen> {
                       minimumSize: Size.zero,
                     ),
                     child: Text(isPaused ? 'Resume' : 'Stop Service', style: const TextStyle(fontSize: 12)),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final chosen = await showDialog<String>(
+                        context: context,
+                        builder: (ctx) => SimpleDialog(
+                          title: Text('Theme for $email', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                          children: AccentPreset.values.map((p) {
+                            final sel = p.name == assignedTheme;
+                            return SimpleDialogOption(
+                              onPressed: () => Navigator.pop(ctx, p.name),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 18,
+                                    height: 18,
+                                    decoration: BoxDecoration(color: p.swatch, shape: BoxShape.circle),
+                                    child: sel ? const Icon(Icons.check_rounded, size: 12, color: Colors.white) : null,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Text(
+                                    '${p.label}${p == AccentPreset.auto ? ' (Role default)' : ''}',
+                                    style: TextStyle(fontWeight: sel ? FontWeight.w800 : FontWeight.w500),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      );
+                      if (chosen == null) return;
+                      try {
+                        await widget.api.adminSetUserTheme(id, chosen);
+                        _snack("Assigned '$chosen' theme to $email");
+                        await _loadAll();
+                        if (isSelf) {
+                          await widget.onServiceStateChanged?.call();
+                        }
+                      } catch (e) {
+                        _snack(e.toString());
+                      }
+                    },
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: themePreset.swatch,
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      minimumSize: Size.zero,
+                    ),
+                    icon: Icon(Icons.palette_rounded, size: 14, color: themePreset.swatch),
+                    label: Text(themePreset.label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                   ),
                   OutlinedButton(
                     onPressed: () => _resetUserPassword(id, email),

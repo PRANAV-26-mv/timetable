@@ -96,7 +96,10 @@ const AdminView = (() => {
               ${u.service_paused ? `<span class="badge badge-red" style="margin-top:4px;">Paused</span>` : ""}
             </td>
             <td>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                <select aria-label="Assign colour theme for ${escHtml(u.email)}" data-theme-select="${u.id}" data-theme-email="${escHtml(u.email)}" style="padding:4px 8px;border-radius:10px;border:1px solid var(--border-ink);font-size:0.75rem;font-weight:600;">
+                  ${["auto","daymark","ocean","emerald","rose","sunset"].map((t) => `<option value="${t}" ${(u.assigned_theme || "auto") === t ? "selected" : ""}>Theme: ${t.charAt(0).toUpperCase() + t.slice(1)}</option>`).join("")}
+                </select>
                 ${isSelf ? "" : `<button type="button" class="btn btn-primary" style="padding:5px 10px;font-size:0.75rem;" data-apply-tt="${u.id}" data-apply-email="${escHtml(u.email)}">Apply TT</button>`}
                 <button type="button" class="btn btn-glass" style="padding:5px 10px;font-size:0.75rem;" data-reset-pw="${u.id}" data-reset-email="${escHtml(u.email)}">Reset PW</button>
                 ${
@@ -112,6 +115,21 @@ const AdminView = (() => {
         `;
       })
       .join("");
+
+    tbody.querySelectorAll("[data-theme-select]").forEach((sel) =>
+      sel.addEventListener("change", async () => {
+        const email = sel.dataset.themeEmail;
+        try {
+          await API.patch(`/api/admin/users/${sel.dataset.themeSelect}/theme`, { theme: sel.value });
+          showToast(`Assigned '${sel.value}' theme to ${email}.`, "success");
+          if (App.getUser()?.email?.toLowerCase() === email.toLowerCase()) {
+            await App.refreshMe();
+          }
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      })
+    );
 
     tbody.querySelectorAll("[data-apply-tt]").forEach((btn) =>
       btn.addEventListener("click", async () => {

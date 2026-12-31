@@ -6,6 +6,7 @@ const App = (() => {
     currentUser = user;
     if (!user) {
       document.documentElement.dataset.role = "student";
+      delete document.documentElement.dataset.themePreset;
       return;
     }
     document.documentElement.dataset.role = user.is_super_admin
@@ -13,6 +14,12 @@ const App = (() => {
       : user.is_admin
       ? "admin"
       : "student";
+    const assignedTheme = (user.assigned_theme || "auto").toLowerCase();
+    if (assignedTheme && assignedTheme !== "auto") {
+      document.documentElement.dataset.themePreset = assignedTheme;
+    } else {
+      delete document.documentElement.dataset.themePreset;
+    }
     API.setCachedUser(user);
     document.getElementById("sidebar-user-name").textContent = user.name;
     document.getElementById("sidebar-user-email").textContent = user.email;

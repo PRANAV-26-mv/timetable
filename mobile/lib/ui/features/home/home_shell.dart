@@ -175,7 +175,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       }
 
       await widget.cache.saveUser(freshUser);
-      AppTheme.setRole(isSuperAdmin: freshUser.isSuperAdmin, isAdmin: freshUser.isAdmin);
+      AppTheme.setRole(
+        isSuperAdmin: freshUser.isSuperAdmin,
+        isAdmin: freshUser.isAdmin,
+        assignedTheme: freshUser.assignedTheme,
+      );
       await widget.cache.saveDashboard(freshDash.rawJson);
       await widget.cache.saveSettings(freshSettings);
 
@@ -425,6 +429,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       onGoSettings: () => _navigateTo(3),
       onGoHistory: () => _navigateTo(4),
       onGoAdmin: _user.canShareTimetable ? () => _navigateTo(5) : null,
+      onSetOwnTheme: _user.isSuperAdmin
+          ? (themeKey) async {
+              await widget.api.adminSetUserTheme(_user.id, themeKey);
+              await _syncFromBackend();
+            }
+          : null,
       onLogout: _logout,
     );
   }
