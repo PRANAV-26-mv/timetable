@@ -93,7 +93,7 @@ class _SmartTimetableAppState extends State<SmartTimetableApp> {
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: AppTheme.themeModeNotifier,
       builder: (context, themeMode, _) => MaterialApp(
-      title: 'Smart Timetable AI · GVN',
+      title: 'Smart Time',
       debugShowCheckedModeBanner: false,
       themeMode: themeMode,
       theme: AppTheme.lightTheme,
