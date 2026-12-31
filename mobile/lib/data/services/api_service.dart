@@ -247,6 +247,13 @@ class ApiService {
     return list.cast<Map<String, dynamic>>();
   }
 
+  Future<void> adminDeleteAnnouncement(int id) async {
+    final resp = await http
+        .delete(Uri.parse('$_baseUrl/api/admin/announcements/$id'), headers: _headers())
+        .timeout(const Duration(seconds: 12));
+    _handleResponse(resp);
+  }
+
   Future<Map<String, dynamic>> adminBroadcast({
     required String title,
     required String message,

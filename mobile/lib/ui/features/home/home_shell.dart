@@ -217,13 +217,15 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
       try {
         final anns = await widget.api.fetchAnnouncements();
+        final prefs = await SharedPreferences.getInstance();
+        final dismissedList = prefs.getStringList('st_dismissed_announcements') ?? const <String>[];
+        final dismissedIds = dismissedList.map((e) => int.tryParse(e) ?? -1).toSet();
         if (anns.isNotEmpty) {
-          final prefs = await SharedPreferences.getInstance();
           final lastSeenId = prefs.getInt('st_last_broadcast_id') ?? 0;
           final newestId = (anns.first['id'] as num?)?.toInt() ?? 0;
           if (newestId > lastSeenId) {
             await prefs.setInt('st_last_broadcast_id', newestId);
-            if (lastSeenId > 0) {
+            if (lastSeenId > 0 && !dismissedIds.contains(newestId)) {
               await NotificationService.instance.showBroadcastNotification(
                 id: newestId,
                 title: anns.first['title'] as String? ?? 'Announcement',
@@ -232,7 +234,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             }
           }
         }
-        if (mounted) setState(() => _announcements = anns);
+        final visible = anns.where((a) => !dismissedIds.contains((a['id'] as num?)?.toInt() ?? -1)).toList();
+        if (mounted) setState(() => _announcements = visible);
       } catch (_) {}
 
       final totalPending = await NotificationService.instance.pendingCount();
@@ -312,6 +315,31 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     try {
       await widget.api.toggleReminder(item.id, active);
       await _syncFromBackend();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+    }
+  }
+
+  Future<void> _dismissAnnouncement(int id) async {
+    setState(() {
+      _announcements = _announcements.where((a) => ((a['id'] as num?)?.toInt() ?? -1) != id).toList();
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final current = (prefs.getStringList('st_dismissed_announcements') ?? const <String>[]).toSet();
+    current.add(id.toString());
+    await prefs.setStringList('st_dismissed_announcements', current.toList());
+    await NotificationService.instance.cancelBroadcastNotification(id);
+  }
+
+  Future<void> _deleteAnnouncementForAll(int id) async {
+    try {
+      await widget.api.adminDeleteAnnouncement(id);
+      await _dismissAnnouncement(id);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Announcement deleted for everyone.')),
+        );
+      }
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
     }
@@ -418,6 +446,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         onAddReminder: _openAddReminder,
         onToggleReminder: _toggleReminder,
         onDeleteReminder: _deleteReminder,
+        onDismissAnnouncement: _dismissAnnouncement,
+        onDeleteAnnouncementForAll: _user.isSuperAdmin ? _deleteAnnouncementForAll : null,
       ),
       WeeklyScreen(
         api: widget.api,

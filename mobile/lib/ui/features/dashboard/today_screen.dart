@@ -24,6 +24,8 @@ class TodayScreen extends StatelessWidget {
     this.onAddReminder,
     this.onToggleReminder,
     this.onDeleteReminder,
+    this.onDismissAnnouncement,
+    this.onDeleteAnnouncementForAll,
   });
 
   final UserProfile? user;
@@ -40,6 +42,8 @@ class TodayScreen extends StatelessWidget {
   final VoidCallback? onAddReminder;
   final void Function(CustomReminderItem item, bool active)? onToggleReminder;
   final void Function(CustomReminderItem item)? onDeleteReminder;
+  final void Function(int id)? onDismissAnnouncement;
+  final void Function(int id)? onDeleteAnnouncementForAll;
 
   ({ClassSession cls, bool ongoing, double progress, int minsLeft, int minsUntil})? _resolveLiveClass() {
     final classes = dashboard?.today.classes ?? [];
@@ -176,39 +180,79 @@ class TodayScreen extends StatelessWidget {
             ),
 
           if (announcements.isNotEmpty)
-            ...announcements.take(2).map(
-              (a) => Padding(
+            ...announcements.take(3).map((a) {
+              final annId = (a['id'] as num?)?.toInt() ?? 0;
+              return Padding(
                 padding: const EdgeInsets.only(bottom: 10),
-                child: GlassCard(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                  borderRadius: 16,
-                  borderColor: AppTheme.accent.withValues(alpha: 0.45),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(Icons.campaign_rounded, size: 20, color: AppTheme.accent),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              a['title'] as String? ?? 'Announcement',
-                              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              a['message'] as String? ?? '',
-                              style: TextStyle(fontSize: 12.2, color: AppTheme.inkMuted(context)),
-                            ),
-                          ],
+                child: Dismissible(
+                  key: ValueKey('ann_$annId'),
+                  direction: DismissDirection.horizontal,
+                  onDismissed: (_) => onDismissAnnouncement?.call(annId),
+                  background: Container(
+                    alignment: Alignment.centerLeft,
+                    padding: const EdgeInsets.only(left: 18),
+                    decoration: BoxDecoration(
+                      color: AppTheme.redSoft,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: const Icon(Icons.close_rounded, color: AppTheme.red),
+                  ),
+                  secondaryBackground: Container(
+                    alignment: Alignment.centerRight,
+                    padding: const EdgeInsets.only(right: 18),
+                    decoration: BoxDecoration(
+                      color: AppTheme.redSoft,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: const Icon(Icons.close_rounded, color: AppTheme.red),
+                  ),
+                  child: GlassCard(
+                    padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+                    borderRadius: 16,
+                    borderColor: AppTheme.accent.withValues(alpha: 0.45),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Icon(Icons.campaign_rounded, size: 20, color: AppTheme.accent),
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                a['title'] as String? ?? 'Announcement',
+                                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                a['message'] as String? ?? '',
+                                style: TextStyle(fontSize: 12.2, color: AppTheme.inkMuted(context)),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (user?.isSuperAdmin == true && onDeleteAnnouncementForAll != null)
+                          IconButton(
+                            tooltip: 'Delete for all users',
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(Icons.delete_outline_rounded, size: 18, color: AppTheme.red),
+                            onPressed: () => onDeleteAnnouncementForAll!(annId),
+                          ),
+                        IconButton(
+                          tooltip: 'Dismiss',
+                          visualDensity: VisualDensity.compact,
+                          icon: const Icon(Icons.close_rounded, size: 18, color: AppTheme.textMuted),
+                          onPressed: () => onDismissAnnouncement?.call(annId),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ),
+              );
+            }),
 
           if (!hasTimetable) ...[
             const SizedBox(height: 20),

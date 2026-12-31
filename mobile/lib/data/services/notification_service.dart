@@ -575,14 +575,37 @@ class NotificationService {
       id: 7000 + (id % 500),
       title: 'Announcement · $title',
       body: body,
-      notificationDetails: _classAlertDetails(
-        title: title,
-        subText: 'Broadcast',
-        body: body,
-        summaryText: 'Smart Timetable AI',
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(
+          _reminderChannelId,
+          _reminderChannelName,
+          channelDescription: 'Alerts and announcements from Smart Timetable AI.',
+          importance: Importance.high,
+          priority: Priority.high,
+          visibility: NotificationVisibility.public,
+          category: AndroidNotificationCategory.message,
+          color: _brandColor,
+          subText: 'Broadcast',
+          groupKey: _groupReminders,
+          autoCancel: true,
+          ongoing: false,
+          showWhen: true,
+          playSound: true,
+          enableVibration: true,
+          styleInformation: BigTextStyleInformation(
+            body,
+            contentTitle: title,
+            summaryText: 'Smart Timetable AI',
+          ),
+        ),
       ),
       payload: 'broadcast:$id',
     );
+  }
+
+  Future<void> cancelBroadcastNotification(int id) async {
+    await init();
+    await _plugin.cancel(id: 7000 + (id % 500));
   }
 
   Future<int> pendingCount() async {

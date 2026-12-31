@@ -253,22 +253,62 @@ const Dashboard = (() => {
       .join("");
   }
 
+  const DISMISSED_ANN_KEY = "st_ai_dismissed_announcements";
+
+  function getDismissedAnns() {
+    try { return new Set(JSON.parse(localStorage.getItem(DISMISSED_ANN_KEY) || "[]")); } catch { return new Set(); }
+  }
+  function saveDismissedAnn(id) {
+    const s = getDismissedAnns();
+    s.add(Number(id));
+    try { localStorage.setItem(DISMISSED_ANN_KEY, JSON.stringify([...s].slice(-100))); } catch {}
+  }
+
   async function loadAnnouncements() {
     const box = document.getElementById("dashboard-announcements");
     if (!box) return;
     try {
-      const items = await API.get("/api/notifications/announcements");
+      const allItems = await API.get("/api/notifications/announcements");
+      const dismissed = getDismissedAnns();
+      const items = allItems.filter((a) => !dismissed.has(Number(a.id)));
       if (!items.length) {
+        box.innerHTML = "";
         box.classList.add("hidden");
         return;
       }
+      const user = App.getUser();
+      const isSuper = Boolean(user && user.is_super_admin);
       box.classList.remove("hidden");
-      box.innerHTML = items.slice(0, 2).map((a) => `
-        <div class="glass-card" style="padding:14px 18px;margin-bottom:8px;border-left:4px solid var(--accent);">
-          <strong>📢 ${escHtml(a.title)}</strong>
-          <div class="muted-text" style="margin-top:2px;">${escHtml(a.message)}</div>
+      box.innerHTML = items.slice(0, 3).map((a) => `
+        <div class="glass-card" style="padding:14px 18px;margin-bottom:8px;border-left:4px solid var(--accent);display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+          <div>
+            <strong>📢 ${escHtml(a.title)}</strong>
+            <div class="muted-text" style="margin-top:2px;">${escHtml(a.message)}</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-shrink:0;">
+            ${isSuper ? `<button type="button" class="btn btn-danger" style="padding:4px 9px;font-size:0.74rem;" data-del-ann="${a.id}" title="Delete for everyone">Delete</button>` : ""}
+            <button type="button" class="icon-btn icon-sm" data-dismiss-ann="${a.id}" aria-label="Dismiss announcement" title="Dismiss">✕</button>
+          </div>
         </div>
       `).join("");
+      box.querySelectorAll("[data-dismiss-ann]").forEach((btn) =>
+        btn.addEventListener("click", () => {
+          saveDismissedAnn(btn.dataset.dismissAnn);
+          loadAnnouncements();
+        })
+      );
+      box.querySelectorAll("[data-del-ann]").forEach((btn) =>
+        btn.addEventListener("click", async () => {
+          try {
+            await API.del(`/api/admin/announcements/${btn.dataset.delAnn}`);
+            saveDismissedAnn(btn.dataset.delAnn);
+            showToast("Announcement removed for everyone.", "success");
+            loadAnnouncements();
+          } catch (err) {
+            showToast(err.message, "error");
+          }
+        })
+      );
     } catch {
       box.classList.add("hidden");
     }

@@ -571,6 +571,19 @@ def admin_list_announcements(
     ]
 
 
+@router.delete("/announcements/{announcement_id}", status_code=status.HTTP_204_NO_CONTENT)
+def admin_delete_announcement(
+    announcement_id: int,
+    _admin: User = Depends(require_super_admin),
+    db: Session = Depends(get_db),
+) -> None:
+    row = db.get(Announcement, announcement_id)
+    if not row:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Announcement not found.")
+    db.delete(row)
+    db.commit()
+
+
 @router.post("/broadcast", status_code=status.HTTP_201_CREATED)
 def admin_broadcast_announcement(
     payload: BroadcastRequest,

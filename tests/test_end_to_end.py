@@ -831,7 +831,14 @@ def test_complete_end_to_end_workflow(client_and_db):
 
     # Targeted broadcast visible ONLY to recipients (+ super admin)
     anns = client.get("/api/notifications/announcements", headers=headers).json()
-    assert any(a["title"] == "Rain Holiday" for a in anns)
+    rain_ann = next(a for a in anns if a["title"] == "Rain Holiday")
+
+    # Non-super-admin cannot delete announcement globally
+    assert client.delete(f"/api/admin/announcements/{rain_ann['id']}", headers=headers).status_code == 403
+    # Super Admin deletes announcement globally so it disappears from everyone's home screen
+    assert client.delete(f"/api/admin/announcements/{rain_ann['id']}", headers=admin_headers).status_code == 204
+    anns_after = client.get("/api/notifications/announcements", headers=headers).json()
+    assert all(a["id"] != rain_ann["id"] for a in anns_after)
 
     assert client.delete(
         "/api/notifications/device-token",
