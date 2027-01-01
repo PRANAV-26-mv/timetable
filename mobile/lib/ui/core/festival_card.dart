@@ -202,7 +202,7 @@ class _FestivalBannerCardState extends State<FestivalBannerCard> with SingleTick
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        launchFestivalEffect(context, widget.festival.effectType, accent: widget.festival.accentColor);
+        launchFestivalEffect(context, widget.festival.effectType, accent: widget.festival.accentColor, withSound: false);
       }
     });
   }
@@ -470,18 +470,22 @@ class _FestBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 13, color: fg),
-            const SizedBox(width: 4),
-            Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: fg)),
-          ],
+    return Material(
+      color: bg,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 13.5, color: fg),
+              const SizedBox(width: 4),
+              Text(label, style: TextStyle(fontSize: 11.2, fontWeight: FontWeight.w800, color: fg)),
+            ],
+          ),
         ),
       ),
     );

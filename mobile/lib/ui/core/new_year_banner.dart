@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../data/services/android_system_service.dart';
+
 /// Returns the celebration year if current IST date is within Dec 31 – Jan 7, else null.
 int? activeNewYearCelebrationYear() {
   final nowIst = DateTime.now().toUtc().add(const Duration(hours: 5, minutes: 30));
@@ -15,6 +17,7 @@ int? activeNewYearCelebrationYear() {
 /// Launches a lightweight, non-blocking full-screen triple firework + confetti burst
 /// using pure Canvas painting (0 KB images, 60/120fps).
 void launchNewYearFireworksOverlay(BuildContext context) {
+  AndroidSystemService().playSound('celebrate');
   final overlay = Overlay.maybeOf(context);
   if (overlay == null) return;
   late OverlayEntry entry;

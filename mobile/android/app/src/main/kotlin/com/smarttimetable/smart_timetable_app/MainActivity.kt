@@ -4,6 +4,8 @@ import android.app.AlarmManager
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
@@ -154,6 +156,45 @@ class MainActivity : FlutterActivity() {
                         val mode = call.argument<String>("mode") ?: "rich"
                         RichNotificationHelper.setActiveStyleMode(this, mode)
                         result.success(true)
+                    }
+
+                    "playFxSound" -> {
+                        val kind = call.argument<String>("kind") ?: "click"
+                        result.success(true) // return immediately so UI never blocks
+                        val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                        if (am.ringerMode == AudioManager.RINGER_MODE_NORMAL) {
+                            Thread {
+                                try {
+                                    val tg = ToneGenerator(AudioManager.STREAM_MUSIC, 65)
+                                    when (kind) {
+                                        "celebrate" -> {
+                                            tg.startTone(ToneGenerator.TONE_PROP_ACK, 90)
+                                            Thread.sleep(95)
+                                            tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 130)
+                                            Thread.sleep(150)
+                                        }
+                                        "level_up" -> {
+                                            tg.startTone(ToneGenerator.TONE_PROP_ACK, 80)
+                                            Thread.sleep(85)
+                                            tg.startTone(ToneGenerator.TONE_PROP_BEEP, 80)
+                                            Thread.sleep(85)
+                                            tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 180)
+                                            Thread.sleep(200)
+                                        }
+                                        "water" -> {
+                                            tg.startTone(ToneGenerator.TONE_PROP_BEEP, 85)
+                                            Thread.sleep(100)
+                                        }
+                                        else -> {
+                                            tg.startTone(ToneGenerator.TONE_PROP_ACK, 55)
+                                            Thread.sleep(70)
+                                        }
+                                    }
+                                    tg.release()
+                                } catch (_: Exception) {
+                                }
+                            }.start()
+                        }
                     }
 
                     else -> result.notImplemented()

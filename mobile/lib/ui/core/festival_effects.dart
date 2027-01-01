@@ -1,14 +1,20 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../data/models/festival_garden_models.dart';
+import '../../data/services/android_system_service.dart';
 
 /// Launches a battery-efficient full-screen overlay matching any Festival Mode effect:
 /// `fireworks`, `confetti`, `snow`, `petals`, `lanterns`, `sparkles`.
 /// Automatically respects the user's "Festive Animations" toggle!
-void launchFestivalEffect(BuildContext context, String effectType, {Color accent = const Color(0xFFFFD670)}) {
+void launchFestivalEffect(BuildContext context, String effectType, {Color accent = const Color(0xFFFFD670), bool withSound = true}) {
   if (!FestivalGardenCache.animationsEnabled.value || effectType == 'none') return;
+  if (withSound) {
+    HapticFeedback.lightImpact();
+    AndroidSystemService().playSound('celebrate');
+  }
   final overlay = Overlay.maybeOf(context);
   if (overlay == null) return;
   late OverlayEntry entry;

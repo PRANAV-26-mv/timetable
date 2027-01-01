@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../data/models/festival_garden_models.dart';
+import '../../../data/services/android_system_service.dart';
 import '../../../data/services/api_service.dart';
 import '../../core/festival_effects.dart';
 import '../../core/garden_card.dart';
@@ -65,7 +66,10 @@ class _GardenScreenState extends State<GardenScreen> {
 
   Future<void> _doAction(String action, String label) async {
     if (_busy) return;
-    HapticFeedback.mediumImpact();
+    // Instant tactile, audio & visual feedback BEFORE waiting for network!
+    HapticFeedback.lightImpact();
+    AndroidSystemService().playSound('water');
+    launchFestivalEffect(context, 'petals', withSound: false);
     setState(() => _busy = true);
     try {
       final res = await widget.api.performGardenAction(action, note: label);
@@ -77,18 +81,21 @@ class _GardenScreenState extends State<GardenScreen> {
       final leveled = res['leveled_up'] == true;
       final xp = (res['xp_delta'] as num?)?.toInt() ?? 0;
       if (mounted) {
-        if (leveled || xp > 0) {
-          launchFestivalEffect(context, leveled ? 'fireworks' : 'petals');
+        if (leveled) {
+          AndroidSystemService().playSound('level_up');
+          launchFestivalEffect(context, 'fireworks', withSound: false);
         }
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              leveled
-                  ? 'Milestone reached! Your plant grew into ${res['stage_name']}!'
-                  : (xp > 0 ? '+$xp XP earned!' : (res['message'] as String? ?? 'Done')),
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                leveled
+                    ? 'Milestone reached! Your plant grew into ${res['stage_name']}!'
+                    : (xp > 0 ? '+$xp XP earned!' : (res['message'] as String? ?? 'Done')),
+              ),
             ),
-          ),
-        );
+          );
       }
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));

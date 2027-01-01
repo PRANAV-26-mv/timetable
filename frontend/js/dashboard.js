@@ -386,7 +386,31 @@ const Dashboard = (() => {
     }
   }
 
+  function playWebCelebrateChime() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = new AC();
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.value = freq;
+        const start = ctx.currentTime + i * 0.08;
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.exponentialRampToValueAtTime(0.14, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.28);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.3);
+      });
+    } catch {}
+  }
+
   function launchNewYearConfetti() {
+    playWebCelebrateChime();
     const colors = ["#ffd670", "#ff8fa3", "#9b87ff", "#6ee7b7", "#ffffff", "#ffb703", "#60a5fa"];
     // 1. Falling celebration ribbons
     for (let i = 0; i < 42; i++) {

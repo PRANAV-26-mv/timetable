@@ -192,4 +192,11 @@ class AndroidSystemService {
       await _channel.invokeMethod('setNotificationStyleMode', {'mode': mode});
     } catch (_) {}
   }
+
+  /// Zero-latency native Android sound effect (`click`, `water`, `celebrate`, `level_up`).
+  /// Automatically respects device Silent / Vibrate ringer mode.
+  void playSound(String kind) {
+    if (!Platform.isAndroid) return;
+    _channel.invokeMethod('playFxSound', {'kind': kind}).ignore();
+  }
 }
