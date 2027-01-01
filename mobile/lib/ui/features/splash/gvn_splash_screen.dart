@@ -35,6 +35,11 @@ class _GvnSplashScreenState extends State<GvnSplashScreen> with TickerProviderSt
     _bgZoom = Tween<double>(begin: 1.08, end: 1.0).animate(
       CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic),
     );
+    if (activeNewYearCelebrationYear() != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) launchNewYearFireworksOverlay(context);
+      });
+    }
   }
 
   @override

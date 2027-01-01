@@ -387,16 +387,40 @@ const Dashboard = (() => {
   }
 
   function launchNewYearConfetti() {
-    const colors = ["#ffd670", "#ff8fa3", "#9b87ff", "#6ee7b7", "#ffffff", "#ffb703"];
+    const colors = ["#ffd670", "#ff8fa3", "#9b87ff", "#6ee7b7", "#ffffff", "#ffb703", "#60a5fa"];
+    // 1. Falling celebration ribbons
     for (let i = 0; i < 42; i++) {
       const el = document.createElement("span");
       el.className = "ny-confetti-piece";
       el.style.left = `${Math.random() * 100}vw`;
       el.style.background = colors[i % colors.length];
-      el.style.animationDelay = `${Math.random() * 0.4}s`;
+      el.style.animationDelay = `${Math.random() * 0.45}s`;
       document.body.appendChild(el);
-      setTimeout(() => el.remove(), 2200);
+      setTimeout(() => el.remove(), 2500);
     }
+    // 2. Triple radial firework bursts
+    const centers = [
+      [25, 26],
+      [75, 22],
+      [50, 38],
+    ];
+    centers.forEach(([cx, cy], bIdx) => {
+      setTimeout(() => {
+        for (let j = 0; j < 20; j++) {
+          const angle = (j / 20) * Math.PI * 2;
+          const dist = 65 + Math.random() * 95;
+          const sp = document.createElement("span");
+          sp.className = "ny-firework-spark";
+          sp.style.left = `${cx}vw`;
+          sp.style.top = `${cy}vh`;
+          sp.style.background = colors[(j + bIdx) % colors.length];
+          sp.style.setProperty("--dx", `${Math.cos(angle) * dist}px`);
+          sp.style.setProperty("--dy", `${Math.sin(angle) * dist}px`);
+          document.body.appendChild(sp);
+          setTimeout(() => sp.remove(), 1250);
+        }
+      }, bIdx * 240);
+    });
   }
 
   function initNewYearBanner() {
