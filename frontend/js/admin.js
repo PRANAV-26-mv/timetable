@@ -546,7 +546,10 @@ const AdminView = (() => {
             headers: { Authorization: `Bearer ${API.getToken()}` },
             body: fd,
           });
-          if (!resp.ok) throw new Error("Festival saved, but banner upload failed.");
+          if (!resp.ok) {
+            const errJson = await resp.json().catch(() => ({}));
+            throw new Error(errJson.detail || `Banner upload failed (HTTP ${resp.status}).`);
+          }
         }
         e.target.reset();
         showToast("Festival poster saved & scheduled!", "success");

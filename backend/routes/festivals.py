@@ -35,7 +35,7 @@ from backend.utils.time_utils import today_iso
 
 router = APIRouter(prefix="/api/festivals", tags=["Festival Mode"])
 
-MAX_BANNER_BYTES = 1_500_000
+MAX_BANNER_BYTES = 10_000_000  # 10 MB upload limit; auto-compressed to crisp WebP in DB
 
 
 class FestivalCreateUpdate(BaseModel):
@@ -288,29 +288,63 @@ async def admin_upload_festival_banner(
     _admin: User = Depends(require_super_admin),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
+    import io
+    from pathlib import Path
+
     fest = db.get(FestivalConfig, festival_id)
     if not fest:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Festival not found.")
-    ctype = (file.content_type or "image/webp").lower()
-    if ctype not in {"image/png", "image/jpeg", "image/jpg", "image/webp"}:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Only PNG, JPEG, or WebP images are supported.")
-    raw = await file.read()
-    if not raw or len(raw) > MAX_BANNER_BYTES:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Banner must be between 1 byte and 1.5 MB.")
 
-    b64 = base64.b64encode(raw).decode("ascii")
+    raw = await file.read()
+    if not raw:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded image file is empty.")
+    if len(raw) > MAX_BANNER_BYTES:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Image too large (max 10 MB).")
+
+    # Detect & validate real image bytes (handles Flutter's application/octet-stream MIME cleanly!)
+    ext = Path(file.filename or "").suffix.lower()
+    ctype_in = (file.content_type or "").lower()
+    stored_ctype = "image/webp"
+    stored_bytes = raw
+    try:
+        from PIL import Image, ImageOps
+
+        img = Image.open(io.BytesIO(raw))
+        img = ImageOps.exif_transpose(img)
+        if img.mode in ("RGBA", "LA", "P"):
+            img = img.convert("RGBA")
+        else:
+            img = img.convert("RGB")
+        img.thumbnail((1280, 1280), Image.Resampling.LANCZOS)
+        buf = io.BytesIO()
+        img.save(buf, format="WEBP", quality=82, method=4)
+        stored_bytes = buf.getvalue()
+        stored_ctype = "image/webp"
+    except Exception as exc:
+        if ext in {".png", ".jpg", ".jpeg", ".webp"} or ctype_in in {"image/png", "image/jpeg", "image/jpg", "image/webp"}:
+            stored_ctype = "image/png" if ext == ".png" else ("image/webp" if ext == ".webp" else "image/jpeg")
+        else:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Please upload a valid PNG, JPEG, or WebP image.",
+            ) from exc
+
+    b64 = base64.b64encode(stored_bytes).decode("ascii")
     existing = db.get(FestivalBannerBlob, festival_id)
     if existing:
-        existing.content_type = "image/jpeg" if ctype == "image/jpg" else ctype
+        existing.content_type = stored_ctype
         existing.data_base64 = b64
     else:
         db.add(
             FestivalBannerBlob(
                 festival_id=festival_id,
-                content_type="image/jpeg" if ctype == "image/jpg" else ctype,
+                content_type=stored_ctype,
                 data_base64=b64,
             )
         )
-    fest.banner_url = f"/api/festivals/{festival_id}/banner"
+    # Cache-busting query string ensures APK & browser immediately show newly replaced banners
+    import time
+
+    fest.banner_url = f"/api/festivals/{festival_id}/banner?v={int(time.time())}"
     db.commit()
-    return {"status": "uploaded", "banner_url": fest.banner_url, "size_bytes": len(raw)}
+    return {"status": "uploaded", "banner_url": fest.banner_url, "size_bytes": len(stored_bytes)}
