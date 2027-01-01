@@ -679,4 +679,177 @@ class ApiService {
         .timeout(const Duration(seconds: 30));
     return _handleResponse(resp) as Map<String, dynamic>;
   }
+
+  // --- Festival Mode ---
+  String resolveMediaUrl(String relativeOrFull) {
+    if (relativeOrFull.isEmpty) return '';
+    if (relativeOrFull.startsWith('http://') || relativeOrFull.startsWith('https://')) {
+      return relativeOrFull;
+    }
+    return '$_baseUrl$relativeOrFull';
+  }
+
+  Future<Map<String, dynamic>> fetchActiveFestival() async {
+    final resp = await http
+        .get(Uri.parse('$_baseUrl/api/festivals/active'), headers: _headers())
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(resp) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> claimFestivalGift(int festivalId) async {
+    final resp = await http
+        .post(Uri.parse('$_baseUrl/api/festivals/$festivalId/claim-gift'), headers: _headers())
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(resp) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> adminListFestivals() async {
+    final resp = await http
+        .get(Uri.parse('$_baseUrl/api/festivals/admin/all'), headers: _headers())
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(resp) as Map<String, dynamic>;
+  }
+
+  Future<void> adminToggleFestivalMode(bool enabled) async {
+    final resp = await http
+        .put(
+          Uri.parse('$_baseUrl/api/festivals/admin/mode'),
+          headers: _headers(),
+          body: jsonEncode({'enabled': enabled}),
+        )
+        .timeout(const Duration(seconds: 15));
+    _handleResponse(resp);
+  }
+
+  Future<Map<String, dynamic>> adminSaveFestival(Map<String, dynamic> payload, {int? id}) async {
+    final uri = Uri.parse(id == null ? '$_baseUrl/api/festivals/admin' : '$_baseUrl/api/festivals/admin/$id');
+    final resp = id == null
+        ? await http.post(uri, headers: _headers(), body: jsonEncode(payload)).timeout(const Duration(seconds: 20))
+        : await http.put(uri, headers: _headers(), body: jsonEncode(payload)).timeout(const Duration(seconds: 20));
+    return _handleResponse(resp) as Map<String, dynamic>;
+  }
+
+  Future<void> adminDeleteFestival(int id) async {
+    final resp = await http
+        .delete(Uri.parse('$_baseUrl/api/festivals/admin/$id'), headers: _headers())
+        .timeout(const Duration(seconds: 15));
+    _handleResponse(resp);
+  }
+
+  Future<Map<String, dynamic>> adminUploadFestivalBanner(int id, File file) async {
+    final req = http.MultipartRequest('POST', Uri.parse('$_baseUrl/api/festivals/admin/$id/banner'));
+    if (_token != null && _token!.isNotEmpty) {
+      req.headers['Authorization'] = 'Bearer $_token';
+    }
+    req.files.add(await http.MultipartFile.fromPath('file', file.path));
+    final streamed = await req.send().timeout(const Duration(seconds: 40));
+    final resp = await http.Response.fromStream(streamed);
+    return _handleResponse(resp) as Map<String, dynamic>;
+  }
+
+  // --- Grow With Time & Future Me Time Capsule ---
+  Future<Map<String, dynamic>> fetchMyGarden() async {
+    final resp = await http
+        .get(Uri.parse('$_baseUrl/api/garden/me'), headers: _headers())
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(resp) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> performGardenAction(String action, {String note = ''}) async {
+    final resp = await http
+        .post(
+          Uri.parse('$_baseUrl/api/garden/action'),
+          headers: _headers(),
+          body: jsonEncode({'action': action, 'note': note}),
+        )
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(resp) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> customizeGarden({String? plantType, String? plantName, String? gardenStyle}) async {
+    final body = <String, dynamic>{};
+    if (plantType != null) body['plant_type'] = plantType;
+    if (plantName != null) body['plant_name'] = plantName;
+    if (gardenStyle != null) body['garden_style'] = gardenStyle;
+    final resp = await http
+        .put(
+          Uri.parse('$_baseUrl/api/garden/customize'),
+          headers: _headers(),
+          body: jsonEncode(body),
+        )
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(resp) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> completeGardenChallenge(int id) async {
+    final resp = await http
+        .post(Uri.parse('$_baseUrl/api/garden/challenges/$id/complete'), headers: _headers())
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(resp) as Map<String, dynamic>;
+  }
+
+  Future<List<Map<String, dynamic>>> fetchTimeCapsules() async {
+    final resp = await http
+        .get(Uri.parse('$_baseUrl/api/garden/capsules'), headers: _headers())
+        .timeout(const Duration(seconds: 15));
+    final list = _handleResponse(resp) as List<dynamic>;
+    return list.cast<Map<String, dynamic>>();
+  }
+
+  Future<Map<String, dynamic>> createTimeCapsule({
+    required String title,
+    required String message,
+    required String unlockDate,
+  }) async {
+    final resp = await http
+        .post(
+          Uri.parse('$_baseUrl/api/garden/capsules'),
+          headers: _headers(),
+          body: jsonEncode({'title': title, 'message': message, 'unlock_date': unlockDate}),
+        )
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(resp) as Map<String, dynamic>;
+  }
+
+  Future<void> deleteTimeCapsule(int id) async {
+    final resp = await http
+        .delete(Uri.parse('$_baseUrl/api/garden/capsules/$id'), headers: _headers())
+        .timeout(const Duration(seconds: 15));
+    _handleResponse(resp);
+  }
+
+  Future<Map<String, dynamic>> adminGetGrowRules() async {
+    final resp = await http
+        .get(Uri.parse('$_baseUrl/api/garden/admin/rules'), headers: _headers())
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(resp) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> adminSaveGrowRules(Map<String, dynamic> rules) async {
+    final resp = await http
+        .put(Uri.parse('$_baseUrl/api/garden/admin/rules'), headers: _headers(), body: jsonEncode(rules))
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(resp) as Map<String, dynamic>;
+  }
+
+  Future<List<Map<String, dynamic>>> adminListChallenges() async {
+    final resp = await http
+        .get(Uri.parse('$_baseUrl/api/garden/admin/challenges'), headers: _headers())
+        .timeout(const Duration(seconds: 15));
+    return (_handleResponse(resp) as List<dynamic>).cast<Map<String, dynamic>>();
+  }
+
+  Future<void> adminCreateChallenge(Map<String, dynamic> payload) async {
+    final resp = await http
+        .post(Uri.parse('$_baseUrl/api/garden/admin/challenges'), headers: _headers(), body: jsonEncode(payload))
+        .timeout(const Duration(seconds: 15));
+    _handleResponse(resp);
+  }
+
+  Future<void> adminDeleteChallenge(int id) async {
+    final resp = await http
+        .delete(Uri.parse('$_baseUrl/api/garden/admin/challenges/$id'), headers: _headers())
+        .timeout(const Duration(seconds: 15));
+    _handleResponse(resp);
+  }
 }

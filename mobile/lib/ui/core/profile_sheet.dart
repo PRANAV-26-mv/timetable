@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../data/models/festival_garden_models.dart';
 import '../../data/models/timetable_models.dart';
 import 'glass_widgets.dart';
 import 'theme.dart';
@@ -305,6 +306,32 @@ Future<void> showProfileSheet(
                             },
                           ),
                         ],
+                      ),
+                      const Divider(height: 18),
+                      ValueListenableBuilder<bool>(
+                        valueListenable: FestivalGardenCache.animationsEnabled,
+                        builder: (_, animOn, _) => Row(
+                          children: [
+                            const Icon(Icons.auto_awesome_rounded, size: 18, color: AppTheme.textMuted),
+                            const SizedBox(width: 8),
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('Festive Animations', style: TextStyle(fontSize: 12.8, fontWeight: FontWeight.w700)),
+                                  Text('Fireworks, petals & garden sway', style: TextStyle(fontSize: 10.8, color: AppTheme.textMuted)),
+                                ],
+                              ),
+                            ),
+                            Switch.adaptive(
+                              value: animOn,
+                              onChanged: (v) {
+                                HapticFeedback.selectionClick();
+                                FestivalGardenCache.setAnimationsEnabled(v);
+                              },
+                            ),
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 10),
                       if (user.isSuperAdmin) ...[

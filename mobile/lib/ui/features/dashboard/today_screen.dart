@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../../data/models/festival_garden_models.dart';
 import '../../../data/models/timetable_models.dart';
+import '../../../data/services/api_service.dart';
+import '../../core/festival_card.dart';
+import '../../core/garden_card.dart';
 import '../../core/glass_widgets.dart';
-import '../../core/new_year_banner.dart';
 import '../../core/profile_sheet.dart';
 import '../../core/reminders_sheet.dart';
 import '../../core/theme.dart';
@@ -28,6 +31,12 @@ class TodayScreen extends StatelessWidget {
     this.onDismissAnnouncement,
     this.onDeleteAnnouncementForAll,
     this.onOpenMessMenu,
+    this.api,
+    this.activeFestival,
+    this.garden,
+    this.onOpenGarden,
+    this.onFestivalUpdated,
+    this.onDismissFestival,
   });
 
   final UserProfile? user;
@@ -47,6 +56,12 @@ class TodayScreen extends StatelessWidget {
   final void Function(int id)? onDismissAnnouncement;
   final void Function(int id)? onDeleteAnnouncementForAll;
   final void Function(String mealType)? onOpenMessMenu;
+  final ApiService? api;
+  final FestivalData? activeFestival;
+  final GardenData? garden;
+  final VoidCallback? onOpenGarden;
+  final VoidCallback? onFestivalUpdated;
+  final VoidCallback? onDismissFestival;
 
   ({ClassSession cls, bool ongoing, double progress, int minsLeft, int minsUntil})? _resolveLiveClass() {
     final classes = dashboard?.today.classes ?? [];
@@ -187,7 +202,18 @@ class TodayScreen extends StatelessWidget {
           ),
           const SizedBox(height: 14),
 
-          const NewYearBanner(),
+          if (activeFestival != null && api != null)
+            FestivalBannerCard(
+              festival: activeFestival!,
+              api: api!,
+              onGiftClaimed: onFestivalUpdated,
+              onDismiss: onDismissFestival,
+            ),
+
+          if (garden != null && garden!.enabled && onOpenGarden != null) ...[
+            GrowWithTimeCard(garden: garden!, onTap: onOpenGarden!),
+            const SizedBox(height: 14),
+          ],
 
           if (isPaused)
             Padding(

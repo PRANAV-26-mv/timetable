@@ -423,38 +423,37 @@ const Dashboard = (() => {
     });
   }
 
-  function initNewYearBanner() {
+  async function initNewYearBanner() {
     const banner = document.getElementById("new-year-banner");
     if (!banner) return;
-    const istParts = new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Asia/Kolkata",
-      year: "numeric",
-      month: "numeric",
-      day: "numeric",
-    }).formatToParts(new Date());
-    const y = parseInt(istParts.find((p) => p.type === "year")?.value || "0", 10);
-    const m = parseInt(istParts.find((p) => p.type === "month")?.value || "0", 10);
-    const d = parseInt(istParts.find((p) => p.type === "day")?.value || "0", 10);
-    const nyYear = m === 12 && d === 31 ? y + 1 : m === 1 && d <= 7 ? y : 0;
-    if (!nyYear) {
-      banner.classList.add("hidden");
-      return;
-    }
-    const key = "daymark_ny_dismissed_year";
-    if (localStorage.getItem(key) === String(nyYear)) {
-      banner.classList.add("hidden");
-      return;
-    }
-    document.getElementById("ny-year-badge").textContent = String(nyYear);
-    document.getElementById("ny-title").textContent = `Happy New Year ${nyYear}! 🎉`;
-    banner.classList.remove("hidden");
-    if (!banner.dataset.bound) {
-      banner.dataset.bound = "1";
-      document.getElementById("ny-celebrate-btn")?.addEventListener("click", launchNewYearConfetti);
-      document.getElementById("ny-dismiss-btn")?.addEventListener("click", () => {
-        localStorage.setItem(key, String(nyYear));
+    try {
+      const res = await API.get("/api/festivals/active");
+      const fest = res && res.festival;
+      if (!fest) {
         banner.classList.add("hidden");
-      });
+        return;
+      }
+      const key = `daymark_fest_dismissed_${fest.id}`;
+      if (localStorage.getItem(key) === "1") {
+        banner.classList.add("hidden");
+        return;
+      }
+      banner.style.background = `linear-gradient(125deg, ${fest.primary_color} 0%, ${fest.secondary_color} 70%, ${fest.primary_color} 100%)`;
+      document.getElementById("ny-year-badge").textContent = (fest.category || "fest").replace(/_/g, " ").toUpperCase();
+      document.getElementById("ny-title").textContent = fest.wish_title || fest.name;
+      const subSpan = banner.querySelector(".ny-copy span");
+      if (subSpan && fest.wish_message) subSpan.textContent = fest.wish_message;
+      banner.classList.remove("hidden");
+      if (!banner.dataset.bound) {
+        banner.dataset.bound = "1";
+        document.getElementById("ny-celebrate-btn")?.addEventListener("click", launchNewYearConfetti);
+        document.getElementById("ny-dismiss-btn")?.addEventListener("click", () => {
+          localStorage.setItem(key, "1");
+          banner.classList.add("hidden");
+        });
+      }
+    } catch {
+      banner.classList.add("hidden");
     }
   }
 

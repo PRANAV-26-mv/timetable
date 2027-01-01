@@ -294,3 +294,137 @@ class MessMenuItem(Base):
     timing: Mapped[str] = mapped_column(String(48), default="", nullable=False)
     source_filename: Mapped[str] = mapped_column(String(255), default="", nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+
+
+class FestivalConfig(Base):
+    """Super Admin-controlled reusable Festival Mode campaign (zero APK rebuilds needed)."""
+
+    __tablename__ = "festivals"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    slug: Mapped[str] = mapped_column(String(80), unique=True, index=True, nullable=False)
+    category: Mapped[str] = mapped_column(String(32), default="custom", nullable=False)
+    is_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    start_date: Mapped[str] = mapped_column(String(10), nullable=False, index=True)  # YYYY-MM-DD (IST)
+    end_date: Mapped[str] = mapped_column(String(10), nullable=False, index=True)    # YYYY-MM-DD (IST)
+    priority: Mapped[int] = mapped_column(Integer, default=10, nullable=False)
+    primary_color: Mapped[str] = mapped_column(String(16), default="#1A103B", nullable=False)
+    secondary_color: Mapped[str] = mapped_column(String(16), default="#4833B5", nullable=False)
+    accent_color: Mapped[str] = mapped_column(String(16), default="#FFD670", nullable=False)
+    wish_title: Mapped[str] = mapped_column(String(160), nullable=False)
+    wish_message: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    greeting_card_body: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    notification_title: Mapped[str] = mapped_column(String(160), default="", nullable=False)
+    notification_body: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    effect_type: Mapped[str] = mapped_column(String(24), default="fireworks", nullable=False)
+    banner_url: Mapped[str] = mapped_column(String(500), default="", nullable=False)
+    show_countdown: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    gift_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    gift_title: Mapped[str] = mapped_column(String(120), default="Surprise Festival Gift", nullable=False)
+    gift_reward_xp: Mapped[int] = mapped_column(Integer, default=50, nullable=False)
+    gift_reward_badge: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    gift_reward_theme: Mapped[str] = mapped_column(String(32), default="", nullable=False)
+    garden_decor: Mapped[str] = mapped_column(String(32), default="lights", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+
+
+class FestivalBannerBlob(Base):
+    """Stores uploaded custom festival banner image bytes directly in DB (survives Render restarts)."""
+
+    __tablename__ = "festival_banners"
+
+    festival_id: Mapped[int] = mapped_column(Integer, ForeignKey("festivals.id", ondelete="CASCADE"), primary_key=True)
+    content_type: Mapped[str] = mapped_column(String(64), default="image/webp", nullable=False)
+    data_base64: Mapped[str] = mapped_column(Text, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+
+
+class FestivalGiftClaim(Base):
+    """Tracks one-time surprise gift box claims per student per festival."""
+
+    __tablename__ = "festival_gift_claims"
+    __table_args__ = (UniqueConstraint("user_id", "festival_id", name="uq_user_festival_gift"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    festival_id: Mapped[int] = mapped_column(Integer, ForeignKey("festivals.id", ondelete="CASCADE"), index=True, nullable=False)
+    claimed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class StudentGarden(Base):
+    """Grow With Time interactive virtual garden state per student."""
+
+    __tablename__ = "student_gardens"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), unique=True, index=True, nullable=False)
+    plant_type: Mapped[str] = mapped_column(String(32), default="cherry", nullable=False)
+    plant_name: Mapped[str] = mapped_column(String(60), default="My Daymark Tree", nullable=False)
+    garden_style: Mapped[str] = mapped_column(String(32), default="meadow", nullable=False)
+    xp: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    streak_days: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    last_checkin_date: Mapped[str] = mapped_column(String(10), default="", nullable=False)
+    last_attendance_date: Mapped[str] = mapped_column(String(10), default="", nullable=False)
+    goals_completed: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    assignments_completed: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    attendance_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    unlocked_plants: Mapped[str] = mapped_column(Text, default="cherry,lotus", nullable=False)
+    badges: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    unlocked_themes: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+
+
+class GardenActivityLog(Base):
+    """Audit trail of student's own XP events inside Grow With Time."""
+
+    __tablename__ = "garden_activity_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    action: Mapped[str] = mapped_column(String(32), nullable=False)
+    xp_delta: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    note: Mapped[str] = mapped_column(String(160), default="", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class TimeCapsule(Base):
+    """Future Me Time Capsule — STRICTLY PRIVATE to owner; NO admin read endpoints exist."""
+
+    __tablename__ = "time_capsules"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    title: Mapped[str] = mapped_column(String(120), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    unlock_date: Mapped[str] = mapped_column(String(10), nullable=False, index=True)  # YYYY-MM-DD (IST)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class GardenChallenge(Base):
+    """Super Admin-managed academic challenges rewarding XP & badges."""
+
+    __tablename__ = "garden_challenges"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    title: Mapped[str] = mapped_column(String(140), nullable=False)
+    description: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    xp_reward: Mapped[int] = mapped_column(Integer, default=35, nullable=False)
+    badge_key: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    due_date: Mapped[str] = mapped_column(String(10), default="", nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class ChallengeCompletion(Base):
+    """Tracks one-time completion of challenges per student."""
+
+    __tablename__ = "challenge_completions"
+    __table_args__ = (UniqueConstraint("user_id", "challenge_id", name="uq_user_challenge_done"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    challenge_id: Mapped[int] = mapped_column(Integer, ForeignKey("garden_challenges.id", ondelete="CASCADE"), index=True, nullable=False)
+    completed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)

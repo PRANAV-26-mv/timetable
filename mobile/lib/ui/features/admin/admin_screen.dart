@@ -9,6 +9,7 @@ import '../../../data/services/api_service.dart';
 import '../../core/glass_widgets.dart';
 import '../../core/mess_menu_sheet.dart';
 import '../../core/theme.dart';
+import 'admin_festival_garden_screen.dart';
 import 'admin_notification_studio_sheet.dart';
 
 class AdminScreen extends StatefulWidget {
@@ -593,6 +594,42 @@ class _AdminScreenState extends State<AdminScreen> {
                     children: [
                       Text('Notification Studio & Reports', style: TextStyle(fontSize: 13.8, fontWeight: FontWeight.w800)),
                       Text('Themes · templates · typed alerts · delivery stats', style: TextStyle(fontSize: 11.2, color: AppTheme.textMuted)),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_right_rounded),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+
+          // Super Admin Festival Mode & Grow With Time Studio
+          GlassCard(
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => AdminFestivalGardenScreen(api: widget.api),
+              ),
+            ),
+            padding: const EdgeInsets.all(14),
+            borderRadius: 18,
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(colors: [Color(0xFF4833B5), Color(0xFF8C3B75)]),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(Icons.celebration_rounded, color: Color(0xFFFFD670), size: 20),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Festival Mode & Grow Studio', style: TextStyle(fontSize: 13.8, fontWeight: FontWeight.w800)),
+                      Text('Banners · schedules · gift boxes · garden rules', style: TextStyle(fontSize: 11.2, color: AppTheme.textMuted)),
                     ],
                   ),
                 ),

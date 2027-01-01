@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'data/models/festival_garden_models.dart';
 import 'data/models/timetable_models.dart';
 import 'data/services/api_service.dart';
 import 'data/services/background_sync_service.dart';
@@ -16,6 +17,9 @@ Future<void> main() async {
   // Safe startup init so a transient plugin issue never freezes on launch
   try {
     await AppTheme.loadThemeMode();
+  } catch (_) {}
+  try {
+    await FestivalGardenCache.loadAnimationPref();
   } catch (_) {}
   try {
     await NotificationService.instance.init();

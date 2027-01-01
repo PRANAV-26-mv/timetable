@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../data/models/festival_garden_models.dart';
 import '../../../data/models/notification_studio_models.dart';
 import '../../../data/models/timetable_models.dart';
 import '../../../data/services/android_system_service.dart';
@@ -18,6 +19,7 @@ import '../../core/theme.dart';
 import '../../core/venue_detail_sheet.dart';
 import '../admin/admin_screen.dart';
 import '../dashboard/today_screen.dart';
+import '../garden/garden_screen.dart';
 import '../history/history_screen.dart';
 import '../settings/settings_screen.dart';
 import '../upload/upload_screen.dart';
@@ -53,6 +55,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   NotificationSettingsModel? _settings;
   List<CustomReminderItem> _reminders = [];
   List<Map<String, dynamic>> _announcements = [];
+  FestivalData? _activeFestival;
+  GardenData? _garden;
+  bool _festivalDismissed = false;
   Timer? _liveTicker;
   bool _isOffline = false;
   int _scheduledAlarmCount = 0;
@@ -99,10 +104,14 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     // 1. Load offline cache immediately for instant UI startup
     final cachedDash = await widget.cache.loadDashboard();
     final cachedSettings = await widget.cache.loadSettings();
+    final cachedFest = await FestivalGardenCache.loadFestival();
+    final cachedGarden = await FestivalGardenCache.loadGarden();
     if (mounted) {
       setState(() {
         _dashboard = cachedDash;
         _settings = cachedSettings;
+        _activeFestival = cachedFest;
+        _garden = cachedGarden;
       });
     }
 
@@ -213,6 +222,25 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       } else {
         count = await NotificationService.instance.pendingCount();
       }
+
+      // Sync remote Festival Mode & Grow With Time garden (offline-cached, zero APK rebuilds!)
+      try {
+        final festRes = await widget.api.fetchActiveFestival();
+        final festJson = festRes['festival'] as Map<String, dynamic>?;
+        await FestivalGardenCache.saveFestival(festJson);
+        if (mounted) {
+          setState(() {
+            _activeFestival = festJson != null ? FestivalData.fromJson(festJson) : null;
+          });
+        }
+      } catch (_) {}
+      try {
+        final gardenJson = await widget.api.fetchMyGarden();
+        await FestivalGardenCache.saveGarden(gardenJson);
+        if (mounted) {
+          setState(() => _garden = GardenData.fromJson(gardenJson));
+        }
+      } catch (_) {}
 
       // Always keep custom reminders & broadcast announcements synced
       try {
@@ -470,6 +498,19 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         onDismissAnnouncement: _dismissAnnouncement,
         onDeleteAnnouncementForAll: _user.isSuperAdmin ? _deleteAnnouncementForAll : null,
         onOpenMessMenu: (meal) => showMessMenuSheet(context, api: widget.api, initialMeal: meal),
+        api: widget.api,
+        activeFestival: _festivalDismissed ? null : _activeFestival,
+        garden: _garden,
+        onOpenGarden: () async {
+          await Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => GardenScreen(api: widget.api, initialGarden: _garden),
+            ),
+          );
+          if (mounted) _syncFromBackend();
+        },
+        onFestivalUpdated: _syncFromBackend,
+        onDismissFestival: () => setState(() => _festivalDismissed = true),
       ),
       WeeklyScreen(
         api: widget.api,
