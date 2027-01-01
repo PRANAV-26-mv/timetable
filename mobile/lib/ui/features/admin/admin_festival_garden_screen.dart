@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../../data/models/festival_garden_models.dart';
 import '../../../data/services/api_service.dart';
+import '../../core/festival_card.dart';
 import '../../core/glass_widgets.dart';
 import '../../core/theme.dart';
 
@@ -370,6 +371,24 @@ class _AdminFestivalGardenScreenState extends State<AdminFestivalGardenScreen> {
                               ),
                               const SizedBox(height: 4),
                               Text('${f.startDate} → ${f.endDate} · Decor: ${f.gardenDecor} · Gift: +${f.giftRewardXp} XP', style: const TextStyle(fontSize: 11.5, color: AppTheme.textMuted)),
+                              if (f.bannerUrl.isNotEmpty) ...[
+                                const SizedBox(height: 8),
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: Container(
+                                    width: double.infinity,
+                                    height: 140,
+                                    color: const Color(0x18000000),
+                                    child: Image.network(
+                                      widget.api.resolveMediaUrl(f.bannerUrl),
+                                      fit: BoxFit.contain,
+                                      errorBuilder: (_, _, _) => const Center(
+                                        child: Text('Banner preview unavailable', style: TextStyle(fontSize: 11.5, color: AppTheme.textMuted)),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                               const SizedBox(height: 8),
                               Wrap(
                                 spacing: 6,
@@ -381,6 +400,16 @@ class _AdminFestivalGardenScreenState extends State<AdminFestivalGardenScreen> {
                                     icon: const Icon(Icons.image_outlined, size: 15),
                                     label: const Text('Banner'),
                                   ),
+                                  if (f.bannerUrl.isNotEmpty)
+                                    OutlinedButton.icon(
+                                      onPressed: () => showFestivalCenterPopup(
+                                        context,
+                                        festival: f,
+                                        api: widget.api,
+                                      ),
+                                      icon: const Icon(Icons.visibility_outlined, size: 15),
+                                      label: const Text('Preview'),
+                                    ),
                                   OutlinedButton(
                                     style: OutlinedButton.styleFrom(foregroundColor: AppTheme.red),
                                     onPressed: () async {

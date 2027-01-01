@@ -64,19 +64,37 @@ Future<void> showFestivalCenterPopup(
                   Stack(
                     children: [
                       if (bannerUrl.isNotEmpty)
-                        Image.network(
-                          bannerUrl,
+                        Container(
                           width: double.infinity,
-                          fit: BoxFit.cover,
-                          loadingBuilder: (_, child, progress) => progress == null
-                              ? child
-                              : const SizedBox(
-                                  height: 220,
-                                  child: Center(child: CircularProgressIndicator(color: Colors.white)),
+                          constraints: BoxConstraints(
+                            maxHeight: MediaQuery.of(ctx).size.height * 0.56,
+                            minHeight: 160,
+                          ),
+                          color: const Color(0x44000000),
+                          child: Image.network(
+                            bannerUrl,
+                            width: double.infinity,
+                            fit: BoxFit.contain,
+                            filterQuality: FilterQuality.medium,
+                            loadingBuilder: (_, child, progress) => progress == null
+                                ? child
+                                : const SizedBox(
+                                    height: 220,
+                                    child: Center(child: CircularProgressIndicator(color: Colors.white)),
+                                  ),
+                            errorBuilder: (_, _, _) => const SizedBox(
+                              height: 140,
+                              child: Center(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.broken_image_outlined, color: Colors.white70, size: 42),
+                                    SizedBox(height: 6),
+                                    Text('Could not load poster', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                                  ],
                                 ),
-                          errorBuilder: (_, _, _) => const SizedBox(
-                            height: 120,
-                            child: Center(child: Icon(Icons.celebration_rounded, color: Colors.white, size: 52)),
+                              ),
+                            ),
                           ),
                         )
                       else
@@ -348,36 +366,46 @@ class _FestivalBannerCardState extends State<FestivalBannerCard> with SingleTick
               BoxShadow(color: f.primaryColor.withValues(alpha: 0.35), blurRadius: 20, offset: const Offset(0, 8)),
             ],
           ),
-          child: Stack(
-            children: [
-              if (bannerResolved.isNotEmpty)
-                Positioned.fill(
-                  child: Opacity(
-                    opacity: 0.36,
-                    child: Image.network(
-                      bannerResolved,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (bannerResolved.isNotEmpty)
+                  GestureDetector(
+                    onTap: () => showFestivalCenterPopup(
+                      context,
+                      festival: f,
+                      api: widget.api,
+                      onGiftClaimed: widget.onGiftClaimed,
                     ),
-                  ),
-                ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: f.accentColor.withValues(alpha: 0.22),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: f.accentColor.withValues(alpha: 0.7), width: 1.2),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: Container(
+                        width: 58,
+                        height: 58,
+                        color: const Color(0x33000000),
+                        child: Image.network(
+                          bannerResolved,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, _, _) => Icon(Icons.celebration_rounded, color: f.accentColor, size: 26),
+                        ),
                       ),
-                      child: Icon(Icons.celebration_rounded, color: f.accentColor, size: 22),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
+                  )
+                else
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: f.accentColor.withValues(alpha: 0.22),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: f.accentColor.withValues(alpha: 0.7), width: 1.2),
+                    ),
+                    child: Icon(Icons.celebration_rounded, color: f.accentColor, size: 22),
+                  ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Wrap(
@@ -429,6 +457,19 @@ class _FestivalBannerCardState extends State<FestivalBannerCard> with SingleTick
                                 fg: Colors.white,
                                 onTap: _openGreetingCard,
                               ),
+                              if (bannerResolved.isNotEmpty)
+                                _FestBtn(
+                                  label: 'Poster',
+                                  icon: Icons.image_rounded,
+                                  bg: const Color(0x28FFFFFF),
+                                  fg: Colors.white,
+                                  onTap: () => showFestivalCenterPopup(
+                                    context,
+                                    festival: f,
+                                    api: widget.api,
+                                    onGiftClaimed: widget.onGiftClaimed,
+                                  ),
+                                ),
                               if (f.giftEnabled && !_claimed)
                                 _FestBtn(
                                   label: _claiming ? 'Opening…' : 'Open Gift',
@@ -449,10 +490,8 @@ class _FestivalBannerCardState extends State<FestivalBannerCard> with SingleTick
                         onPressed: widget.onDismiss,
                         icon: const Icon(Icons.close_rounded, color: Color(0xBBFFFFFF), size: 18),
                       ),
-                  ],
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

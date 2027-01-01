@@ -682,11 +682,14 @@ class ApiService {
 
   // --- Festival Mode ---
   String resolveMediaUrl(String relativeOrFull) {
-    if (relativeOrFull.isEmpty) return '';
-    if (relativeOrFull.startsWith('http://') || relativeOrFull.startsWith('https://')) {
-      return relativeOrFull;
+    final trimmed = relativeOrFull.trim();
+    if (trimmed.isEmpty) return '';
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      return trimmed;
     }
-    return '$_baseUrl$relativeOrFull';
+    final base = _baseUrl.replaceAll(RegExp(r'/+$'), '');
+    final path = trimmed.startsWith('/') ? trimmed : '/$trimmed';
+    return '$base$path';
   }
 
   Future<Map<String, dynamic>> fetchActiveFestival() async {
