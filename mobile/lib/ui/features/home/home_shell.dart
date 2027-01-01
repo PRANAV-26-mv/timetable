@@ -11,6 +11,7 @@ import '../../../data/services/android_system_service.dart';
 import '../../../data/services/api_service.dart';
 import '../../../data/services/local_cache_service.dart';
 import '../../../data/services/notification_service.dart';
+import '../../core/festival_card.dart';
 import '../../core/glass_widgets.dart';
 import '../../core/mess_menu_sheet.dart';
 import '../../core/profile_sheet.dart';
@@ -227,11 +228,30 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       try {
         final festRes = await widget.api.fetchActiveFestival();
         final festJson = festRes['festival'] as Map<String, dynamic>?;
+        final todayIso = festRes['today_iso'] as String? ??
+            DateTime.now().toUtc().add(const Duration(hours: 5, minutes: 30)).toIso8601String().substring(0, 10);
         await FestivalGardenCache.saveFestival(festJson);
+        final parsed = festJson != null ? FestivalData.fromJson(festJson) : null;
         if (mounted) {
-          setState(() {
-            _activeFestival = festJson != null ? FestivalData.fromJson(festJson) : null;
-          });
+          setState(() => _activeFestival = parsed);
+        }
+        // Automatically show the posted festival image centered on Home once per festival day!
+        if (parsed != null && parsed.bannerUrl.isNotEmpty && mounted) {
+          final prefs = await SharedPreferences.getInstance();
+          final seenKey = 'daymark_fest_popup_${parsed.id}_$todayIso';
+          if (!(prefs.getBool(seenKey) ?? false) && mounted) {
+            await prefs.setBool(seenKey, true);
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) {
+                showFestivalCenterPopup(
+                  context,
+                  festival: parsed,
+                  api: widget.api,
+                  onGiftClaimed: _syncFromBackend,
+                );
+              }
+            });
+          }
         }
       } catch (_) {}
       try {

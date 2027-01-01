@@ -1537,3 +1537,59 @@ dialog::backdrop {
 @media (prefers-reduced-motion: reduce) {
   .ny-banner, .ny-banner::before, .ny-badge { animation: none; }
 }
+
+/* ── Centered Festival Poster Popup Dialog ── */
+#festival-popup-dialog {
+  padding: 0;
+  border: none;
+  background: transparent;
+  max-width: min(440px, 92vw);
+  width: 100%;
+  overflow: visible;
+}
+#festival-popup-dialog::backdrop {
+  background: rgba(10, 8, 22, 0.68);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.fest-popup-card {
+  position: relative;
+  border-radius: 26px;
+  overflow: hidden;
+  background: linear-gradient(155deg, #1a103b 0%, #4833b5 100%);
+  color: #fff;
+  border: 1.5px solid rgba(255, 214, 112, 0.55);
+  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.5);
+  animation: festPop 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes festPop {
+  from { opacity: 0; transform: scale(0.88); }
+  to { opacity: 1; transform: scale(1); }
+}
+.fest-popup-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(0, 0, 0, 0.58);
+  color: #fff;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+.fest-popup-img {
+  display: block;
+  width: 100%;
+  max-height: 52vh;
+  object-fit: cover;
+}
+.fest-popup-body {
+  padding: 18px 22px 22px;
+  text-align: center;
+}
+.fest-popup-body h2 { font-size: 1.4rem; margin-bottom: 6px; color: #fff; }
+.fest-popup-body p { font-size: 0.9rem; opacity: 0.9; margin-bottom: 14px; }
+.fest-popup-actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }

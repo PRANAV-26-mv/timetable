@@ -301,7 +301,49 @@ const AdminView = (() => {
     }
   }
 
+  async function loadFestivalsAdmin() {
+    const statusEl = document.getElementById("admin-fest-status");
+    const listEl = document.getElementById("admin-fest-list");
+    const modeBtn = document.getElementById("admin-fest-mode-btn");
+    if (!listEl) return;
+    try {
+      const res = await API.get("/api/festivals/admin/all");
+      const enabled = Boolean(res.mode_enabled);
+      if (modeBtn) {
+        modeBtn.dataset.enabled = String(enabled);
+        modeBtn.textContent = enabled ? "Festival Mode: ON" : "Festival Mode: OFF";
+      }
+      if (statusEl) {
+        statusEl.textContent = `${(res.festivals || []).length} festival(s) configured · Post an image to auto-pop up on Home.`;
+      }
+      listEl.innerHTML = (res.festivals || [])
+        .map(
+          (f) => `
+          <span class="badge ${f.is_enabled ? "badge-green" : "badge-neutral"}" style="display:inline-flex;align-items:center;gap:6px;padding:6px 10px;">
+            ${escHtml(f.name)} (${escHtml(f.start_date)} → ${escHtml(f.end_date)})${f.banner_url ? " 🖼" : ""}
+            <button type="button" data-del-fest="${f.id}" style="border:none;background:transparent;color:inherit;cursor:pointer;font-weight:800;">✕</button>
+          </span>`
+        )
+        .join("");
+      listEl.querySelectorAll("[data-del-fest]").forEach((btn) =>
+        btn.addEventListener("click", async () => {
+          if (!confirm("Delete this festival?")) return;
+          try {
+            await API.del(`/api/festivals/admin/${btn.dataset.delFest}`);
+            showToast("Festival deleted.", "success");
+            await loadFestivalsAdmin();
+          } catch (err) {
+            showToast(err.message, "error");
+          }
+        })
+      );
+    } catch {
+      /* ignore if admin view hidden */
+    }
+  }
+
   async function loadAll() {
+    loadFestivalsAdmin();
     const me = App.getUser();
     const isSuper = Boolean(me && me.is_super_admin);
     document.getElementById("admin-eyebrow").textContent = isSuper ? "System Administration" : "Admin Timetable Sharing";
@@ -471,6 +513,48 @@ const AdminView = (() => {
     document.getElementById("admin-user-search").addEventListener("input", () => loadUsers());
     document.getElementById("admin-notif-channel").addEventListener("change", () => loadNotifications());
     document.getElementById("admin-notif-status").addEventListener("change", () => loadNotifications());
+    loadFestivalsAdmin();
+    document.getElementById("admin-fest-mode-btn")?.addEventListener("click", async (e) => {
+      const cur = e.currentTarget.dataset.enabled === "true";
+      try {
+        await API.put("/api/festivals/admin/mode", { enabled: !cur });
+        showToast(!cur ? "Festival Mode enabled!" : "Festival Mode paused.", "success");
+        await loadFestivalsAdmin();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+    document.getElementById("admin-fest-create-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const created = await API.post("/api/festivals/admin", {
+          name: document.getElementById("fest-name").value.trim(),
+          wish_title: document.getElementById("fest-wish").value.trim(),
+          start_date: document.getElementById("fest-start").value,
+          end_date: document.getElementById("fest-end").value,
+          is_enabled: true,
+          effect_type: "fireworks",
+          garden_decor: "lights",
+          gift_enabled: true,
+        });
+        const fileEl = document.getElementById("fest-banner-file");
+        if (fileEl?.files?.[0]) {
+          const fd = new FormData();
+          fd.append("file", fileEl.files[0]);
+          const resp = await fetch(`/api/festivals/admin/${created.id}/banner`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${API.getToken()}` },
+            body: fd,
+          });
+          if (!resp.ok) throw new Error("Festival saved, but banner upload failed.");
+        }
+        e.target.reset();
+        showToast("Festival poster saved & scheduled!", "success");
+        await loadFestivalsAdmin();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
     document.getElementById("admin-run-scheduler-btn").addEventListener("click", async () => {
       try {
         const res = await API.post("/api/admin/run-scheduler-now", {});

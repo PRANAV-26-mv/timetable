@@ -1,9 +1,170 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../data/models/festival_garden_models.dart';
 import '../../data/services/api_service.dart';
 import 'festival_effects.dart';
+
+/// Displays a stunning centered Festival Poster Popup when entering the Home Screen
+/// during a scheduled festival whose Super Admin posted a banner image.
+Future<void> showFestivalCenterPopup(
+  BuildContext context, {
+  required FestivalData festival,
+  required ApiService api,
+  VoidCallback? onGiftClaimed,
+}) async {
+  final bannerUrl = api.resolveMediaUrl(festival.bannerUrl);
+  await showGeneralDialog<void>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: 'Close festival poster',
+    barrierColor: const Color(0x99000000),
+    transitionDuration: const Duration(milliseconds: 300),
+    transitionBuilder: (ctx, anim, _, child) {
+      final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutBack, reverseCurve: Curves.easeIn);
+      return BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 8 * anim.value, sigmaY: 8 * anim.value),
+        child: FadeTransition(
+          opacity: anim,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.86, end: 1.0).animate(curved),
+            child: child,
+          ),
+        ),
+      );
+    },
+    pageBuilder: (ctx, _, _) => Center(
+      child: Material(
+        color: Colors.transparent,
+        child: Container(
+          constraints: BoxConstraints(
+            maxWidth: 380,
+            maxHeight: MediaQuery.of(ctx).size.height * 0.84,
+          ),
+          margin: const EdgeInsets.symmetric(horizontal: 22),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [festival.primaryColor, festival.secondaryColor],
+            ),
+            borderRadius: BorderRadius.circular(28),
+            border: Border.all(color: festival.accentColor.withValues(alpha: 0.65), width: 1.5),
+            boxShadow: const [BoxShadow(color: Color(0x77000000), blurRadius: 34, offset: Offset(0, 18))],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(27),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Stack(
+                    children: [
+                      if (bannerUrl.isNotEmpty)
+                        Image.network(
+                          bannerUrl,
+                          width: double.infinity,
+                          fit: BoxFit.cover,
+                          loadingBuilder: (_, child, progress) => progress == null
+                              ? child
+                              : const SizedBox(
+                                  height: 220,
+                                  child: Center(child: CircularProgressIndicator(color: Colors.white)),
+                                ),
+                          errorBuilder: (_, _, _) => const SizedBox(
+                            height: 120,
+                            child: Center(child: Icon(Icons.celebration_rounded, color: Colors.white, size: 52)),
+                          ),
+                        )
+                      else
+                        Container(
+                          height: 150,
+                          alignment: Alignment.center,
+                          child: Icon(Icons.celebration_rounded, color: festival.accentColor, size: 62),
+                        ),
+                      Positioned(
+                        top: 10,
+                        right: 10,
+                        child: IconButton(
+                          tooltip: 'Close',
+                          style: IconButton.styleFrom(backgroundColor: const Color(0x88000000)),
+                          icon: const Icon(Icons.close_rounded, color: Colors.white, size: 20),
+                          onPressed: () => Navigator.pop(ctx),
+                        ),
+                      ),
+                    ],
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                    child: Column(
+                      children: [
+                        Text(
+                          festival.wishTitle,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Colors.white),
+                        ),
+                        if (festival.wishMessage.isNotEmpty || festival.greetingCardBody.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            festival.wishMessage.isNotEmpty ? festival.wishMessage : festival.greetingCardBody,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(fontSize: 13.5, color: Color(0xE6FFFFFF), height: 1.4),
+                          ),
+                        ],
+                        const SizedBox(height: 16),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            FilledButton.icon(
+                              onPressed: () {
+                                HapticFeedback.mediumImpact();
+                                launchFestivalEffect(ctx, festival.effectType, accent: festival.accentColor);
+                              },
+                              style: FilledButton.styleFrom(
+                                backgroundColor: festival.accentColor,
+                                foregroundColor: const Color(0xFF1A103B),
+                              ),
+                              icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+                              label: const Text('Celebrate'),
+                            ),
+                            if (festival.giftEnabled && !festival.giftClaimed) ...[
+                              const SizedBox(width: 8),
+                              OutlinedButton.icon(
+                                onPressed: () async {
+                                  try {
+                                    await api.claimFestivalGift(festival.id);
+                                    onGiftClaimed?.call();
+                                    if (ctx.mounted) {
+                                      Navigator.pop(ctx);
+                                      launchFestivalEffect(context, festival.effectType, accent: festival.accentColor);
+                                    }
+                                  } catch (_) {}
+                                },
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: Colors.white,
+                                  side: const BorderSide(color: Color(0x88FFFFFF)),
+                                ),
+                                icon: const Icon(Icons.redeem_rounded, size: 17),
+                                label: const Text('Gift'),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
 
 /// Dynamic, remote-controlled Festival Mode banner card driven by Super Admin.
 /// Supports custom uploaded banners, festive colours, countdown timer,

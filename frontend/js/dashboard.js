@@ -452,6 +452,38 @@ const Dashboard = (() => {
           banner.classList.add("hidden");
         });
       }
+
+      // Auto-show centered Festival Poster Popup once per festival day when an image is posted!
+      const todayIso = res.today_iso || new Date().toISOString().slice(0, 10);
+      const popupKey = `daymark_fest_popup_${fest.id}_${todayIso}`;
+      const dlg = document.getElementById("festival-popup-dialog");
+      if (dlg && fest.banner_url && localStorage.getItem(popupKey) !== "1") {
+        localStorage.setItem(popupKey, "1");
+        const card = document.getElementById("fest-popup-card");
+        if (card) card.style.background = `linear-gradient(155deg, ${fest.primary_color}, ${fest.secondary_color})`;
+        document.getElementById("fest-popup-img").src = fest.banner_url;
+        document.getElementById("fest-popup-title").textContent = fest.wish_title || fest.name;
+        document.getElementById("fest-popup-msg").textContent = fest.wish_message || fest.greeting_card_body || "";
+        const giftBtn = document.getElementById("fest-popup-gift");
+        if (giftBtn) {
+          giftBtn.classList.toggle("hidden", !(fest.gift_enabled && !fest.gift_claimed));
+          giftBtn.onclick = async () => {
+            try {
+              const g = await API.post(`/api/festivals/${fest.id}/claim-gift`, {});
+              showToast(`Gift opened! +${g.xp_awarded || fest.gift_reward_xp} XP`, "success");
+              giftBtn.classList.add("hidden");
+              launchNewYearConfetti();
+            } catch (err) {
+              showToast(err.message, "error");
+            }
+          };
+        }
+        document.getElementById("fest-popup-celebrate").onclick = launchNewYearConfetti;
+        if (typeof dlg.showModal === "function" && !dlg.open) {
+          dlg.showModal();
+          launchNewYearConfetti();
+        }
+      }
     } catch {
       banner.classList.add("hidden");
     }

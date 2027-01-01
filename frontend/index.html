@@ -939,6 +939,26 @@
           </form>
         </div>
 
+        <!-- Super Admin Festival Mode Poster Upload -->
+        <div class="glass-card" style="margin-bottom:18px;padding:18px 20px;">
+          <div class="card-header-inline" style="flex-wrap:wrap;gap:10px;">
+            <div>
+              <h3>Festival Mode Poster &amp; Schedule</h3>
+              <span class="muted-text" id="admin-fest-status">Post an image — auto-pops up centered on Home when the date arrives.</span>
+            </div>
+            <button type="button" id="admin-fest-mode-btn" class="btn btn-glass">Toggle Mode</button>
+          </div>
+          <form id="admin-fest-create-form" style="margin-top:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;">
+            <input type="text" id="fest-name" placeholder="Festival name (e.g. Onam)" required>
+            <input type="text" id="fest-wish" placeholder="Wish title (e.g. Happy Onam!)" required>
+            <input type="date" id="fest-start" required>
+            <input type="date" id="fest-end" required>
+            <input type="file" id="fest-banner-file" accept="image/png,image/jpeg,image/webp">
+            <button type="submit" class="btn btn-primary">Post Festival Image</button>
+          </form>
+          <div id="admin-fest-list" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px;"></div>
+        </div>
+
         <!-- Super Admin Database Backup & Restore (JSON & MySQL Workbench .sql) -->
         <div class="glass-card" style="margin-bottom:18px;padding:18px 20px;">
           <div class="card-header-inline" style="flex-wrap:wrap;">
@@ -1241,6 +1261,22 @@
         </div>
         <button type="submit" class="btn btn-primary btn-full" id="forgot-reset-btn">Reset Password</button>
       </form>
+    </div>
+  </dialog>
+
+  <!-- Centered Festival Poster Popup (auto-opens on scheduled festival day!) -->
+  <dialog id="festival-popup-dialog" closedby="any" aria-labelledby="fest-popup-title">
+    <div class="fest-popup-card" id="fest-popup-card">
+      <form method="dialog"><button class="fest-popup-close" aria-label="Close festival poster">✕</button></form>
+      <img id="fest-popup-img" src="" alt="Festival poster" class="fest-popup-img">
+      <div class="fest-popup-body">
+        <h2 id="fest-popup-title">Festival Celebration!</h2>
+        <p id="fest-popup-msg"></p>
+        <div class="fest-popup-actions">
+          <button type="button" id="fest-popup-celebrate" class="ny-celebrate-btn">Celebrate ✨</button>
+          <button type="button" id="fest-popup-gift" class="btn btn-glass hidden" style="padding:7px 14px;font-size:0.82rem;">Open Gift</button>
+        </div>
+      </div>
     </div>
   </dialog>
 
