@@ -155,7 +155,7 @@ class TodayScreen extends StatelessWidget {
     return RefreshIndicator(
       onRefresh: onRefresh,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(18, 14, 18, 118),
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 148),
         children: [
           // Personalized Time-of-Day Header + Round Profile Avatar
           Row(
@@ -667,56 +667,8 @@ class TodayScreen extends StatelessWidget {
             ),
             const SizedBox(height: 12),
 
-            // One-Tap Quick Actions Row (Easy access to everything!)
-            Row(
-              children: [
-                Expanded(
-                  child: _QuickActionChip(
-                    icon: Icons.credit_card_rounded,
-                    label: 'Pass',
-                    onTap: () {
-                      if (user != null) {
-                        showVirtualCardSheet(
-                          context,
-                          user: user!,
-                          dashboard: dashboard,
-                          scheduledAlarmCount: scheduledAlarmCount,
-                        );
-                      }
-                    },
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _QuickActionChip(
-                    icon: Icons.add_alarm_rounded,
-                    label: 'Remind',
-                    onTap: onAddReminder ?? onGoSettings,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _QuickActionChip(
-                    icon: Icons.calendar_month_rounded,
-                    label: 'Month',
-                    onTap: onGoMonthly ?? onRefresh,
-                  ),
-                ),
-                if (garden != null && garden!.enabled && onOpenGarden != null) ...[
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _QuickActionChip(
-                      icon: Icons.park_rounded,
-                      label: 'Garden',
-                      onTap: onOpenGarden!,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-            const SizedBox(height: 12),
-
             // Compact KPI Row + Daily Completion Live Progress Bar
+            // (Upload, Pass, Remind, Month & Garden actions live in the bottom-right Speed Dial FAB!)
             Row(
               children: [
                 Expanded(child: _KpiTile(label: 'Today', value: '${dashboard!.totalClassesToday}', accent: AppTheme.accent)),
@@ -886,61 +838,6 @@ class TodayScreen extends StatelessWidget {
                 ),
               ),
           ],
-
-          // Small tucked upload pills shown neatly AFTER files are already uploaded
-          if (hasTimetable || (isSuperAdmin && messMenuItemCount > 0 && onUploadMessMenu != null)) ...[
-            const SizedBox(height: 18),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              alignment: WrapAlignment.center,
-              children: [
-                if (hasTimetable)
-                  _CompactUploadPill(
-                    icon: Icons.upload_file_rounded,
-                    label: 'Update Timetable',
-                    onTap: onGoUpload,
-                  ),
-                if (isSuperAdmin && messMenuItemCount > 0 && onUploadMessMenu != null)
-                  _CompactUploadPill(
-                    icon: Icons.restaurant_menu_rounded,
-                    label: 'Update Menu',
-                    onTap: onUploadMessMenu!,
-                  ),
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _CompactUploadPill extends StatelessWidget {
-  const _CompactUploadPill({required this.icon, required this.label, required this.onTap});
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GlassCard(
-      onTap: onTap,
-      borderRadius: 999,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: AppTheme.inkMuted(context)),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w700,
-              color: AppTheme.inkMuted(context),
-            ),
-          ),
         ],
       ),
     );

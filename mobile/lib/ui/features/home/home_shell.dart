@@ -18,6 +18,7 @@ import '../../core/glass_widgets.dart';
 import '../../core/mess_menu_sheet.dart';
 import '../../core/profile_sheet.dart';
 import '../../core/reminders_sheet.dart';
+import '../../core/speed_dial_fab.dart';
 import '../../core/theme.dart';
 import '../../core/venue_detail_sheet.dart';
 import '../admin/admin_screen.dart';
@@ -48,6 +49,7 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   final _android = AndroidSystemService();
+  final _speedDialKey = GlobalKey<SpeedDialFabState>();
 
   int _tabIndex = 0;
   bool _openMonthly = false;
@@ -65,6 +67,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   bool _isOffline = false;
   int _scheduledAlarmCount = 0;
   int _messMenuItemCount = 0;
+  bool _hasCompletedUpload = false;
 
   @override
   void initState() {
@@ -112,6 +115,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     final cachedGarden = await FestivalGardenCache.loadGarden();
     final prefs = await SharedPreferences.getInstance();
     final cachedMessCount = prefs.getInt('daymark_mess_menu_count') ?? 0;
+    final cachedUploaded = await widget.cache.hasCompletedUpload();
+    final resolvedUploaded = cachedUploaded || (cachedDash != null && cachedDash.timetableVersion > 0);
     if (mounted) {
       setState(() {
         _dashboard = cachedDash;
@@ -119,6 +124,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         _activeFestival = cachedFest;
         _garden = cachedGarden;
         _messMenuItemCount = cachedMessCount;
+        _hasCompletedUpload = resolvedUploaded;
       });
     }
 
@@ -317,6 +323,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       } catch (_) {}
 
       final totalPending = await NotificationService.instance.pendingCount();
+      final serverHasTT = freshDash.timetableVersion > 0;
+      await widget.cache.setHasCompletedUpload(serverHasTT);
       if (mounted) {
         setState(() {
           _user = freshUser;
@@ -324,6 +332,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           _settings = freshSettings;
           _isOffline = false;
           _scheduledAlarmCount = totalPending > 0 ? totalPending : count;
+          _hasCompletedUpload = serverHasTT;
         });
       }
     } on ApiException catch (e) {
@@ -434,6 +443,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   }
 
   void _navigateTo(int index, {bool monthly = false}) {
+    _speedDialKey.currentState?.close();
     if (_tabIndex == index && _openMonthly == monthly) return;
     _navHistory.add((_tabIndex, _openMonthly));
     if (_navHistory.length > 25) {
@@ -446,6 +456,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   }
 
   void _handleBackPress() {
+    // 0. If the Speed Dial menu is expanded, close it smoothly first
+    if (_speedDialKey.currentState?.isOpen == true) {
+      _speedDialKey.currentState?.close();
+      return;
+    }
     // 1. Step back through every previously visited screen/tab
     if (_navHistory.isNotEmpty) {
       final prev = _navHistory.removeLast();
@@ -585,6 +600,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       UploadScreen(
         api: widget.api,
         onSaved: () async {
+          await widget.cache.setHasCompletedUpload(true);
+          if (mounted) {
+            setState(() => _hasCompletedUpload = true);
+          }
           await _syncFromBackend();
           if (mounted) {
             _navHistory.clear();
@@ -629,6 +648,55 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     ];
 
     final safeIndex = _tabIndex.clamp(0, pages.length - 1);
+    final showSpeedDial = safeIndex == 0 && _hasCompletedUpload;
+    final speedDialActions = <SpeedDialAction>[
+      SpeedDialAction(
+        icon: Icons.upload_file_rounded,
+        label: 'Upload Timetable',
+        onTap: () => _navigateTo(2),
+      ),
+      if (_user.isSuperAdmin)
+        SpeedDialAction(
+          icon: Icons.restaurant_menu_rounded,
+          label: 'Upload Mess Menu',
+          color: AppTheme.gold,
+          onTap: _uploadMessMenuFromHome,
+        ),
+      SpeedDialAction(
+        icon: Icons.add_alarm_rounded,
+        label: 'Add Reminder',
+        onTap: _openAddReminder,
+      ),
+      SpeedDialAction(
+        icon: Icons.credit_card_rounded,
+        label: 'Virtual Pass',
+        onTap: () => showVirtualCardSheet(
+          context,
+          user: _user,
+          dashboard: _dashboard,
+          scheduledAlarmCount: _scheduledAlarmCount,
+        ),
+      ),
+      SpeedDialAction(
+        icon: Icons.calendar_month_rounded,
+        label: 'Monthly View',
+        onTap: () => _navigateTo(1, monthly: true),
+      ),
+      if (_garden != null && _garden!.enabled)
+        SpeedDialAction(
+          icon: Icons.park_rounded,
+          label: 'Grow With Time',
+          color: AppTheme.green,
+          onTap: () async {
+            await Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => GardenScreen(api: widget.api, initialGarden: _garden),
+              ),
+            );
+            if (mounted) _syncFromBackend();
+          },
+        ),
+    ];
 
     return PopScope(
       canPop: false,
@@ -637,29 +705,39 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       },
       child: Scaffold(
       extendBody: true,
-      body: LiquidBackground(
-        child: SafeArea(
-          bottom: false,
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 220),
-            switchInCurve: Curves.easeOutCubic,
-            switchOutCurve: Curves.easeInCubic,
-            transitionBuilder: (child, anim) {
-              final slide = Tween<Offset>(
-                begin: const Offset(0, 0.02),
-                end: Offset.zero,
-              ).animate(anim);
-              return FadeTransition(
-                opacity: anim,
-                child: SlideTransition(position: slide, child: child),
-              );
-            },
-            child: KeyedSubtree(
-              key: ValueKey<int>(safeIndex),
-              child: pages[safeIndex],
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          LiquidBackground(
+            child: SafeArea(
+              bottom: false,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, anim) {
+                  final slide = Tween<Offset>(
+                    begin: const Offset(0, 0.02),
+                    end: Offset.zero,
+                  ).animate(anim);
+                  return FadeTransition(
+                    opacity: anim,
+                    child: SlideTransition(position: slide, child: child),
+                  );
+                },
+                child: KeyedSubtree(
+                  key: ValueKey<int>(safeIndex),
+                  child: pages[safeIndex],
+                ),
+              ),
             ),
           ),
-        ),
+          if (showSpeedDial)
+            SpeedDialFab(
+              key: _speedDialKey,
+              actions: speedDialActions,
+            ),
+        ],
       ),
       bottomNavigationBar: Padding(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),

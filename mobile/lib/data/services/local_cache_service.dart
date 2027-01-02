@@ -15,6 +15,17 @@ class LocalCacheService {
   static const _kNeedsReschedule = 'needs_alarm_reschedule';
   static const _kPendingSettingsSync = 'pending_settings_sync';
   static const _kLocalDailyTime = 'local_daily_notification_time';
+  static const _kHasCompletedUpload = 'has_completed_timetable_upload';
+
+  Future<void> setHasCompletedUpload(bool uploaded) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kHasCompletedUpload, uploaded);
+  }
+
+  Future<bool> hasCompletedUpload() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_kHasCompletedUpload) ?? false;
+  }
 
   Future<void> setLocalDailyTime(String hhmm) async {
     final prefs = await SharedPreferences.getInstance();
@@ -116,5 +127,6 @@ class LocalCacheService {
     await prefs.remove(_kScheduleHash);
     await prefs.remove(_kPendingSettingsSync);
     await prefs.remove(_kLocalDailyTime);
+    await prefs.remove(_kHasCompletedUpload);
   }
 }
