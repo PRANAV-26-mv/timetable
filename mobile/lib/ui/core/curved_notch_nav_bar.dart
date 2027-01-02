@@ -131,35 +131,76 @@ class CurvedNotchBottomBarState extends State<CurvedNotchBottomBar>
     action.onTap();
   }
 
-  /// Computes responsive fan/arch offsets relative to the center "+" button.
-  /// Handles 1–8 actions cleanly with zero overlap on narrow phones.
+  /// Computes guaranteed collision-free fan/arch offsets relative to the center
+  /// "+" button (`dx` horizontal from center, `dy` = **negative** upward lift of
+  /// the item's bottom edge above `fabCenterBottom`).
+  ///
+  /// Each item is ~86px wide × 68px tall, and the 58px "+" button top rim sits
+  /// at `fabCenterBottom + 29`. Every lowest item starts at `lift >= 64` so
+  /// there is always >= 35px of clean breathing room above the "+" button!
   List<Offset> _computeArcOffsets(int count, double screenWidth) {
     if (count == 0) return const [];
-    final maxRx = math.min(138.0, (screenWidth / 2) - 48.0).clamp(86.0, 148.0);
+    final spread = ((screenWidth - 108) / 2).clamp(96.0, 122.0);
 
-    List<Offset> singleArc(int n, double rx, double ry, double minDeg, double maxDeg) {
-      if (n == 1) return [Offset(0, -ry)];
-      return List.generate(n, (i) {
-        final t = i / (n - 1);
-        final deg = minDeg + (maxDeg - minDeg) * t;
-        final rad = deg * math.pi / 180.0;
-        return Offset(math.cos(rad) * rx, -math.sin(rad) * ry);
-      });
+    switch (count) {
+      case 1:
+        return const [Offset(0, -76)];
+      case 2:
+        return [Offset(-spread * 0.68, -70), Offset(spread * 0.68, -70)];
+      case 3:
+        return [Offset(-spread, -64), const Offset(0, -86), Offset(spread, -64)];
+      case 4:
+        return [
+          Offset(-spread, -64),
+          Offset(spread, -64),
+          Offset(-spread * 0.56, -158),
+          Offset(spread * 0.56, -158),
+        ];
+      case 5:
+        return [
+          Offset(-spread, -64),
+          const Offset(0, -82),
+          Offset(spread, -64),
+          Offset(-spread * 0.54, -172),
+          Offset(spread * 0.54, -172),
+        ];
+      case 6:
+        return [
+          Offset(-spread, -64),
+          const Offset(0, -82),
+          Offset(spread, -64),
+          Offset(-spread, -158),
+          const Offset(0, -176),
+          Offset(spread, -158),
+        ];
+      default:
+        // 7+ items: 3 bottom arch + 3 middle arch + crown rows above
+        final out = <Offset>[
+          Offset(-spread, -64),
+          const Offset(0, -82),
+          Offset(spread, -64),
+          Offset(-spread, -158),
+          const Offset(0, -176),
+          Offset(spread, -158),
+        ];
+        final rem = count - 6;
+        if (rem == 1) {
+          out.add(const Offset(0, -268));
+        } else {
+          for (int i = 0; i < rem; i++) {
+            final row = i ~/ 3;
+            final col = i % 3;
+            final colsInRow = math.min(3, rem - row * 3);
+            final x = colsInRow == 1
+                ? 0.0
+                : colsInRow == 2
+                    ? (col == 0 ? -spread * 0.54 : spread * 0.54)
+                    : (col == 0 ? -spread : (col == 1 ? 0.0 : spread));
+            out.add(Offset(x, -(258.0 + row * 94.0)));
+          }
+        }
+        return out;
     }
-
-    if (count <= 4) {
-      return singleArc(count, maxRx, 114, 158, 22);
-    }
-    if (count == 5) {
-      return singleArc(count, maxRx, 124, 162, 18);
-    }
-
-    // 6+ items: two clean concentric arcs so every circular icon + label stays crisp!
-    final innerCount = math.min(3, count ~/ 2);
-    final outerCount = count - innerCount;
-    final inner = singleArc(innerCount, math.min(maxRx * 0.92, 116), 92, 152, 28);
-    final outer = singleArc(outerCount, maxRx, 182, 160, 20);
-    return [...inner, ...outer];
   }
 
   @override
@@ -245,7 +286,7 @@ class CurvedNotchBottomBarState extends State<CurvedNotchBottomBar>
                     ),
                   ),
                   // Breathing room for the centre U-shaped notch & elevated "+" button
-                  const SizedBox(width: 78),
+                  const SizedBox(width: 82),
                   Expanded(
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -429,10 +470,12 @@ class CurvedNotchBottomBarState extends State<CurvedNotchBottomBar>
     );
 
     final screenWidth = MediaQuery.sizeOf(context).width;
-    const double slotWidth = 84.0;
+    const double slotWidth = 86.0;
     final double t = curved.value;
     final double dx = targetOffset.dx * t;
-    final double dy = targetOffset.dy * t; // negative -> upwards
+    final double endLift = -targetOffset.dy; // positive upward distance above FAB center
+    // Start centered behind the "+" button (-24) and animate cleanly up to endLift (>= 64)
+    final double curBottom = centerBottom + (-24.0 + (endLift + 24.0) * t);
 
     final iconColor = action.color ?? AppTheme.accent;
     final chipBg = isDark ? const Color(0xFF1E2235) : Colors.white;
@@ -442,7 +485,7 @@ class CurvedNotchBottomBarState extends State<CurvedNotchBottomBar>
 
     return Positioned(
       left: (screenWidth / 2) + dx - (slotWidth / 2),
-      bottom: centerBottom - dy - 34,
+      bottom: curBottom,
       width: slotWidth,
       child: Opacity(
         opacity: fade.value.clamp(0.0, 1.0),

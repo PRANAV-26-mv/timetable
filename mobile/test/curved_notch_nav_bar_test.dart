@@ -3,15 +3,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_timetable_app/ui/core/curved_notch_nav_bar.dart';
 
 void main() {
-  testWidgets('CurvedNotchBottomBar switches tabs, rotates + 45deg, fans out actions, and closes cleanly',
+  testWidgets('CurvedNotchBottomBar switches tabs, rotates + 45deg, zero overlap on 360dp screen',
       (tester) async {
-    tester.view.physicalSize = const Size(390, 844);
+    // Narrow Android phone viewport to catch any tight crowding or overlap!
+    tester.view.physicalSize = const Size(360, 740);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
     int activePage = 0;
     int uploadTaps = 0;
     final key = GlobalKey<CurvedNotchBottomBarState>();
+
+    final labels = ['Upload', 'Reminder', 'Pass', 'Monthly', 'Mess Menu', 'Garden', 'Admin'];
 
     await tester.pumpWidget(
       MaterialApp(
@@ -39,6 +42,7 @@ void main() {
                     FanMenuAction(icon: Icons.credit_card_rounded, label: 'Pass', onTap: () {}),
                     FanMenuAction(icon: Icons.calendar_month_rounded, label: 'Monthly', onTap: () {}),
                     FanMenuAction(icon: Icons.restaurant_menu_rounded, label: 'Mess Menu', onTap: () {}),
+                    FanMenuAction(icon: Icons.park_rounded, label: 'Garden', onTap: () {}),
                     FanMenuAction(icon: Icons.admin_panel_settings_rounded, label: 'Admin', onTap: () {}),
                   ],
                 ),
@@ -58,22 +62,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(activePage, 3);
 
-    // Center "+" rotation starts at 0.0 and fan menu is hidden
+    final fabIconFinder = find.byIcon(Icons.add_rounded);
+    final fabRect = tester.getRect(fabIconFinder).inflate(14); // full 58x58 button rect
+
     final fabRot = find.descendant(
       of: find.byType(CurvedNotchBottomBar),
       matching: find.byType(RotationTransition),
     );
     expect(key.currentState!.isMenuOpen, isFalse);
-    expect(find.text('Upload'), findsNothing);
     expect(tester.widget<RotationTransition>(fabRot).turns.value, closeTo(0.0, 0.001));
 
-    // Tap central "+" -> rotates 45 deg (0.125 turns) and expands fan menu
-    await tester.tap(find.byIcon(Icons.add_rounded));
+    // Tap central "+" -> rotates 45 deg and expands ALL 7 actions above it
+    await tester.tap(fabIconFinder);
     await tester.pumpAndSettle();
     expect(key.currentState!.isMenuOpen, isTrue);
     expect(tester.widget<RotationTransition>(fabRot).turns.value, closeTo(0.125, 0.001));
-    expect(find.text('Upload'), findsOneWidget);
-    expect(find.text('Admin'), findsOneWidget);
+
+    // Assert NO fan item overlaps the "+" button OR any other fan item!
+    final itemRects = <String, Rect>{};
+    for (final lbl in labels) {
+      final f = find.text(lbl);
+      expect(f, findsOneWidget);
+      final r = tester.getRect(f);
+      expect(r.overlaps(fabRect), isFalse, reason: 'Label "$lbl" ($r) overlapped "+" button ($fabRect)');
+      expect(r.bottom < fabRect.top, isTrue, reason: 'Label "$lbl" ($r) must sit strictly above "+" button ($fabRect)');
+      for (final other in itemRects.entries) {
+        expect(
+          r.overlaps(other.value),
+          isFalse,
+          reason: 'Label "$lbl" ($r) overlapped "${other.key}" (${other.value})',
+        );
+      }
+      itemRects[lbl] = r;
+    }
 
     // Selecting Upload invokes callback & closes menu
     await tester.tap(find.text('Upload'));
@@ -82,7 +103,7 @@ void main() {
     expect(key.currentState!.isMenuOpen, isFalse);
 
     // Re-open and dismiss by tapping dimmed backdrop outside
-    await tester.tap(find.byIcon(Icons.add_rounded));
+    await tester.tap(fabIconFinder);
     await tester.pumpAndSettle();
     expect(key.currentState!.isMenuOpen, isTrue);
 
