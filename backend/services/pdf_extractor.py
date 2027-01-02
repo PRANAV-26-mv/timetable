@@ -121,9 +121,12 @@ def extract_pdf_content(pdf_bytes: bytes) -> ExtractedPDFContent:
     t0 = time.perf_counter()
     result = ExtractedPDFContent(ocr_available=is_ocr_available())
 
-    if not pdf_bytes or not pdf_bytes.startswith(b"%PDF-"):
+    if not pdf_bytes or b"%PDF-" not in pdf_bytes[:1024]:
         result.errors.append("Uploaded file is not a valid PDF document.")
         return result
+    pdf_offset = pdf_bytes.find(b"%PDF-")
+    if pdf_offset > 0:
+        pdf_bytes = pdf_bytes[pdf_offset:]
 
     # Step 1: Fast PyMuPDF pass
     try:

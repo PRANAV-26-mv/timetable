@@ -235,7 +235,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         if (mounted) {
           setState(() => _activeFestival = parsed);
         }
-        // Automatically show the posted festival image centered on Home once per festival day!
+        // Automatically show the posted festival image LARGE & centered on Home on start
         if (parsed != null && parsed.bannerUrl.isNotEmpty && mounted) {
           final prefs = await SharedPreferences.getInstance();
           final seenKey = 'daymark_fest_popup_${parsed.id}_$todayIso';
@@ -635,6 +635,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               onDestinationSelected: (i) {
                 if (i != safeIndex) {
                   HapticFeedback.selectionClick();
+                  AndroidSystemService().playSound('click');
                   _navigateTo(i, monthly: false);
                 }
               },

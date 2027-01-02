@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import android.view.SoundEffectConstants
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -161,6 +162,14 @@ class MainActivity : FlutterActivity() {
                     "playFxSound" -> {
                         val kind = call.argument<String>("kind") ?: "click"
                         result.success(true) // return immediately so UI never blocks
+                        if (kind == "click") {
+                            runOnUiThread {
+                                try {
+                                    window.decorView.playSoundEffect(SoundEffectConstants.CLICK)
+                                } catch (_: Exception) {}
+                            }
+                            return@setMethodCallHandler
+                        }
                         val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
                         if (am.ringerMode == AudioManager.RINGER_MODE_NORMAL) {
                             Thread {

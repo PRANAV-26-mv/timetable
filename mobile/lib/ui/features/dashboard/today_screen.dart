@@ -200,15 +200,70 @@ class TodayScreen extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
 
+          // Small pinned Festival poster chip (large centered popup already greets user on start!)
           if (activeFestival != null && api != null)
-            FestivalBannerCard(
-              festival: activeFestival!,
-              api: api!,
-              onGiftClaimed: onFestivalUpdated,
-              onDismiss: onDismissFestival,
+            activeFestival!.bannerUrl.isNotEmpty
+                ? FestivalMiniChip(
+                    festival: activeFestival!,
+                    api: api!,
+                    onGiftClaimed: onFestivalUpdated,
+                  )
+                : FestivalBannerCard(
+                    festival: activeFestival!,
+                    api: api!,
+                    onGiftClaimed: onFestivalUpdated,
+                    onDismiss: onDismissFestival,
+                  ),
+
+          // Mess Menu FIRST right at the top of Home (when enabled by Super Admin!)
+          if (user?.messMenuEnabled == true && onOpenMessMenu != null) ...[
+            GlassCard(
+              padding: const EdgeInsets.all(12),
+              borderRadius: 18,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.only(left: 2, bottom: 8),
+                    child: Text(
+                      'Mess Menu',
+                      style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _QuickActionChip(
+                          icon: Icons.free_breakfast_rounded,
+                          label: 'Breakfast',
+                          onTap: () => onOpenMessMenu!('breakfast'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _QuickActionChip(
+                          icon: Icons.lunch_dining_rounded,
+                          label: 'Lunch',
+                          onTap: () => onOpenMessMenu!('lunch'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _QuickActionChip(
+                          icon: Icons.dinner_dining_rounded,
+                          label: 'Dinner',
+                          onTap: () => onOpenMessMenu!('dinner'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
+            const SizedBox(height: 12),
+          ],
 
           if (garden != null && garden!.enabled && onOpenGarden != null) ...[
             GrowWithTimeCard(garden: garden!, onTap: onOpenGarden!),
@@ -595,54 +650,6 @@ class TodayScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
-
-            // Dedicated Breakfast / Lunch / Dinner buttons (shown ONLY when Super Admin enables it!)
-            if (user?.messMenuEnabled == true && onOpenMessMenu != null) ...[
-              GlassCard(
-                padding: const EdgeInsets.all(12),
-                borderRadius: 18,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Padding(
-                      padding: EdgeInsets.only(left: 2, bottom: 8),
-                      child: Text(
-                        'Mess Menu',
-                        style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
-                      ),
-                    ),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _QuickActionChip(
-                            icon: Icons.free_breakfast_rounded,
-                            label: 'Breakfast',
-                            onTap: () => onOpenMessMenu!('breakfast'),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _QuickActionChip(
-                            icon: Icons.lunch_dining_rounded,
-                            label: 'Lunch',
-                            onTap: () => onOpenMessMenu!('lunch'),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _QuickActionChip(
-                            icon: Icons.dinner_dining_rounded,
-                            label: 'Dinner',
-                            onTap: () => onOpenMessMenu!('dinner'),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-            ],
 
             // Compact KPI Row + Daily Completion Live Progress Bar
             Row(

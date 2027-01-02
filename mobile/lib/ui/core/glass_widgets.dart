@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
+import '../../data/services/android_system_service.dart';
 import 'theme.dart';
 
 /// Clean elevated pearl card tuned for silky 60/120fps scrolling.
@@ -75,7 +76,14 @@ class GlassCard extends StatelessWidget {
           ? Material(
               color: Colors.transparent,
               borderRadius: radius,
-              child: InkWell(borderRadius: radius, onTap: onTap, child: content),
+              child: InkWell(
+                borderRadius: radius,
+                onTap: () {
+                  AndroidSystemService().playSound('click');
+                  onTap!();
+                },
+                child: content,
+              ),
             )
           : content,
     );

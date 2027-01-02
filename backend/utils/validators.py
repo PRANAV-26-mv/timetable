@@ -45,7 +45,8 @@ def get_upload_extension(name: str) -> str:
 
 
 def validate_pdf_header(content: bytes) -> bool:
-    return content[:5] == b"%PDF-"
+    # Some college PDF generators prepend whitespace or BOM before %PDF-
+    return b"%PDF-" in content[:1024]
 
 
 def validate_xlsx_header(content: bytes) -> bool:

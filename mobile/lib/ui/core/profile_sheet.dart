@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../data/models/festival_garden_models.dart';
 import '../../data/models/timetable_models.dart';
+import '../../data/services/android_system_service.dart';
 import 'glass_widgets.dart';
 import 'theme.dart';
 
@@ -34,6 +35,7 @@ class ProfileAvatarButton extends StatelessWidget {
           customBorder: const CircleBorder(),
           onTap: () {
             HapticFeedback.lightImpact();
+            AndroidSystemService().playSound('click');
             onTap();
           },
           child: Container(

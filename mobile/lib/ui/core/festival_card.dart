@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../data/models/festival_garden_models.dart';
+import '../../data/services/android_system_service.dart';
 import '../../data/services/api_service.dart';
 import 'festival_effects.dart';
 
@@ -524,6 +525,85 @@ class _FestBtn extends StatelessWidget {
               const SizedBox(width: 4),
               Text(label, style: TextStyle(fontSize: 11.2, fontWeight: FontWeight.w800, color: fg)),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Compact small Festival poster chip kept neatly on Home AFTER the large startup popup closes.
+/// Tap anytime to re-open the full-size centered festival poster!
+class FestivalMiniChip extends StatelessWidget {
+  const FestivalMiniChip({
+    super.key,
+    required this.festival,
+    required this.api,
+    this.onGiftClaimed,
+  });
+
+  final FestivalData festival;
+  final ApiService api;
+  final VoidCallback? onGiftClaimed;
+
+  @override
+  Widget build(BuildContext context) {
+    final bannerResolved = api.resolveMediaUrl(festival.bannerUrl);
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Material(
+          color: festival.primaryColor,
+          borderRadius: BorderRadius.circular(999),
+          elevation: 2,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(999),
+            onTap: () {
+              AndroidSystemService().playSound('click');
+              showFestivalCenterPopup(
+                context,
+                festival: festival,
+                api: api,
+                onGiftClaimed: onGiftClaimed,
+              );
+            },
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(5, 5, 12, 5),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: festival.accentColor.withValues(alpha: 0.7), width: 1.1),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ClipOval(
+                    child: Container(
+                      width: 28,
+                      height: 28,
+                      color: const Color(0x33000000),
+                      child: bannerResolved.isNotEmpty
+                          ? Image.network(
+                              bannerResolved,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => Icon(Icons.celebration_rounded, color: festival.accentColor, size: 16),
+                            )
+                          : Icon(Icons.celebration_rounded, color: festival.accentColor, size: 16),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      festival.name,
+                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(Icons.open_in_full_rounded, color: festival.accentColor, size: 13),
+                ],
+              ),
+            ),
           ),
         ),
       ),

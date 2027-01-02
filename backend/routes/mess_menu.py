@@ -110,19 +110,26 @@ async def upload_mess_menu(
 ) -> dict:
     """Super Admin uploads a SEPARATE PDF, Excel (.xlsx), or CSV file for Breakfast/Lunch/Dinner."""
     settings = get_settings()
-    orig_name = file.filename or "mess_menu.xlsx"
+    orig_name = file.filename or "mess_menu.pdf"
     ext = get_upload_extension(orig_name)
-    if ext not in SUPPORTED_UPLOAD_EXTENSIONS:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Unsupported file type. Please upload PDF (.pdf), Excel (.xlsx), or CSV (.csv).",
-        )
-    safe_name = sanitize_filename(orig_name)
     file_bytes = await file.read()
     if not file_bytes:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded file is empty.")
     if len(file_bytes) > settings.max_upload_size_mb * 1024 * 1024:
         raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="File too large.")
+    if ext not in SUPPORTED_UPLOAD_EXTENSIONS:
+        if validate_pdf_header(file_bytes):
+            ext = ".pdf"
+            orig_name = f"{orig_name}.pdf"
+        elif validate_xlsx_header(file_bytes):
+            ext = ".xlsx"
+            orig_name = f"{orig_name}.xlsx"
+        else:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Unsupported file type. Please upload PDF (.pdf), Excel (.xlsx), or CSV (.csv).",
+            )
+    safe_name = sanitize_filename(orig_name)
     if ext == ".pdf" and not validate_pdf_header(file_bytes):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid PDF file.")
     if ext == ".xlsx" and not validate_xlsx_header(file_bytes):

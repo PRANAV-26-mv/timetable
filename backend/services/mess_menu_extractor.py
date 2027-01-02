@@ -34,19 +34,19 @@ MEAL_DEFAULT_TIMING: dict[str, str] = {
 
 def _match_day(text: str) -> str | None:
     cleaned = re.sub(r"[^a-zA-Z\s]", " ", text or "").strip().lower()
-    for tok in cleaned.split()[:2]:
+    for tok in cleaned.split()[:4]:
         if tok in DAY_MAP:
             return DAY_MAP[tok]
     return None
 
 
 def _match_meal(text: str) -> str | None:
-    low = (text or "").lower()
-    if "breakfast" in low or "morning" in low or "tiffin" in low or "bf" == low.strip():
+    low = re.sub(r"[\s\-\._/]+", " ", (text or "").lower()).strip()
+    if any(k in low for k in ("breakfast", "break fast", "morning", "tiffin", "brunch")) or low in ("b f", "bf"):
         return "breakfast"
-    if "lunch" in low or "afternoon" in low or "noon" in low:
+    if any(k in low for k in ("lunch", "afternoon", "noon", "mid day", "midday")):
         return "lunch"
-    if "dinner" in low or "supper" in low or "night" in low:
+    if any(k in low for k in ("dinner", "supper", "night")):
         return "dinner"
     return None
 
@@ -186,10 +186,42 @@ def _extract_from_text(text: str) -> list[dict]:
         line = re.sub(r"\s+", " ", raw).strip()
         if not line:
             continue
+
+        # Pipe-delimited PDF text rows (e.g. "Monday | Idli | Rice | Dosa")
+        if "|" in line:
+            parts = [p.strip() for p in line.split("|") if p.strip()]
+            if len(parts) == 4:
+                d = _match_day(parts[0])
+                if d and not _match_meal(parts[1]):
+                    for meal_name, col_val in zip(("breakfast", "lunch", "dinner"), parts[1:4]):
+                        cleaned = _clean_items(col_val)
+                        if cleaned:
+                            out.append({"day": d, "meal_type": meal_name, "items": cleaned, "timing": MEAL_DEFAULT_TIMING[meal_name]})
+                    continue
+
         heading_day = _match_day(line)
-        if heading_day and len(line.split()) <= 2 and ":" not in line:
+        if heading_day and len(line.split()) <= 4 and not _match_meal(line):
             current_day = heading_day
             continue
+
+        # Match meal lines with ':', '-', or just whitespace after meal label
+        m_sep = re.match(
+            r"^(break\s*fast|b/?f|morning|tiffin|brunch|lunch|afternoon|dinner|supper|night)\s*[:\-–—]?\s+(.+)$",
+            line,
+            flags=re.IGNORECASE,
+        )
+        if m_sep and current_day:
+            meal = _match_meal(m_sep.group(1))
+            items = _clean_items(m_sep.group(2))
+            if meal and items:
+                out.append({
+                    "day": current_day,
+                    "meal_type": meal,
+                    "items": items,
+                    "timing": MEAL_DEFAULT_TIMING[meal],
+                })
+                continue
+
         if ":" in line:
             left, right = line.split(":", 1)
             meal = _match_meal(left)
@@ -215,11 +247,12 @@ def parse_mess_menu_file(file_bytes: bytes, ext: str) -> tuple[list[dict], list[
     best: list[dict] = []
     for tbl in content.tables:
         parsed = _extract_from_table(tbl)
-        if len(parsed) > len(best):
-            best = parsed
+        best.extend(parsed)
 
-    if not best and content.full_text:
-        best = _extract_from_text(content.full_text)
+    if content.full_text:
+        text_parsed = _extract_from_text(content.full_text)
+        if not best or len(text_parsed) > len(best):
+            best.extend(text_parsed)
 
     # Deduplicate by (day, meal_type) keeping longest items string
     deduped: dict[tuple[str, str], dict] = {}
