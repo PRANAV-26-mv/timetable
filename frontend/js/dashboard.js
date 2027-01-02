@@ -354,35 +354,91 @@ const Dashboard = (() => {
     }
   }
 
+  let latestMessItemCount = 0;
+
+  function wireDashboardMessUpload() {
+    const fileInput = document.getElementById("dash-mess-file-input");
+    const firstBtn = document.getElementById("dash-mess-upload-first-btn");
+    const compactBtn = document.getElementById("dash-compact-mess-upload-btn");
+    if (!fileInput || fileInput.dataset.wired) return;
+    fileInput.dataset.wired = "1";
+    const openPicker = () => {
+      fileInput.value = "";
+      fileInput.click();
+    };
+    firstBtn?.addEventListener("click", openPicker);
+    compactBtn?.addEventListener("click", openPicker);
+    fileInput.addEventListener("change", async () => {
+      const f = fileInput.files && fileInput.files[0];
+      if (!f) return;
+      const fd = new FormData();
+      fd.append("file", f);
+      try {
+        showToast("Uploading mess menu…", "info");
+        const res = await API.upload("/api/mess-menu/upload", fd);
+        showToast(`Uploaded ${res.saved_count} meal slots from ${res.filename}!`, "success");
+        await loadMessMenuWidget();
+      } catch (err) {
+        showToast(err.message || "Mess menu upload failed.", "error");
+      }
+    });
+  }
+
+  function syncCompactUploadBar(hasTT) {
+    const user = App.getUser();
+    const isSuperAdmin = !!(user && user.is_super_admin);
+    const bar = document.getElementById("dashboard-compact-uploads");
+    const ttPill = document.getElementById("dash-compact-tt-upload-btn");
+    const messPill = document.getElementById("dash-compact-mess-upload-btn");
+    const showTT = !!hasTT;
+    const showMess = isSuperAdmin && latestMessItemCount > 0;
+    if (ttPill) ttPill.classList.toggle("hidden", !showTT);
+    if (messPill) messPill.classList.toggle("hidden", !showMess);
+    if (bar) bar.classList.toggle("hidden", !(showTT || showMess));
+  }
+
   async function loadMessMenuWidget() {
+    wireDashboardMessUpload();
     const card = document.getElementById("dashboard-mess-menu");
+    const firstCard = document.getElementById("dashboard-mess-upload-first");
     if (!card) return;
     try {
       const st = await API.get("/api/mess-menu/status");
-      if (!st.enabled) {
+      const user = App.getUser();
+      const isSuperAdmin = !!(user && user.is_super_admin);
+      latestMessItemCount = Number(st.item_count || 0);
+
+      // Show prominent Upload Mess Menu card FIRST only for Super Admin when nothing is uploaded yet
+      if (firstCard) {
+        firstCard.classList.toggle("hidden", !(isSuperAdmin && latestMessItemCount === 0));
+      }
+
+      if (!st.enabled || latestMessItemCount === 0) {
         card.classList.add("hidden");
-        return;
+      } else {
+        card.classList.remove("hidden");
+        const daySel = document.getElementById("mess-day-select");
+        const todayName = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Kolkata", weekday: "long" }).format(new Date());
+        if (daySel && !daySel.dataset.bound) {
+          daySel.value = todayName;
+          daySel.dataset.bound = "1";
+          let activeMeal = "";
+          daySel.addEventListener("change", () => {
+            if (activeMeal) showMeal(activeMeal);
+          });
+          document.querySelectorAll("[data-meal-btn]").forEach((btn) =>
+            btn.addEventListener("click", () => {
+              activeMeal = btn.dataset.mealBtn;
+              showMeal(activeMeal);
+            })
+          );
+        }
+        document.getElementById("mess-day-label").textContent = `${st.item_count} meal slots · Press Breakfast, Lunch or Dinner`;
       }
-      card.classList.remove("hidden");
-      const daySel = document.getElementById("mess-day-select");
-      const todayName = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Kolkata", weekday: "long" }).format(new Date());
-      if (daySel && !daySel.dataset.bound) {
-        daySel.value = todayName;
-        daySel.dataset.bound = "1";
-        let activeMeal = "";
-        daySel.addEventListener("change", () => {
-          if (activeMeal) showMeal(activeMeal);
-        });
-        document.querySelectorAll("[data-meal-btn]").forEach((btn) =>
-          btn.addEventListener("click", () => {
-            activeMeal = btn.dataset.mealBtn;
-            showMeal(activeMeal);
-          })
-        );
-      }
-      document.getElementById("mess-day-label").textContent = `${st.item_count} meal slots · Press Breakfast, Lunch or Dinner`;
+      syncCompactUploadBar(latestData && latestData.stats && latestData.stats.timetable_version > 0);
     } catch {
       card.classList.add("hidden");
+      if (firstCard) firstCard.classList.add("hidden");
     }
   }
 
@@ -539,6 +595,7 @@ const Dashboard = (() => {
       const hasTT = data.stats.timetable_version > 0;
       document.getElementById("dashboard-empty").classList.toggle("hidden", hasTT);
       document.getElementById("dashboard-content").classList.toggle("hidden", !hasTT);
+      syncCompactUploadBar(hasTT);
 
       if (!hasTT) return;
 

@@ -228,7 +228,33 @@
 
         <div id="dashboard-announcements" class="hidden" style="margin-bottom:14px;"></div>
 
-        <!-- Mess Menu Card (Shown ONLY when enabled by Super Admin!) -->
+        <!-- Hidden file input shared by both prominent and compact Mess Menu upload buttons (Super Admin) -->
+        <input type="file" id="dash-mess-file-input" accept=".pdf,.xlsx,.csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" class="visually-hidden">
+
+        <!-- FIRST on fresh login: prominent Upload Timetable card (hidden once uploaded!) -->
+        <div id="dashboard-empty" class="glass-card empty-hero hidden" style="margin-bottom:16px;">
+          <img src="/assets/images/empty_day.webp"
+               alt="Calm desk with frosted notebook and morning coffee"
+               width="720" height="540"
+               loading="lazy" fetchpriority="low"
+               class="empty-hero-img">
+          <h2>Upload your college timetable to begin</h2>
+          <p>Drop a searchable or scanned PDF. We’ll extract your Monday–Saturday schedule, let you verify it, and automate your morning WhatsApp message.</p>
+          <button type="button" class="btn btn-primary" data-nav="upload">Upload Timetable PDF</button>
+        </div>
+
+        <!-- FIRST on fresh login for Super Admin: prominent Upload Mess Menu card (hidden once uploaded!) -->
+        <div id="dashboard-mess-upload-first" class="glass-card hidden" style="margin-bottom:16px;padding:18px 20px;">
+          <div class="card-header-inline" style="flex-wrap:wrap;gap:12px;">
+            <div>
+              <h3>Upload Mess Menu</h3>
+              <span class="muted-text">PDF, Excel (.xlsx), or CSV for Breakfast, Lunch &amp; Dinner</span>
+            </div>
+            <button type="button" class="btn btn-primary" id="dash-mess-upload-first-btn">Upload Mess Menu</button>
+          </div>
+        </div>
+
+        <!-- Mess Menu Card (Shown when enabled by Super Admin and uploaded!) -->
         <div id="dashboard-mess-menu" class="glass-card hidden" style="margin-bottom:16px;padding:18px 20px;">
           <div class="card-header-inline" style="flex-wrap:wrap;gap:10px;">
             <div>
@@ -246,17 +272,6 @@
             </div>
           </div>
           <div id="mess-menu-result" style="margin-top:12px;"></div>
-        </div>
-
-        <div id="dashboard-empty" class="glass-card empty-hero hidden">
-          <img src="/assets/images/empty_day.webp"
-               alt="Calm desk with frosted notebook and morning coffee"
-               width="720" height="540"
-               loading="lazy" fetchpriority="low"
-               class="empty-hero-img">
-          <h2>Upload your college timetable to begin</h2>
-          <p>Drop a searchable or scanned PDF. We’ll extract your Monday–Saturday schedule, let you verify it, and automate your morning WhatsApp message.</p>
-          <button type="button" class="btn btn-primary" data-nav="upload">Upload Timetable PDF</button>
         </div>
 
         <div id="dashboard-content">
@@ -334,6 +349,12 @@
             </div>
             <div id="subjects-grid" class="subjects-grid"></div>
           </div>
+        </div>
+
+        <!-- Small tucked upload pills shown AFTER files are uploaded -->
+        <div id="dashboard-compact-uploads" class="hidden" style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
+          <button type="button" class="btn btn-glass hidden" id="dash-compact-tt-upload-btn" data-nav="upload" style="padding:7px 14px;font-size:0.82rem;border-radius:999px;">Update Timetable</button>
+          <button type="button" class="btn btn-glass hidden" id="dash-compact-mess-upload-btn" style="padding:7px 14px;font-size:0.82rem;border-radius:999px;">Update Mess Menu</button>
         </div>
       </section>
 

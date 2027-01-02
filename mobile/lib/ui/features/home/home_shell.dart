@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -62,6 +64,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   Timer? _liveTicker;
   bool _isOffline = false;
   int _scheduledAlarmCount = 0;
+  int _messMenuItemCount = 0;
 
   @override
   void initState() {
@@ -107,12 +110,15 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     final cachedSettings = await widget.cache.loadSettings();
     final cachedFest = await FestivalGardenCache.loadFestival();
     final cachedGarden = await FestivalGardenCache.loadGarden();
+    final prefs = await SharedPreferences.getInstance();
+    final cachedMessCount = prefs.getInt('daymark_mess_menu_count') ?? 0;
     if (mounted) {
       setState(() {
         _dashboard = cachedDash;
         _settings = cachedSettings;
         _activeFestival = cachedFest;
         _garden = cachedGarden;
+        _messMenuItemCount = cachedMessCount;
       });
     }
 
@@ -259,6 +265,15 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         await FestivalGardenCache.saveGarden(gardenJson);
         if (mounted) {
           setState(() => _garden = GardenData.fromJson(gardenJson));
+        }
+      } catch (_) {}
+      try {
+        final messStatus = await widget.api.fetchMessMenuStatus();
+        final count = (messStatus['item_count'] as num?)?.toInt() ?? 0;
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setInt('daymark_mess_menu_count', count);
+        if (mounted) {
+          setState(() => _messMenuItemCount = count);
         }
       } catch (_) {}
 
@@ -469,6 +484,33 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _uploadMessMenuFromHome() async {
+    final files = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['pdf', 'xlsx', 'csv'],
+    );
+    if (files.isEmpty || files.first.path == null) return;
+    try {
+      final res = await widget.api.adminUploadMessMenu(File(files.first.path!));
+      final saved = (res['saved_count'] as num?)?.toInt() ?? 0;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt('daymark_mess_menu_count', saved);
+      if (mounted) {
+        setState(() => _messMenuItemCount = saved);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Uploaded $saved meal slots from ${res['filename']}!')),
+        );
+      }
+      await _syncFromBackend();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Mess menu upload failed: $e')),
+        );
+      }
+    }
+  }
+
   void _openProfileSheet() {
     showProfileSheet(
       context,
@@ -518,6 +560,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         onDismissAnnouncement: _dismissAnnouncement,
         onDeleteAnnouncementForAll: _user.isSuperAdmin ? _deleteAnnouncementForAll : null,
         onOpenMessMenu: (meal) => showMessMenuSheet(context, api: widget.api, initialMeal: meal),
+        messMenuItemCount: _messMenuItemCount,
+        onUploadMessMenu: _user.isSuperAdmin ? _uploadMessMenuFromHome : null,
         api: widget.api,
         activeFestival: _festivalDismissed ? null : _activeFestival,
         garden: _garden,

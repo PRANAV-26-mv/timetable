@@ -31,6 +31,8 @@ class TodayScreen extends StatelessWidget {
     this.onDismissAnnouncement,
     this.onDeleteAnnouncementForAll,
     this.onOpenMessMenu,
+    this.messMenuItemCount = 0,
+    this.onUploadMessMenu,
     this.api,
     this.activeFestival,
     this.garden,
@@ -56,6 +58,8 @@ class TodayScreen extends StatelessWidget {
   final void Function(int id)? onDismissAnnouncement;
   final void Function(int id)? onDeleteAnnouncementForAll;
   final void Function(String mealType)? onOpenMessMenu;
+  final int messMenuItemCount;
+  final VoidCallback? onUploadMessMenu;
   final ApiService? api;
   final FestivalData? activeFestival;
   final GardenData? garden;
@@ -138,6 +142,8 @@ class TodayScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final firstName = (user?.name ?? 'Student').split(' ').first;
     final hasTimetable = dashboard != null && dashboard!.timetableVersion > 0;
+    final isSuperAdmin = user?.isSuperAdmin == true;
+    final needsMessUpload = isSuperAdmin && messMenuItemCount == 0 && onUploadMessMenu != null;
     final isGlobalPaused = user?.globalServicePaused == true;
     final isUserPaused = user?.servicePaused == true;
     final isPaused = isGlobalPaused || isUserPaused;
@@ -217,8 +223,115 @@ class TodayScreen extends StatelessWidget {
                     onDismiss: onDismissFestival,
                   ),
 
-          // Mess Menu FIRST right at the top of Home (when enabled by Super Admin!)
-          if (user?.messMenuEnabled == true && onOpenMessMenu != null) ...[
+          // FIRST on fresh login: prominent Upload Timetable card (moves to small pill once uploaded!)
+          if (!hasTimetable) ...[
+            GlassCard(
+              gradient: AppTheme.heroGradient,
+              padding: const EdgeInsets.all(22),
+              child: Column(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(20),
+                    child: Image.asset(
+                      'assets/images/upload_drop.webp',
+                      width: 108,
+                      height: 108,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => Container(
+                        width: 54,
+                        height: 54,
+                        decoration: BoxDecoration(
+                          color: const Color(0x26FFFFFF),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: const Icon(Icons.upload_file_rounded, color: Colors.white, size: 28),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text(
+                    'Upload Timetable',
+                    style: TextStyle(fontSize: 19.5, fontWeight: FontWeight.w800, color: Colors.white),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'PDF · Excel (.xlsx) · CSV',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12.5, color: Color(0xCCFFFFFF)),
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                    onPressed: onGoUpload,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: AppTheme.midnight,
+                    ),
+                    icon: const Icon(Icons.upload_rounded),
+                    label: const Text('Choose Timetable File'),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+
+          // FIRST on fresh login for Super Admin: prominent Upload Mess Menu card (moves to small pill once uploaded!)
+          if (needsMessUpload) ...[
+            GlassCard(
+              padding: const EdgeInsets.all(16),
+              borderRadius: 20,
+              borderColor: AppTheme.accent.withValues(alpha: 0.45),
+              child: Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: AppTheme.accentSoft,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(Icons.restaurant_menu_rounded, color: AppTheme.accent, size: 24),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Upload Mess Menu',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.inkPrimary(context),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'PDF · Excel · CSV (Breakfast / Lunch / Dinner)',
+                          style: TextStyle(fontSize: 11.8, color: AppTheme.inkMuted(context)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton.icon(
+                    onPressed: onUploadMessMenu,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppTheme.accent,
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      textStyle: const TextStyle(fontSize: 12.2, fontWeight: FontWeight.w700),
+                    ),
+                    icon: const Icon(Icons.upload_rounded, size: 16),
+                    label: const Text('Upload'),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+
+          // Mess Menu quick selector (shown once enabled & uploaded!)
+          if (user?.messMenuEnabled == true && onOpenMessMenu != null && messMenuItemCount > 0) ...[
             GlassCard(
               padding: const EdgeInsets.all(12),
               borderRadius: 18,
@@ -388,57 +501,7 @@ class TodayScreen extends StatelessWidget {
               );
             }),
 
-          if (!hasTimetable) ...[
-            const SizedBox(height: 20),
-            GlassCard(
-              gradient: AppTheme.heroGradient,
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(22),
-                    child: Image.asset(
-                      'assets/images/upload_drop.webp',
-                      width: 126,
-                      height: 126,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => Container(
-                        width: 58,
-                        height: 58,
-                        decoration: BoxDecoration(
-                          color: const Color(0x26FFFFFF),
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        child: const Icon(Icons.upload_file_rounded, color: Colors.white, size: 28),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Upload Timetable',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Colors.white),
-                  ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'PDF · Excel (.xlsx) · CSV',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 13, color: Color(0xCCFFFFFF)),
-                  ),
-                  const SizedBox(height: 18),
-                  FilledButton.icon(
-                    onPressed: onGoUpload,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: AppTheme.midnight,
-                    ),
-                    icon: const Icon(Icons.upload_rounded),
-                    label: const Text('Choose File'),
-                  ),
-                ],
-              ),
-            ),
-          ] else ...[
-            // Next / Live Class Hero Card (tap for venue details)
+          if (hasTimetable) ...[
             // Next / Live Class Hero Card with Campus Clock-Tower Banner (tap for venue details)
             ClipRRect(
               borderRadius: BorderRadius.circular(24),
@@ -639,14 +702,16 @@ class TodayScreen extends StatelessWidget {
                     onTap: onGoMonthly ?? onRefresh,
                   ),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _QuickActionChip(
-                    icon: Icons.upload_file_rounded,
-                    label: 'Upload',
-                    onTap: onGoUpload,
+                if (garden != null && garden!.enabled && onOpenGarden != null) ...[
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _QuickActionChip(
+                      icon: Icons.park_rounded,
+                      label: 'Garden',
+                      onTap: onOpenGarden!,
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
             const SizedBox(height: 12),
@@ -821,6 +886,61 @@ class TodayScreen extends StatelessWidget {
                 ),
               ),
           ],
+
+          // Small tucked upload pills shown neatly AFTER files are already uploaded
+          if (hasTimetable || (isSuperAdmin && messMenuItemCount > 0 && onUploadMessMenu != null)) ...[
+            const SizedBox(height: 18),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.center,
+              children: [
+                if (hasTimetable)
+                  _CompactUploadPill(
+                    icon: Icons.upload_file_rounded,
+                    label: 'Update Timetable',
+                    onTap: onGoUpload,
+                  ),
+                if (isSuperAdmin && messMenuItemCount > 0 && onUploadMessMenu != null)
+                  _CompactUploadPill(
+                    icon: Icons.restaurant_menu_rounded,
+                    label: 'Update Menu',
+                    onTap: onUploadMessMenu!,
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _CompactUploadPill extends StatelessWidget {
+  const _CompactUploadPill({required this.icon, required this.label, required this.onTap});
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassCard(
+      onTap: onTap,
+      borderRadius: 999,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: AppTheme.inkMuted(context)),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: AppTheme.inkMuted(context),
+            ),
+          ),
         ],
       ),
     );
