@@ -132,6 +132,9 @@ class NotificationService {
     final location = tz.getLocation(_tzName);
     final now = tz.TZDateTime.now(location);
     final studioPrefs = await NotificationStudioPrefs.load();
+    final localCache = cache ?? LocalCacheService();
+    final mutedSubjects = await localCache.getMutedSubjects();
+    final hl = await localCache.getHolidayLeaveState();
 
     final timeParts = settings.notificationTime.split(':');
     final notifHour = int.tryParse(timeParts.isNotEmpty ? timeParts[0] : '7') ?? 7;
@@ -160,10 +163,25 @@ class NotificationService {
         dayClasses = dashboard.weekly[dayName] ?? [];
       }
 
+      final localSuppressed = LocalCacheService.isDateSuppressedSync(
+        enabled: hl.enabled,
+        dates: hl.dates,
+        leaveStart: hl.leaveStart,
+        leaveEnd: hl.leaveEnd,
+        dateIso: dateStr,
+      );
+      if (localSuppressed) {
+        isHoliday = true;
+        if (holidayTitle.isEmpty) holidayTitle = 'Holiday / Leave Mode';
+      }
+
       final realClasses = dayClasses
           .where((c) => !c.isFree && c.classType != 'break')
           .toList()
         ..sort((a, b) => a.startTime.compareTo(b.startTime));
+      final notifyClasses = realClasses
+          .where((c) => !mutedSubjects.contains(c.subject.trim().toLowerCase()))
+          .toList();
 
       // 1. Daily morning complete schedule (native RemoteViews card!)
       final morningTime = tz.TZDateTime(
@@ -216,11 +234,11 @@ class NotificationService {
         }
       }
 
-      if (isHoliday || realClasses.isEmpty) continue;
+      if (isHoliday || notifyClasses.isEmpty) continue;
 
       // 2. First-class 30-min reminder (native RemoteViews card!)
       if (settings.firstClassReminderEnabled) {
-        final first = realClasses.first;
+        final first = notifyClasses.first;
         final parts = first.startTime.split(':');
         if (parts.length == 2) {
           final sh = int.tryParse(parts[0]) ?? 0;
@@ -234,7 +252,7 @@ class NotificationService {
             sm,
           ).subtract(const Duration(minutes: 30));
           if (alertTime.isAfter(now.add(const Duration(seconds: 5))) && !studioPrefs.isInQuietHours(alertTime)) {
-            final nextCls = realClasses.length > 1 ? realClasses[1] : null;
+            final nextCls = notifyClasses.length > 1 ? notifyClasses[1] : null;
             await _androidSystem.scheduleRichAlarm(
               id: _firstClassBaseId + dayOffset,
               triggerAtMs: alertTime.millisecondsSinceEpoch,
@@ -261,8 +279,8 @@ class NotificationService {
       // 3. Individual class advance reminders (native RemoteViews card!)
       if (settings.perClassReminderEnabled) {
         final lead = settings.perClassReminderMinutes.clamp(5, 60);
-        for (var idx = 0; idx < realClasses.length && idx < 20; idx++) {
-          final cls = realClasses[idx];
+        for (var idx = 0; idx < notifyClasses.length && idx < 20; idx++) {
+          final cls = notifyClasses[idx];
           final parts = cls.startTime.split(':');
           if (parts.length != 2) continue;
           final sh = int.tryParse(parts[0]) ?? 0;
@@ -276,7 +294,7 @@ class NotificationService {
             sm,
           ).subtract(Duration(minutes: lead));
           if (alertTime.isAfter(now.add(const Duration(seconds: 5))) && !studioPrefs.isInQuietHours(alertTime)) {
-            final nextCls = (idx + 1 < realClasses.length) ? realClasses[idx + 1] : null;
+            final nextCls = (idx + 1 < notifyClasses.length) ? notifyClasses[idx + 1] : null;
             await _androidSystem.scheduleRichAlarm(
               id: _classReminderBaseId + (dayOffset * 100) + idx,
               triggerAtMs: alertTime.millisecondsSinceEpoch,
@@ -301,8 +319,8 @@ class NotificationService {
       }
 
       // 4. Exact "Live Now" card when each class begins (auto-removed when class ends!)
-      for (var idx = 0; idx < realClasses.length && idx < 20; idx++) {
-        final cls = realClasses[idx];
+      for (var idx = 0; idx < notifyClasses.length && idx < 20; idx++) {
+        final cls = notifyClasses[idx];
         final parts = cls.startTime.split(':');
         if (parts.length != 2) continue;
         final sh = int.tryParse(parts[0]) ?? 0;
@@ -329,7 +347,7 @@ class NotificationService {
               : startDt.add(const Duration(minutes: 60));
           final durationMs = endDt.difference(startDt).inMilliseconds.clamp(5 * 60 * 1000, 4 * 3600 * 1000);
           final minsDur = (durationMs / 60000).round();
-          final nextCls = (idx + 1 < realClasses.length) ? realClasses[idx + 1] : null;
+          final nextCls = (idx + 1 < notifyClasses.length) ? notifyClasses[idx + 1] : null;
           await _androidSystem.scheduleRichAlarm(
             id: _classStartBaseId + (dayOffset * 100) + idx,
             triggerAtMs: startDt.millisecondsSinceEpoch,

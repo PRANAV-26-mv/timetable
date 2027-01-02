@@ -6,6 +6,7 @@ import 'data/services/api_service.dart';
 import 'data/services/background_sync_service.dart';
 import 'data/services/local_cache_service.dart';
 import 'data/services/notification_service.dart';
+import 'ui/core/app_feedback.dart';
 import 'ui/core/theme.dart';
 import 'ui/features/auth/auth_screen.dart';
 import 'ui/features/home/home_shell.dart';
@@ -20,6 +21,9 @@ Future<void> main() async {
   } catch (_) {}
   try {
     await FestivalGardenCache.loadAnimationPref();
+  } catch (_) {}
+  try {
+    await AppFeedback.load();
   } catch (_) {}
   try {
     await NotificationService.instance.init();
@@ -112,6 +116,8 @@ class _SmartTimetableAppState extends State<SmartTimetableApp> {
           themeMode: themeMode,
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
+          themeAnimationDuration: const Duration(milliseconds: 280),
+          themeAnimationCurve: Curves.easeOutCubic,
           scrollBehavior: const MaterialScrollBehavior().copyWith(
             physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
           ),

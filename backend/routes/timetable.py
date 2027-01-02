@@ -200,6 +200,32 @@ def activate_version(
     )
 
 
+@router.delete("/versions/{timetable_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_version(
+    timetable_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> None:
+    """Delete a saved timetable version owned by the current user."""
+    target = db.execute(
+        select(Timetable).where(Timetable.id == timetable_id, Timetable.user_id == current_user.id)
+    ).scalar_one_or_none()
+    if not target:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Timetable version not found.")
+    was_active = target.is_active
+    db.delete(target)
+    db.commit()
+    if was_active:
+        newest = db.execute(
+            select(Timetable)
+            .where(Timetable.user_id == current_user.id)
+            .order_by(Timetable.version.desc())
+        ).scalars().first()
+        if newest:
+            newest.is_active = True
+            db.commit()
+
+
 # --- CRUD Classes in Active Timetable ---
 @router.post("/classes", response_model=ClassResponse, status_code=status.HTTP_201_CREATED)
 def add_class(

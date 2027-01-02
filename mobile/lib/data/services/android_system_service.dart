@@ -193,6 +193,23 @@ class AndroidSystemService {
     } catch (_) {}
   }
 
+  Future<void> updateHomeWidget({
+    required String status,
+    required String title,
+    required String meta,
+    String next = '',
+  }) async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _channel.invokeMethod('updateHomeWidget', {
+        'status': status,
+        'title': title,
+        'meta': meta,
+        'next': next,
+      });
+    } catch (_) {}
+  }
+
   /// Zero-latency native Android sound effect (`click`, `water`, `celebrate`, `level_up`).
   /// Automatically respects device Silent / Vibrate ringer mode.
   void playSound(String kind) {

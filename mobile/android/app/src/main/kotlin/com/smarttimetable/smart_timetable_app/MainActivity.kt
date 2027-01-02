@@ -159,6 +159,17 @@ class MainActivity : FlutterActivity() {
                         result.success(true)
                     }
 
+                    "updateHomeWidget" -> {
+                        DaymarkWidgetProvider.saveAndRefresh(
+                            context = this,
+                            status = call.argument<String>("status") ?: "TODAY",
+                            title = call.argument<String>("title") ?: "Open Daymark to sync",
+                            meta = call.argument<String>("meta") ?: "",
+                            next = call.argument<String>("next") ?: "",
+                        )
+                        result.success(true)
+                    }
+
                     "playFxSound" -> {
                         val kind = call.argument<String>("kind") ?: "click"
                         result.success(true) // return immediately so UI never blocks

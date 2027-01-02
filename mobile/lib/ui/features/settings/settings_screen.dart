@@ -3,8 +3,11 @@ import 'package:flutter/material.dart';
 import '../../../data/models/timetable_models.dart';
 import '../../../data/services/android_system_service.dart';
 import '../../../data/services/api_service.dart';
+import '../../../data/services/local_cache_service.dart';
 import '../../../data/services/notification_service.dart';
+import '../../core/app_feedback.dart';
 import '../../core/glass_widgets.dart';
+import '../../core/saved_timetables_sheet.dart';
 import '../../core/theme.dart';
 import 'notification_theme_studio_screen.dart';
 
@@ -58,12 +61,80 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
   bool _batteryIgnored = false;
   bool _saving = false;
 
+  // Holiday & Leave Mode + Offline Storage
+  final _cache = LocalCacheService();
+  bool _holidayModeEnabled = false;
+  List<String> _holidayDates = [];
+  String _leaveStart = '';
+  String _leaveEnd = '';
+  int _storageBytes = 0;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _syncFromWidget();
     _refreshPermissions();
+    _loadLocalPrefs();
+  }
+
+  Future<void> _loadLocalPrefs() async {
+    final hl = await _cache.getHolidayLeaveState();
+    final bytes = await _cache.estimateStorageBytes();
+    if (mounted) {
+      setState(() {
+        _holidayModeEnabled = hl.enabled;
+        _holidayDates = hl.dates;
+        _leaveStart = hl.leaveStart;
+        _leaveEnd = hl.leaveEnd;
+        _storageBytes = bytes;
+      });
+    }
+  }
+
+  Future<void> _saveHolidayLeaveAndReschedule() async {
+    await _cache.saveHolidayLeaveState(
+      enabled: _holidayModeEnabled,
+      dates: _holidayDates,
+      leaveStart: _leaveStart,
+      leaveEnd: _leaveEnd,
+    );
+    await widget.onSettingsSaved(_buildCurrentModel(), syncedToCloud: true);
+    await _loadLocalPrefs();
+  }
+
+  Future<void> _addHolidayDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: now,
+      firstDate: now.subtract(const Duration(days: 30)),
+      lastDate: now.add(const Duration(days: 365)),
+    );
+    if (picked == null) return;
+    final iso = picked.toIso8601String().substring(0, 10);
+    setState(() {
+      if (!_holidayDates.contains(iso)) _holidayDates.add(iso);
+      _holidayModeEnabled = true;
+    });
+    AppFeedback.selection();
+    await _saveHolidayLeaveAndReschedule();
+  }
+
+  Future<void> _pickLeaveRange() async {
+    final now = DateTime.now();
+    final range = await showDateRangePicker(
+      context: context,
+      firstDate: now.subtract(const Duration(days: 7)),
+      lastDate: now.add(const Duration(days: 365)),
+    );
+    if (range == null) return;
+    setState(() {
+      _leaveStart = range.start.toIso8601String().substring(0, 10);
+      _leaveEnd = range.end.toIso8601String().substring(0, 10);
+    });
+    AppFeedback.selection();
+    await _saveHolidayLeaveAndReschedule();
   }
 
   @override
@@ -330,31 +401,180 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
         ),
         const SizedBox(height: 12),
 
-        // Theme Mode (Light / Dark / Auto)
+        // Theme Mode, Haptics & Reduced Motion
         ValueListenableBuilder<ThemeMode>(
           valueListenable: AppTheme.themeModeNotifier,
           builder: (context, mode, _) => GlassCard(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            padding: const EdgeInsets.all(14),
             borderRadius: 18,
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(mode == ThemeMode.dark ? Icons.dark_mode_rounded : Icons.light_mode_rounded, color: AppTheme.accent),
-                const SizedBox(width: 10),
-                const Text('Appearance', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
-                const Spacer(),
+                Row(
+                  children: [
+                    Icon(mode == ThemeMode.dark ? Icons.dark_mode_rounded : Icons.light_mode_rounded, color: AppTheme.accent),
+                    const SizedBox(width: 10),
+                    const Text('Appearance & Motion', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                  ],
+                ),
+                const SizedBox(height: 10),
                 SegmentedButton<ThemeMode>(
                   showSelectedIcon: false,
                   style: const ButtonStyle(visualDensity: VisualDensity.compact),
                   segments: const [
                     ButtonSegment(value: ThemeMode.light, label: Text('Light', style: TextStyle(fontSize: 11.5))),
                     ButtonSegment(value: ThemeMode.dark, label: Text('Dark', style: TextStyle(fontSize: 11.5))),
-                    ButtonSegment(value: ThemeMode.system, label: Text('Auto', style: TextStyle(fontSize: 11.5))),
+                    ButtonSegment(value: ThemeMode.system, label: Text('System', style: TextStyle(fontSize: 11.5))),
                   ],
                   selected: {mode},
-                  onSelectionChanged: (s) => AppTheme.setThemeMode(s.first),
+                  onSelectionChanged: (s) {
+                    AppFeedback.selection();
+                    AppTheme.setThemeMode(s.first);
+                  },
+                ),
+                const SizedBox(height: 6),
+                ValueListenableBuilder<bool>(
+                  valueListenable: AppFeedback.hapticsEnabled,
+                  builder: (_, hapticsOn, _) => SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Haptic Feedback', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.8)),
+                    subtitle: const Text('Subtle vibration on taps & uploads', style: TextStyle(fontSize: 11.6)),
+                    value: hapticsOn,
+                    onChanged: (v) async {
+                      await AppFeedback.setHapticsEnabled(v);
+                      if (v) AppFeedback.selection();
+                    },
+                  ),
+                ),
+                ValueListenableBuilder<bool>(
+                  valueListenable: AppFeedback.reducedMotion,
+                  builder: (_, reduced, _) => SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Reduce Animations', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.8)),
+                    subtitle: const Text('Saves battery & honors motion preference', style: TextStyle(fontSize: 11.6)),
+                    value: reduced,
+                    onChanged: (v) => AppFeedback.setReducedMotion(v),
+                  ),
                 ),
               ],
             ),
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // Holiday & Personal Leave Mode
+        GlassCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.beach_access_rounded, color: AppTheme.amber, size: 20),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text('Holiday & Leave Mode', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
+                  ),
+                ],
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Pause Alerts on Holiday Dates', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.8)),
+                subtitle: const Text('Auto-resumes after selected dates', style: TextStyle(fontSize: 11.6)),
+                value: _holidayModeEnabled,
+                onChanged: (v) async {
+                  setState(() => _holidayModeEnabled = v);
+                  await _saveHolidayLeaveAndReschedule();
+                },
+              ),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  ActionChip(
+                    avatar: const Icon(Icons.add_rounded, size: 16),
+                    label: const Text('Add Holiday Date', style: TextStyle(fontSize: 12)),
+                    onPressed: _addHolidayDate,
+                  ),
+                  ActionChip(
+                    avatar: const Icon(Icons.date_range_rounded, size: 16),
+                    label: Text(
+                      _leaveStart.isNotEmpty && _leaveEnd.isNotEmpty
+                          ? 'Leave: $_leaveStart → $_leaveEnd'
+                          : 'Set Personal Leave',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    onPressed: _pickLeaveRange,
+                  ),
+                  if (_leaveStart.isNotEmpty)
+                    ActionChip(
+                      label: const Text('Clear Leave', style: TextStyle(fontSize: 12, color: AppTheme.red)),
+                      onPressed: () async {
+                        setState(() {
+                          _leaveStart = '';
+                          _leaveEnd = '';
+                        });
+                        await _saveHolidayLeaveAndReschedule();
+                      },
+                    ),
+                ],
+              ),
+              if (_holidayDates.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: _holidayDates
+                      .map(
+                        (d) => InputChip(
+                          label: Text(d, style: const TextStyle(fontSize: 11.5)),
+                          onDeleted: () async {
+                            setState(() => _holidayDates.remove(d));
+                            await _saveHolidayLeaveAndReschedule();
+                          },
+                        ),
+                      )
+                      .toList(),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // Timetable Management & Offline Storage
+        GlassCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Timetable & Storage', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(Icons.folder_copy_outlined, color: AppTheme.accent),
+                title: const Text('Saved Timetables', style: TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: const Text('View, restore, switch or delete uploads'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => showSavedTimetablesSheet(
+                  context,
+                  api: widget.api,
+                  onChanged: () => widget.onSettingsSaved(_buildCurrentModel(), syncedToCloud: true),
+                ),
+              ),
+              const Divider(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Offline cache: ${(_storageBytes / 1024).toStringAsFixed(1)} KB',
+                    style: TextStyle(fontSize: 12.2, color: AppTheme.inkMuted(context)),
+                  ),
+                  TextButton(
+                    onPressed: _loadLocalPrefs,
+                    child: const Text('Refresh', style: TextStyle(fontSize: 12)),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 12),

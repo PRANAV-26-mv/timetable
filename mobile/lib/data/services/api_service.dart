@@ -349,6 +349,35 @@ class ApiService {
     return _handleResponse(resp) as Map<String, dynamic>;
   }
 
+  // ── Saved Timetable Versions (Upload History) ──
+  Future<List<Map<String, dynamic>>> fetchTimetableVersions() async {
+    final resp = await http
+        .get(Uri.parse('$_baseUrl/api/timetable/versions'), headers: _headers())
+        .timeout(const Duration(seconds: 15));
+    final data = _handleResponse(resp) as List<dynamic>;
+    return data.cast<Map<String, dynamic>>();
+  }
+
+  Future<Map<String, dynamic>> activateTimetableVersion(int timetableId) async {
+    final resp = await http
+        .post(
+          Uri.parse('$_baseUrl/api/timetable/versions/$timetableId/activate'),
+          headers: _headers(),
+        )
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(resp) as Map<String, dynamic>;
+  }
+
+  Future<void> deleteTimetableVersion(int timetableId) async {
+    final resp = await http
+        .delete(
+          Uri.parse('$_baseUrl/api/timetable/versions/$timetableId'),
+          headers: _headers(),
+        )
+        .timeout(const Duration(seconds: 15));
+    _handleResponse(resp);
+  }
+
   Future<void> addClass(ClassSession cls) async {
     final resp = await http
         .post(

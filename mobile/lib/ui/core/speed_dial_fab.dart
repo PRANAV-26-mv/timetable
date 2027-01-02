@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
-import '../../data/services/android_system_service.dart';
+import 'app_feedback.dart';
 import 'theme.dart';
 
 /// Describes one expandable item in [SpeedDialFab].
@@ -76,20 +75,23 @@ class SpeedDialFabState extends State<SpeedDialFab> with SingleTickerProviderSta
   }
 
   void toggle() {
-    HapticFeedback.lightImpact();
-    AndroidSystemService().playSound('click');
+    AppFeedback.tap();
     if (_isOpen) {
       close();
     } else {
       setState(() => _isOpen = true);
-      _ctrl.forward();
+      if (AppFeedback.shouldReduceMotion(context)) {
+        _ctrl.value = 1.0;
+      } else {
+        _ctrl.forward();
+      }
     }
   }
 
   void close({bool animate = true}) {
     if (!_isOpen && _ctrl.isDismissed) return;
     setState(() => _isOpen = false);
-    if (animate) {
+    if (animate && mounted && !AppFeedback.shouldReduceMotion(context)) {
       _ctrl.reverse();
     } else {
       _ctrl.reset();
@@ -97,8 +99,7 @@ class SpeedDialFabState extends State<SpeedDialFab> with SingleTickerProviderSta
   }
 
   void _selectAction(SpeedDialAction action) {
-    HapticFeedback.lightImpact();
-    AndroidSystemService().playSound('click');
+    AppFeedback.tap();
     close();
     action.onTap();
   }
@@ -128,8 +129,7 @@ class SpeedDialFabState extends State<SpeedDialFab> with SingleTickerProviderSta
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () {
-                  HapticFeedback.selectionClick();
-                  AndroidSystemService().playSound('click');
+                  AppFeedback.selection();
                   close();
                 },
                 child: ColoredBox(

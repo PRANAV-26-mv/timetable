@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../data/models/timetable_models.dart';
 import '../../../data/services/api_service.dart';
+import '../../core/app_feedback.dart';
 import '../../core/glass_widgets.dart';
 import '../../core/theme.dart';
 import '../../core/venue_detail_sheet.dart';
@@ -27,6 +28,7 @@ class WeeklyScreen extends StatefulWidget {
 
 class _WeeklyScreenState extends State<WeeklyScreen> {
   String _selectedDay = 'Monday';
+  late final PageController _dayPageCtrl;
   bool _monthlyMode = false;
 
   late int _calYear;
@@ -45,6 +47,9 @@ class _WeeklyScreenState extends State<WeeklyScreen> {
     if (kCollegeDays.contains(todayName)) {
       _selectedDay = todayName;
     }
+    _dayPageCtrl = PageController(
+      initialPage: kCollegeDays.indexOf(_selectedDay).clamp(0, kCollegeDays.length - 1),
+    );
     final now = DateTime.now();
     _calYear = now.year;
     _calMonth = now.month;
@@ -57,6 +62,29 @@ class _WeeklyScreenState extends State<WeeklyScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _loadMonth(_calYear, _calMonth, focusDate: _selectedDateIso);
       });
+    }
+  }
+
+  @override
+  void dispose() {
+    _dayPageCtrl.dispose();
+    super.dispose();
+  }
+
+  void _selectWeekDay(String day, {bool animate = true}) {
+    final idx = kCollegeDays.indexOf(day);
+    if (idx < 0) return;
+    setState(() => _selectedDay = day);
+    if (_dayPageCtrl.hasClients) {
+      if (animate && !AppFeedback.shouldReduceMotion(context)) {
+        _dayPageCtrl.animateToPage(
+          idx,
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOutCubic,
+        );
+      } else {
+        _dayPageCtrl.jumpToPage(idx);
+      }
     }
   }
 
@@ -373,41 +401,135 @@ class _WeeklyScreenState extends State<WeeklyScreen> {
   }
 
   List<Widget> _buildWeeklyView() {
-    final sessions = widget.dashboard?.weekly[_selectedDay] ?? [];
+    final nowIst = DateTime.now().toUtc().add(const Duration(hours: 5, minutes: 30));
+    final monday = nowIst.subtract(Duration(days: nowIst.weekday - 1));
+    final todayName = widget.dashboard?.today.dayName ?? '';
+
     return [
-      SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: kCollegeDays.map((day) {
-            final selected = day == _selectedDay;
-            return Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: ChoiceChip(
-                label: Text(day.substring(0, 3)),
-                selected: selected,
-                onSelected: (_) => setState(() => _selectedDay = day),
-                selectedColor: AppTheme.midnight,
-                labelStyle: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: selected ? Colors.white : AppTheme.textSecondary,
-                ),
+      // Horizontal weekly date selector highlighting today + "Today" return button
+      Row(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: List.generate(kCollegeDays.length, (i) {
+                  final day = kCollegeDays[i];
+                  final dateObj = monday.add(Duration(days: i));
+                  final isToday = day == todayName ||
+                      (dateObj.day == nowIst.day && dateObj.month == nowIst.month && dateObj.year == nowIst.year);
+                  final selected = day == _selectedDay;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () {
+                        AppFeedback.selection();
+                        _selectWeekDay(day);
+                      },
+                      child: AnimatedContainer(
+                        duration: AppFeedback.duration(context, 180),
+                        width: 52,
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        decoration: BoxDecoration(
+                          color: selected
+                              ? AppTheme.accent
+                              : (isToday ? AppTheme.accentSoft : AppTheme.cardBg(context)),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: selected
+                                ? AppTheme.accent
+                                : (isToday ? AppTheme.accent.withValues(alpha: 0.65) : AppTheme.cardBorder(context)),
+                            width: isToday && !selected ? 1.5 : 1.0,
+                          ),
+                        ),
+                        child: Column(
+                          children: [
+                            Text(
+                              day.substring(0, 3),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: selected ? Colors.white : AppTheme.inkMuted(context),
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${dateObj.day}',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: selected ? Colors.white : AppTheme.inkPrimary(context),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }),
               ),
-            );
-          }).toList(),
-        ),
-      ),
-      const SizedBox(height: 14),
-      if (sessions.isEmpty)
-        GlassCard(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 20),
-              child: Text('No classes scheduled on $_selectedDay.', style: const TextStyle(color: AppTheme.textSecondary)),
             ),
           ),
-        )
-      else
-        ...sessions.map((c) => _buildSlotCard(c)),
+          if (kCollegeDays.contains(todayName) && _selectedDay != todayName)
+            TextButton(
+              onPressed: () {
+                AppFeedback.tap();
+                _selectWeekDay(todayName);
+              },
+              child: const Text('Today', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+            ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      Text(
+        'Swipe left or right to switch days · $_selectedDay',
+        style: TextStyle(fontSize: 11.4, color: AppTheme.inkMuted(context), fontWeight: FontWeight.w600),
+      ),
+      const SizedBox(height: 10),
+      SizedBox(
+        height: 520,
+        child: PageView.builder(
+          controller: _dayPageCtrl,
+          itemCount: kCollegeDays.length,
+          onPageChanged: (idx) {
+            AppFeedback.selection();
+            setState(() => _selectedDay = kCollegeDays[idx]);
+          },
+          itemBuilder: (_, idx) {
+            final day = kCollegeDays[idx];
+            final sessions = widget.dashboard?.weekly[day] ?? [];
+            if (sessions.isEmpty) {
+              return Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: GlassCard(
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 28),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.event_available_rounded, size: 36, color: AppTheme.accent.withValues(alpha: 0.7)),
+                            const SizedBox(height: 8),
+                            Text('No classes scheduled on $day.', style: TextStyle(color: AppTheme.inkMuted(context))),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }
+            return ListView.builder(
+              padding: const EdgeInsets.only(bottom: 120),
+              itemCount: sessions.length,
+              itemBuilder: (_, i) => _buildSlotCard(sessions[i]),
+            );
+          },
+        ),
+      ),
     ];
   }
 

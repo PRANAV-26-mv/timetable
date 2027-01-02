@@ -13,6 +13,8 @@ import '../../../data/services/android_system_service.dart';
 import '../../../data/services/api_service.dart';
 import '../../../data/services/local_cache_service.dart';
 import '../../../data/services/notification_service.dart';
+import '../../core/animated_nav_bar.dart';
+import '../../core/app_feedback.dart';
 import '../../core/festival_card.dart';
 import '../../core/glass_widgets.dart';
 import '../../core/mess_menu_sheet.dart';
@@ -68,6 +70,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   int _scheduledAlarmCount = 0;
   int _messMenuItemCount = 0;
   bool _hasCompletedUpload = false;
+  bool _isAppResumed = true;
+  Set<String> _mutedSubjects = {};
+  bool _holidayLeaveSuppressedToday = false;
 
   @override
   void initState() {
@@ -75,9 +80,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _user = widget.initialUser;
     _bootstrapData();
-    // Refresh live ongoing class progress bar every 30s while app is open
-    _liveTicker = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (mounted) setState(() {});
+    // Battery-efficient 1s live countdown ticker: runs ONLY while Home tab is visible & resumed!
+    _liveTicker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && _isAppResumed && _tabIndex == 0) {
+        setState(() {});
+      }
     });
   }
 
@@ -90,8 +97,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
+    _isAppResumed = state == AppLifecycleState.resumed;
+    if (_isAppResumed) {
       _checkAndRescheduleIfSystemFlagged();
+      if (mounted) setState(() {});
     }
   }
 
@@ -116,6 +125,16 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     final prefs = await SharedPreferences.getInstance();
     final cachedMessCount = prefs.getInt('daymark_mess_menu_count') ?? 0;
     final cachedUploaded = await widget.cache.hasCompletedUpload();
+    final muted = await widget.cache.getMutedSubjects();
+    final hl = await widget.cache.getHolidayLeaveState();
+    final todayIso = DateTime.now().toUtc().add(const Duration(hours: 5, minutes: 30)).toIso8601String().substring(0, 10);
+    final suppressed = LocalCacheService.isDateSuppressedSync(
+      enabled: hl.enabled,
+      dates: hl.dates,
+      leaveStart: hl.leaveStart,
+      leaveEnd: hl.leaveEnd,
+      dateIso: todayIso,
+    );
     final resolvedUploaded = cachedUploaded || (cachedDash != null && cachedDash.timetableVersion > 0);
     if (mounted) {
       setState(() {
@@ -125,8 +144,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         _garden = cachedGarden;
         _messMenuItemCount = cachedMessCount;
         _hasCompletedUpload = resolvedUploaded;
+        _mutedSubjects = muted;
+        _holidayLeaveSuppressedToday = suppressed;
       });
     }
+    if (cachedDash != null) _pushHomeWidgetUpdate(cachedDash);
 
     // 2. Request Android notification permission politely if not yet granted
     await _android.requestNotificationPermission();
@@ -325,6 +347,17 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       final totalPending = await NotificationService.instance.pendingCount();
       final serverHasTT = freshDash.timetableVersion > 0;
       await widget.cache.setHasCompletedUpload(serverHasTT);
+      final muted = await widget.cache.getMutedSubjects();
+      final hl = await widget.cache.getHolidayLeaveState();
+      final todayIso = DateTime.now().toUtc().add(const Duration(hours: 5, minutes: 30)).toIso8601String().substring(0, 10);
+      final suppressed = LocalCacheService.isDateSuppressedSync(
+        enabled: hl.enabled,
+        dates: hl.dates,
+        leaveStart: hl.leaveStart,
+        leaveEnd: hl.leaveEnd,
+        dateIso: todayIso,
+      );
+      _pushHomeWidgetUpdate(freshDash);
       if (mounted) {
         setState(() {
           _user = freshUser;
@@ -333,6 +366,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           _isOffline = false;
           _scheduledAlarmCount = totalPending > 0 ? totalPending : count;
           _hasCompletedUpload = serverHasTT;
+          _mutedSubjects = muted;
+          _holidayLeaveSuppressedToday = suppressed;
         });
       }
     } on ApiException catch (e) {
@@ -359,10 +394,82 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _pushHomeWidgetUpdate(DashboardData dash) async {
+    final classes = dash.today.classes.where((c) => !c.isFree && c.classType != 'break').toList()
+      ..sort((a, b) => a.startTime.compareTo(b.startTime));
+    final nowIst = DateTime.now().toUtc().add(const Duration(hours: 5, minutes: 30));
+    final nowMin = nowIst.hour * 60 + nowIst.minute;
+    int toMin(String hhmm) {
+      final p = hhmm.split(':');
+      if (p.length != 2) return -1;
+      return (int.tryParse(p[0]) ?? 0) * 60 + (int.tryParse(p[1]) ?? 0);
+    }
+
+    String status = 'DONE';
+    String title = classes.isEmpty ? 'No classes today' : "Today's classes completed";
+    String meta = dash.today.dayName;
+    String next = '';
+
+    for (int i = 0; i < classes.length; i++) {
+      final c = classes[i];
+      final s = toMin(c.startTime);
+      final e = toMin(c.endTime);
+      if (nowMin >= s && nowMin < e) {
+        status = 'LIVE · ${e - nowMin}m left';
+        title = c.subject;
+        meta = '${c.startDisplay} – ${c.endDisplay}${c.classroom.isNotEmpty ? " · ${c.classroom}" : ""}';
+        if (i + 1 < classes.length) {
+          next = 'Next: ${classes[i + 1].subject} · ${classes[i + 1].startDisplay}';
+        }
+        break;
+      } else if (s > nowMin) {
+        status = 'UP NEXT · in ${s - nowMin}m';
+        title = c.subject;
+        meta = '${c.startDisplay} – ${c.endDisplay}${c.classroom.isNotEmpty ? " · ${c.classroom}" : ""}';
+        if (i + 1 < classes.length) {
+          next = 'Then: ${classes[i + 1].subject} · ${classes[i + 1].startDisplay}';
+        }
+        break;
+      }
+    }
+    await _android.updateHomeWidget(status: status, title: title, meta: meta, next: next);
+  }
+
+  Future<void> _toggleSubjectMute(String subject) async {
+    final nowMuted = await widget.cache.toggleMutedSubject(subject);
+    final updatedMuted = await widget.cache.getMutedSubjects();
+    if (mounted) {
+      setState(() => _mutedSubjects = updatedMuted);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(nowMuted ? 'Muted alerts for $subject' : 'Alerts re-enabled for $subject'),
+        ),
+      );
+    }
+    if (_dashboard != null && _settings != null) {
+      final count = await NotificationService.instance.rescheduleFromDashboard(
+        dashboard: _dashboard!,
+        settings: _settings!,
+        cache: widget.cache,
+      );
+      if (mounted) setState(() => _scheduledAlarmCount = count);
+    }
+  }
+
   Future<void> _handleSettingsSaved(NotificationSettingsModel updated, {bool syncedToCloud = false}) async {
     await widget.cache.saveSettings(updated);
     await widget.cache.setLocalDailyTime(updated.notificationTime);
     await widget.cache.setPendingSettingsSync(!syncedToCloud);
+    final hl = await widget.cache.getHolidayLeaveState();
+    final todayIso = DateTime.now().toUtc().add(const Duration(hours: 5, minutes: 30)).toIso8601String().substring(0, 10);
+    final suppressed = LocalCacheService.isDateSuppressedSync(
+      enabled: hl.enabled,
+      dates: hl.dates,
+      leaveStart: hl.leaveStart,
+      leaveEnd: hl.leaveEnd,
+      dateIso: todayIso,
+    );
+    if (mounted) setState(() => _holidayLeaveSuppressedToday = suppressed);
     int count = _scheduledAlarmCount;
     if (_dashboard != null) {
       count = await NotificationService.instance.rescheduleFromDashboard(
@@ -590,6 +697,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         },
         onFestivalUpdated: _syncFromBackend,
         onDismissFestival: () => setState(() => _festivalDismissed = true),
+        mutedSubjects: _mutedSubjects,
+        onToggleSubjectMute: _toggleSubjectMute,
+        isHolidayLeaveSuppressed: _holidayLeaveSuppressedToday,
       ),
       WeeklyScreen(
         api: widget.api,
@@ -633,16 +743,16 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         ),
     ];
 
-    final destinations = <NavigationDestination>[
-      const NavigationDestination(icon: Icon(Icons.today_outlined), selectedIcon: Icon(Icons.today_rounded), label: 'Today'),
-      const NavigationDestination(icon: Icon(Icons.calendar_view_week_outlined), selectedIcon: Icon(Icons.calendar_view_week_rounded), label: 'Weekly'),
-      const NavigationDestination(icon: Icon(Icons.upload_file_outlined), selectedIcon: Icon(Icons.upload_file_rounded), label: 'Upload'),
-      const NavigationDestination(icon: Icon(Icons.tune_outlined), selectedIcon: Icon(Icons.tune_rounded), label: 'Settings'),
-      const NavigationDestination(icon: Icon(Icons.history_outlined), selectedIcon: Icon(Icons.history_rounded), label: 'History'),
+    final navItems = <AnimatedNavItem>[
+      const AnimatedNavItem(icon: Icons.today_outlined, selectedIcon: Icons.today_rounded, label: 'Today'),
+      const AnimatedNavItem(icon: Icons.calendar_view_week_outlined, selectedIcon: Icons.calendar_view_week_rounded, label: 'Weekly'),
+      const AnimatedNavItem(icon: Icons.upload_file_outlined, selectedIcon: Icons.upload_file_rounded, label: 'Upload'),
+      const AnimatedNavItem(icon: Icons.tune_outlined, selectedIcon: Icons.tune_rounded, label: 'Settings'),
+      const AnimatedNavItem(icon: Icons.history_outlined, selectedIcon: Icons.history_rounded, label: 'History'),
       if (_user.canShareTimetable)
-        NavigationDestination(
-          icon: Icon(_user.isSuperAdmin ? Icons.admin_panel_settings_outlined : Icons.share_outlined),
-          selectedIcon: Icon(_user.isSuperAdmin ? Icons.admin_panel_settings_rounded : Icons.share_rounded),
+        AnimatedNavItem(
+          icon: _user.isSuperAdmin ? Icons.admin_panel_settings_outlined : Icons.share_outlined,
+          selectedIcon: _user.isSuperAdmin ? Icons.admin_panel_settings_rounded : Icons.share_rounded,
           label: _user.isSuperAdmin ? 'Admin' : 'Share',
         ),
     ];
@@ -712,7 +822,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             child: SafeArea(
               bottom: false,
               child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 220),
+                duration: AppFeedback.duration(context, 220),
                 switchInCurve: Curves.easeOutCubic,
                 switchOutCurve: Curves.easeInCubic,
                 transitionBuilder: (child, anim) {
@@ -739,32 +849,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             ),
         ],
       ),
-      bottomNavigationBar: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-        child: RepaintBoundary(
-          child: GlassCard(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-            borderRadius: 28,
-            useBlur: true,
-            tintColor: AppTheme.navTint,
-            borderColor: AppTheme.ringColor.withValues(alpha: 0.35),
-            child: NavigationBar(
-              height: 62,
-              backgroundColor: Colors.transparent,
-              elevation: 0,
-              indicatorColor: AppTheme.accent,
-              selectedIndex: safeIndex,
-              onDestinationSelected: (i) {
-                if (i != safeIndex) {
-                  HapticFeedback.selectionClick();
-                  AndroidSystemService().playSound('click');
-                  _navigateTo(i, monthly: false);
-                }
-              },
-              destinations: destinations,
-            ),
-          ),
-        ),
+      bottomNavigationBar: AnimatedBottomNavBar(
+        items: navItems,
+        selectedIndex: safeIndex,
+        onSelected: (i) => _navigateTo(i, monthly: false),
       ),
       ),
     );

@@ -16,6 +16,86 @@ class LocalCacheService {
   static const _kPendingSettingsSync = 'pending_settings_sync';
   static const _kLocalDailyTime = 'local_daily_notification_time';
   static const _kHasCompletedUpload = 'has_completed_timetable_upload';
+  static const _kMutedSubjects = 'muted_notification_subjects';
+  static const _kHolidayModeEnabled = 'holiday_mode_enabled';
+  static const _kHolidayDates = 'holiday_mode_dates';
+  static const _kLeaveStart = 'personal_leave_start';
+  static const _kLeaveEnd = 'personal_leave_end';
+
+  // ── Per-subject notification mute/unmute ──
+  Future<Set<String>> getMutedSubjects() async {
+    final prefs = await SharedPreferences.getInstance();
+    return (prefs.getStringList(_kMutedSubjects) ?? const []).map((e) => e.toLowerCase()).toSet();
+  }
+
+  Future<bool> toggleMutedSubject(String subject) async {
+    final key = subject.trim().toLowerCase();
+    final prefs = await SharedPreferences.getInstance();
+    final set = (prefs.getStringList(_kMutedSubjects) ?? const []).map((e) => e.toLowerCase()).toSet();
+    final nowMuted = !set.contains(key);
+    if (nowMuted) {
+      set.add(key);
+    } else {
+      set.remove(key);
+    }
+    await prefs.setStringList(_kMutedSubjects, set.toList()..sort());
+    return nowMuted;
+  }
+
+  // ── Holiday & Personal Leave Mode ──
+  Future<({bool enabled, List<String> dates, String leaveStart, String leaveEnd})> getHolidayLeaveState() async {
+    final prefs = await SharedPreferences.getInstance();
+    return (
+      enabled: prefs.getBool(_kHolidayModeEnabled) ?? false,
+      dates: List<String>.from(prefs.getStringList(_kHolidayDates) ?? const []),
+      leaveStart: prefs.getString(_kLeaveStart) ?? '',
+      leaveEnd: prefs.getString(_kLeaveEnd) ?? '',
+    );
+  }
+
+  Future<void> saveHolidayLeaveState({
+    required bool enabled,
+    required List<String> dates,
+    required String leaveStart,
+    required String leaveEnd,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kHolidayModeEnabled, enabled);
+    await prefs.setStringList(_kHolidayDates, dates.toSet().toList()..sort());
+    await prefs.setString(_kLeaveStart, leaveStart);
+    await prefs.setString(_kLeaveEnd, leaveEnd);
+  }
+
+  /// True if [dateIso] (YYYY-MM-DD) falls under Holiday Mode or Personal Leave.
+  static bool isDateSuppressedSync({
+    required bool enabled,
+    required List<String> dates,
+    required String leaveStart,
+    required String leaveEnd,
+    required String dateIso,
+  }) {
+    if (enabled && dates.contains(dateIso)) return true;
+    if (leaveStart.isNotEmpty && leaveEnd.isNotEmpty) {
+      return dateIso.compareTo(leaveStart) >= 0 && dateIso.compareTo(leaveEnd) <= 0;
+    }
+    return false;
+  }
+
+  Future<int> estimateStorageBytes() async {
+    final prefs = await SharedPreferences.getInstance();
+    int total = 0;
+    for (final k in prefs.getKeys()) {
+      final v = prefs.get(k);
+      total += k.length;
+      if (v is String) total += v.length;
+      if (v is List<String>) {
+        for (final s in v) {
+          total += s.length;
+        }
+      }
+    }
+    return total;
+  }
 
   Future<void> setHasCompletedUpload(bool uploaded) async {
     final prefs = await SharedPreferences.getInstance();
@@ -128,5 +208,10 @@ class LocalCacheService {
     await prefs.remove(_kPendingSettingsSync);
     await prefs.remove(_kLocalDailyTime);
     await prefs.remove(_kHasCompletedUpload);
+    await prefs.remove(_kMutedSubjects);
+    await prefs.remove(_kHolidayModeEnabled);
+    await prefs.remove(_kHolidayDates);
+    await prefs.remove(_kLeaveStart);
+    await prefs.remove(_kLeaveEnd);
   }
 }
