@@ -45,6 +45,7 @@ class TodayScreen extends StatelessWidget {
     this.mutedSubjects = const {},
     this.onToggleSubjectMute,
     this.isHolidayLeaveSuppressed = false,
+    this.hasCompletedUpload = false,
   });
 
   final UserProfile? user;
@@ -75,6 +76,7 @@ class TodayScreen extends StatelessWidget {
   final Set<String> mutedSubjects;
   final void Function(String subject)? onToggleSubjectMute;
   final bool isHolidayLeaveSuppressed;
+  final bool hasCompletedUpload;
 
   ({
     ClassSession? cls,
@@ -200,7 +202,7 @@ class TodayScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final firstName = (user?.name ?? 'Student').split(' ').first;
-    final hasTimetable = dashboard != null && dashboard!.timetableVersion > 0;
+    final hasTimetable = hasCompletedUpload || (dashboard != null && dashboard!.timetableVersion > 0);
     final isSuperAdmin = user?.isSuperAdmin == true;
     final needsMessUpload = isSuperAdmin && messMenuItemCount == 0 && onUploadMessMenu != null;
     final isGlobalPaused = user?.globalServicePaused == true;
@@ -292,57 +294,70 @@ class TodayScreen extends StatelessWidget {
                     onDismiss: onDismissFestival,
                   ),
 
-          // FIRST on fresh login: prominent Upload Timetable card (moves to small pill once uploaded!)
-          if (!hasTimetable) ...[
-            GlassCard(
-              gradient: AppTheme.heroGradient,
-              padding: const EdgeInsets.all(22),
-              child: Column(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(20),
-                    child: Image.asset(
-                      'assets/images/upload_drop.webp',
-                      width: 108,
-                      height: 108,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => Container(
-                        width: 54,
-                        height: 54,
-                        decoration: BoxDecoration(
-                          color: const Color(0x26FFFFFF),
-                          borderRadius: BorderRadius.circular(16),
+          // FIRST on fresh login: prominent Upload Timetable card (smoothly animates away once uploaded!)
+          AnimatedSize(
+            duration: AppFeedback.duration(context, 320),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: AnimatedSwitcher(
+              duration: AppFeedback.duration(context, 280),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              child: !hasTimetable
+                  ? Padding(
+                      key: const ValueKey('hero_upload_prompt'),
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: GlassCard(
+                        gradient: AppTheme.heroGradient,
+                        padding: const EdgeInsets.all(22),
+                        child: Column(
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(20),
+                              child: Image.asset(
+                                'assets/images/upload_drop.webp',
+                                width: 108,
+                                height: 108,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => Container(
+                                  width: 54,
+                                  height: 54,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0x26FFFFFF),
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  child: const Icon(Icons.upload_file_rounded, color: Colors.white, size: 28),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            const Text(
+                              'Upload Timetable',
+                              style: TextStyle(fontSize: 19.5, fontWeight: FontWeight.w800, color: Colors.white),
+                            ),
+                            const SizedBox(height: 4),
+                            const Text(
+                              'PDF · Excel (.xlsx) · CSV',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 12.5, color: Color(0xCCFFFFFF)),
+                            ),
+                            const SizedBox(height: 16),
+                            FilledButton.icon(
+                              onPressed: onGoUpload,
+                              style: FilledButton.styleFrom(
+                                backgroundColor: Colors.white,
+                                foregroundColor: AppTheme.midnight,
+                              ),
+                              icon: const Icon(Icons.upload_rounded),
+                              label: const Text('Choose Timetable File'),
+                            ),
+                          ],
                         ),
-                        child: const Icon(Icons.upload_file_rounded, color: Colors.white, size: 28),
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  const Text(
-                    'Upload Timetable',
-                    style: TextStyle(fontSize: 19.5, fontWeight: FontWeight.w800, color: Colors.white),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'PDF · Excel (.xlsx) · CSV',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12.5, color: Color(0xCCFFFFFF)),
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton.icon(
-                    onPressed: onGoUpload,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: AppTheme.midnight,
-                    ),
-                    icon: const Icon(Icons.upload_rounded),
-                    label: const Text('Choose Timetable File'),
-                  ),
-                ],
-              ),
+                    )
+                  : const SizedBox.shrink(key: ValueKey('hero_upload_done')),
             ),
-            const SizedBox(height: 12),
-          ],
+          ),
 
           // FIRST on fresh login for Super Admin: prominent Upload Mess Menu card (moves to small pill once uploaded!)
           if (needsMessUpload) ...[

@@ -13,14 +13,13 @@ import '../../../data/services/android_system_service.dart';
 import '../../../data/services/api_service.dart';
 import '../../../data/services/local_cache_service.dart';
 import '../../../data/services/notification_service.dart';
-import '../../core/animated_nav_bar.dart';
 import '../../core/app_feedback.dart';
+import '../../core/curved_notch_nav_bar.dart';
 import '../../core/festival_card.dart';
 import '../../core/glass_widgets.dart';
 import '../../core/mess_menu_sheet.dart';
 import '../../core/profile_sheet.dart';
 import '../../core/reminders_sheet.dart';
-import '../../core/speed_dial_fab.dart';
 import '../../core/theme.dart';
 import '../../core/venue_detail_sheet.dart';
 import '../admin/admin_screen.dart';
@@ -51,7 +50,7 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   final _android = AndroidSystemService();
-  final _speedDialKey = GlobalKey<SpeedDialFabState>();
+  final _notchBarKey = GlobalKey<CurvedNotchBottomBarState>();
 
   int _tabIndex = 0;
   bool _openMonthly = false;
@@ -550,7 +549,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   }
 
   void _navigateTo(int index, {bool monthly = false}) {
-    _speedDialKey.currentState?.close();
+    _notchBarKey.currentState?.closeMenu();
     if (_tabIndex == index && _openMonthly == monthly) return;
     _navHistory.add((_tabIndex, _openMonthly));
     if (_navHistory.length > 25) {
@@ -563,9 +562,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   }
 
   void _handleBackPress() {
-    // 0. If the Speed Dial menu is expanded, close it smoothly first
-    if (_speedDialKey.currentState?.isOpen == true) {
-      _speedDialKey.currentState?.close();
+    // 0. If the centre "+" fan menu is expanded, close it smoothly first
+    if (_notchBarKey.currentState?.isMenuOpen == true) {
+      _notchBarKey.currentState?.closeMenu();
       return;
     }
     // 1. Step back through every previously visited screen/tab
@@ -700,6 +699,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         mutedSubjects: _mutedSubjects,
         onToggleSubjectMute: _toggleSubjectMute,
         isHolidayLeaveSuppressed: _holidayLeaveSuppressedToday,
+        hasCompletedUpload: _hasCompletedUpload,
       ),
       WeeklyScreen(
         api: widget.api,
@@ -743,43 +743,30 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         ),
     ];
 
-    final navItems = <AnimatedNavItem>[
-      const AnimatedNavItem(icon: Icons.today_outlined, selectedIcon: Icons.today_rounded, label: 'Today'),
-      const AnimatedNavItem(icon: Icons.calendar_view_week_outlined, selectedIcon: Icons.calendar_view_week_rounded, label: 'Weekly'),
-      const AnimatedNavItem(icon: Icons.upload_file_outlined, selectedIcon: Icons.upload_file_rounded, label: 'Upload'),
-      const AnimatedNavItem(icon: Icons.tune_outlined, selectedIcon: Icons.tune_rounded, label: 'Settings'),
-      const AnimatedNavItem(icon: Icons.history_outlined, selectedIcon: Icons.history_rounded, label: 'History'),
-      if (_user.canShareTimetable)
-        AnimatedNavItem(
-          icon: _user.isSuperAdmin ? Icons.admin_panel_settings_outlined : Icons.share_outlined,
-          selectedIcon: _user.isSuperAdmin ? Icons.admin_panel_settings_rounded : Icons.share_rounded,
-          label: _user.isSuperAdmin ? 'Admin' : 'Share',
-        ),
+    final safeIndex = _tabIndex.clamp(0, pages.length - 1);
+    final leftNavItems = const <NotchNavDestination>[
+      NotchNavDestination(icon: Icons.today_outlined, selectedIcon: Icons.today_rounded, label: 'Today', pageIndex: 0),
+      NotchNavDestination(icon: Icons.calendar_view_week_outlined, selectedIcon: Icons.calendar_view_week_rounded, label: 'Weekly', pageIndex: 1),
+    ];
+    final rightNavItems = const <NotchNavDestination>[
+      NotchNavDestination(icon: Icons.history_outlined, selectedIcon: Icons.history_rounded, label: 'History', pageIndex: 4),
+      NotchNavDestination(icon: Icons.tune_outlined, selectedIcon: Icons.tune_rounded, label: 'Settings', pageIndex: 3),
     ];
 
-    final safeIndex = _tabIndex.clamp(0, pages.length - 1);
-    final showSpeedDial = safeIndex == 0 && _hasCompletedUpload;
-    final speedDialActions = <SpeedDialAction>[
-      SpeedDialAction(
+    final fanActions = <FanMenuAction>[
+      FanMenuAction(
         icon: Icons.upload_file_rounded,
-        label: 'Upload Timetable',
+        label: 'Upload',
         onTap: () => _navigateTo(2),
       ),
-      if (_user.isSuperAdmin)
-        SpeedDialAction(
-          icon: Icons.restaurant_menu_rounded,
-          label: 'Upload Mess Menu',
-          color: AppTheme.gold,
-          onTap: _uploadMessMenuFromHome,
-        ),
-      SpeedDialAction(
+      FanMenuAction(
         icon: Icons.add_alarm_rounded,
-        label: 'Add Reminder',
+        label: 'Reminder',
         onTap: _openAddReminder,
       ),
-      SpeedDialAction(
+      FanMenuAction(
         icon: Icons.credit_card_rounded,
-        label: 'Virtual Pass',
+        label: 'Pass',
         onTap: () => showVirtualCardSheet(
           context,
           user: _user,
@@ -787,15 +774,22 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           scheduledAlarmCount: _scheduledAlarmCount,
         ),
       ),
-      SpeedDialAction(
+      FanMenuAction(
         icon: Icons.calendar_month_rounded,
-        label: 'Monthly View',
+        label: 'Monthly',
         onTap: () => _navigateTo(1, monthly: true),
       ),
+      if (_user.isSuperAdmin)
+        FanMenuAction(
+          icon: Icons.restaurant_menu_rounded,
+          label: 'Mess Menu',
+          color: AppTheme.gold,
+          onTap: _uploadMessMenuFromHome,
+        ),
       if (_garden != null && _garden!.enabled)
-        SpeedDialAction(
+        FanMenuAction(
           icon: Icons.park_rounded,
-          label: 'Grow With Time',
+          label: 'Garden',
           color: AppTheme.green,
           onTap: () async {
             await Navigator.of(context).push(
@@ -805,6 +799,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             );
             if (mounted) _syncFromBackend();
           },
+        ),
+      if (_user.canShareTimetable)
+        FanMenuAction(
+          icon: _user.isSuperAdmin ? Icons.admin_panel_settings_rounded : Icons.share_rounded,
+          label: _user.isSuperAdmin ? 'Admin' : 'Share',
+          onTap: () => _navigateTo(5),
         ),
     ];
 
@@ -822,7 +822,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             child: SafeArea(
               bottom: false,
               child: AnimatedSwitcher(
-                duration: AppFeedback.duration(context, 220),
+                duration: AppFeedback.duration(context, 280),
                 switchInCurve: Curves.easeOutCubic,
                 switchOutCurve: Curves.easeInCubic,
                 transitionBuilder: (child, anim) {
@@ -842,17 +842,16 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               ),
             ),
           ),
-          if (showSpeedDial)
-            SpeedDialFab(
-              key: _speedDialKey,
-              actions: speedDialActions,
-            ),
+          CurvedNotchBottomBar(
+            key: _notchBarKey,
+            leftItems: leftNavItems,
+            rightItems: rightNavItems,
+            activePageIndex: safeIndex,
+            onSelectPage: (i) => _navigateTo(i, monthly: false),
+            fanActions: fanActions,
+            onFabLongPress: () => _navigateTo(2),
+          ),
         ],
-      ),
-      bottomNavigationBar: AnimatedBottomNavBar(
-        items: navItems,
-        selectedIndex: safeIndex,
-        onSelected: (i) => _navigateTo(i, monthly: false),
       ),
       ),
     );
